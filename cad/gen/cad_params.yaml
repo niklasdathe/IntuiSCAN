@@ -1,0 +1,82 @@
+# Mechanical values for the CAD generator. The optical prescription (positions, focal
+# lengths, apertures, stop and source sizes, field) is read from params/tls1.yaml and is
+# NOT repeated here. Tags as in tls1.yaml: sourced | calculated | assumed; every
+# `assumed` value is unverified until the part is in hand.
+version: "0.1.0"
+
+bench:
+  axis_height_mm:     {value: 60, tag: assumed, note: "optical axis above the 2040 rail top"}
+  rail_margin_mm:     {value: 12, tag: assumed, note: "rail runs this far past the last mount"}
+  foot_thickness_mm:  {value: 8, tag: assumed}
+
+extrusion_2040:
+  width_mm:     {value: 40, tag: sourced, note: "20x40 B-type slot 6 profile (e.g. Item/Misumi 20-series catalogue)"}
+  height_mm:    {value: 20, tag: sourced}
+  slot_open_mm: {value: 6.2, tag: sourced, note: "slot 6 opening; catalogue value, check the supplier's drawing"}
+  slot_depth_mm: {value: 6.0, tag: assumed, note: "modelled as a plain groove; the T-undercut is not modelled"}
+  slot_pitch_mm: {value: 20, tag: sourced}
+
+fasteners:
+  m3_clear_mm:      {value: 3.4, tag: sourced, note: "ISO 273 medium clearance for M3"}
+  m4_clear_mm:      {value: 4.5, tag: sourced, note: "ISO 273 medium clearance for M4"}
+  m5_clear_mm:      {value: 5.5, tag: sourced, note: "ISO 273 medium clearance for M5"}
+  m6_clear_mm:      {value: 6.4, tag: sourced, note: "ISO 273 fine clearance for M6"}
+  m3_insert_hole_mm: {value: 4.0, tag: assumed, note: "M3 x 5.7 brass heat-set insert, hole per typical vendor sheet (unverified)"}
+  m3_insert_depth_mm: {value: 6.5, tag: assumed}
+  m6_nut_af_mm:     {value: 10.0, tag: sourced, note: "ISO 4032 M6 nut, s = 10"}
+  oversize_hole_mm: {value: 8.0, tag: assumed, note: "M3 in 8 mm hole under a washer: +-2.3 mm X/Z travel"}
+
+print:
+  fit_clearance_mm: {value: 0.3, tag: assumed, note: "radial clearance for a printed seat over glass (PETG, 0.4 mm nozzle)"}
+  wall_mm:          {value: 2.4, tag: assumed}
+
+lens75:
+  diameter_mm:       {value: 75.0, tag: assumed, note: "commodity K9 plano-convex D75 f150; diameter tolerance typ. +0/-0.2 (unverified)"}
+  edge_thickness_mm: {value: 5.0, tag: assumed, range: [3.0, 8.0], note: "cell takes the whole range; retainer gap closed by a 1 mm foam/silicone ring"}
+  index:             {value: 1.5168, tag: sourced, note: "N-BK7 n_d (SCHOTT data sheet); K9 is the Chinese equivalent"}
+lens40:   # L2: Edmund #45-245 N-BK7 D50 EFL 75 (key name kept from the D40 / #33-382 alternative)
+  diameter_mm:       {value: 50.0, tag: sourced, note: "Edmund #45-245 D50 mm (bom.md); the alternative #33-382 is D40 f80"}
+  edge_thickness_mm: {value: 3.0, tag: assumed, range: [2.0, 5.0], note: "catalogue ET/CT of #45-245 not read; cell takes the range"}
+  index:             {value: 1.5168, tag: sourced}
+
+window:
+  size_mm:      {value: 80.0, tag: assumed, note: "square float-glass or AR-coated window"}
+  thickness_mm: {value: 2.0, tag: assumed, range: [2.0, 4.0]}
+  front_gap_mm: {value: 8.0, tag: calculated, note: "lens vertex to window object-side face = |L1_y| - window_y (tls1)"}
+
+stencil:
+  thickness_mm: {value: 0.12, tag: assumed, range: [0.10, 0.15], note: "stainless solder-paste stencil"}
+  strip_width_mm: {value: 10.0, tag: sourced, note: "owner's test strips (scanner-ref: Intui_Stencil_Test_Strip_10mm)"}
+  strip_length_mm: {value: 100.0, tag: assumed}
+  mask_slot_length_mm: {value: 32.0, tag: calculated, note: "image of the field 29.2 mm plus margin"}
+
+led:
+  star_mm:       {value: 20.0, tag: assumed, note: "20 mm star MCPCB"}
+  heatsink_mm:   {value: [40, 40, 20], tag: assumed, note: "bought finned heatsink, footprint x height"}
+  diffuser_d_mm: {value: 32.0, tag: assumed}
+  diffuser_t_mm: {value: 2.0, tag: assumed}
+  diffuser_gap_mm: {value: 5.0, tag: assumed, note: "diffuser face to source stencil"}
+
+sensor:
+  board_mm:          {value: [75.0, 35.0, 1.6], tag: assumed, note: "TCD1304 module board, long side along the pixel line; SOURCING to confirm"}
+  board_holes_mm:    {value: [69.0, 29.0], tag: assumed, note: "M3 hole pitch (long, short)"}
+  package_mm:        {value: [41.6, 10.2, 3.4], tag: assumed, note: "CDIP-22 outline (length, width, height above board); check the TCD1304DG datasheet"}
+  pixel_below_glass_mm: {value: 1.0, tag: assumed, note: "pixel plane below the window top face"}
+  board_standoff_mm: {value: 0.6, tag: assumed}
+
+mirror:
+  size_mm:      {value: [50.0, 75.0, 3.0], tag: assumed, note: "first-surface fold mirror, width x length x thickness"}
+
+lathe:
+  beam_plane_z_mm:   {value: 52.0, tag: calculated, note: "beam plane in the manifest Z frame at rest: chuck front face Z = 3.0 + window frame half width 46 + 3 mm clearance = 52 (was 36 in v0, which put the D125 chuck inside the window frames). Costs 52 mm of workpiece stick-out from the chuck face to the measuring plane"}
+  fold_y_tx_mm:      {value: 115.0, tag: assumed, note: "transmitter fold 115 mm before the object plane: beam there 50 mm, mirror length >= 1.414 x beam = 72 mm"}
+  fold_y_rx_mm:      {value: 200.0, tag: calculated, note: "receiver fold behind L1 (Y 149.1): its cell foot ends at 184, the mount foot starts at 192; field beam there 58.4*(298.5-200)/149.3 + 1 = 40 mm, mirror >= 57 mm (an L1 in front of the fold keeps the beam small enough for a 75 mm mirror)"}
+  head_plate_y_mm:   {value: [55.0, 65.0], tag: calculated, note: "head plate top/bottom below the spindle axis (machine Y, -Y up); 15 mm above the cross slide top plate at Y 80"}
+  manifest_dir:      {value: "/tmp/lsim/models/step", tag: sourced, note: "linuxcnc-lathe-sim checkout; only bounding boxes are read"}
+
+mould:
+  epoxy_index:     {value: 1.55, tag: assumed, range: [1.50, 1.57], note: "clear casting epoxy, cured; measure on a coupon"}
+  strip_mm:        {value: [75.0, 20.0], tag: assumed, note: "cast strip lens: measuring direction x Z"}
+  edge_min_mm:     {value: 2.0, tag: assumed, note: "thinnest edge at the strip corners"}
+  glass_mm:        {value: [100.0, 40.0, 4.0], tag: assumed, note: "float-glass plate for the flat side"}
+  master_d_mm:     {value: 90.0, tag: assumed}
