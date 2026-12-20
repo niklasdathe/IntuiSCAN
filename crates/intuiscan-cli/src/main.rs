@@ -1,0 +1,453 @@
+//! `intuiscan` — command-line front end of the IntuiSCAN runtime.
+//!
+//! ```text
+//! intuiscan info <capture-dir>
+//! intuiscan replay <capture-dir> [--calib calib.json] --out edges.csv [--method fit|thr|tpl]
+//!                  [--dark DIR] [--flat DIR]
+//! intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
+//!                  [--dark DIR] [--flat DIR] [--created ISO8601]
+//! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
+//!                  [--dz MM] [--min-n N] [--shoulder-um UM]
+//! ```
+//!
+//! Reads raw-v1 directories (`meta.json`, `frames.u16`, `aux.csv`) and nothing else:
+//! the simulation's `truth.json` is never opened (see `tests/e2e.rs`, test `truth_json_is_never_read`).
+
+use intuiscan_acq::capture_io::read_capture;
+use intuiscan_core::calib::{calibrate, ArtifactSet, CalCapture, Calibration};
+use intuiscan_core::edge::{DetectOptions, Method, Template};
+use intuiscan_core::edges_io;
+use intuiscan_core::pipeline::{process_capture, to_rows, FrameEdges};
+use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel};
+use intuiscan_core::profile::{self, ProfileOptions};
+use intuiscan_core::raw::Capture;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+type Res<T> = Result<T, String>;
+
+const USAGE: &str = "\
+intuiscan — IntuiSCAN runtime
+
+USAGE:
+  intuiscan info <capture-dir>
+  intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
+                   [--dark DIR] [--flat DIR]
+  intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
+                   [--dark DIR] [--flat DIR] [--created ISO8601]
+  intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
+                   [--dz MM] [--min-n N] [--shoulder-um UM]
+";
+
+struct Args {
+    pos: Vec<String>,
+    opt: BTreeMap<String, String>,
+}
+
+fn parse_args(a: &[String]) -> Res<Args> {
+    let mut pos = Vec::new();
+    let mut opt = BTreeMap::new();
+    let mut i = 0;
+    while i < a.len() {
+        if let Some(k) = a[i].strip_prefix("--") {
+            let v = a.get(i + 1).ok_or(format!("--{k} needs a value"))?;
+            opt.insert(k.to_string(), v.clone());
+            i += 2;
+        } else {
+            pos.push(a[i].clone());
+            i += 1;
+        }
+    }
+    Ok(Args { pos, opt })
+}
+
+impl Args {
+    fn get(&self, k: &str) -> Option<&str> {
+        self.opt.get(k).map(|s| s.as_str())
+    }
+    fn need(&self, k: &str) -> Res<&str> {
+        self.get(k).ok_or(format!("missing --{k}"))
+    }
+    fn num<T: std::str::FromStr>(&self, k: &str) -> Res<Option<T>> {
+        match self.get(k) {
+            None => Ok(None),
+            Some(s) => s
+                .parse()
+                .map(Some)
+                .map_err(|_| format!("--{k}: bad value {s:?}")),
+        }
+    }
+    fn method(&self) -> Res<Option<Method>> {
+        match self.get("method") {
+            None => Ok(None),
+            Some(s) => Method::parse(s)
+                .map(Some)
+                .ok_or(format!("--method: {s:?} is not fit|thr|tpl")),
+        }
+    }
+}
+
+fn load(dir: &Path) -> Res<(Capture, Vec<String>)> {
+    read_capture(dir).map_err(|e| e.to_string())
+}
+
+/// Dark/flat reference frames of a capture: explicit directories win over the relative
+/// paths in `meta.json`. Returns the corrector and the noise model (photon transfer)
+/// when both references exist.
+fn corrector_for(
+    dir: &Path,
+    cap: &Capture,
+    dark: Option<&str>,
+    flat: Option<&str>,
+    warn: &mut Vec<String>,
+) -> Res<(Corrector, Option<NoiseModel>)> {
+    let resolve = |explicit: Option<&str>, meta: &Option<String>| -> Option<PathBuf> {
+        explicit
+            .map(PathBuf::from)
+            .or_else(|| meta.as_ref().map(|r| dir.join(r)))
+    };
+    let dd = resolve(dark, &cap.meta.dark_capture);
+    let fd = resolve(flat, &cap.meta.flat_capture);
+    let dcap = dd.as_ref().map(|p| load(p)).transpose()?.map(|c| c.0);
+    let fcap = fd.as_ref().map(|p| load(p)).transpose()?.map(|c| c.0);
+    if dcap.is_none() {
+        warn.push("no dark capture: dark level assumed equal to the optical-black clamp".into());
+    }
+    if fcap.is_none() {
+        warn.push(
+            "no flat capture: transmittance normalised by the frame's own bright level".into(),
+        );
+    }
+    let noise = match (&dcap, &fcap) {
+        (Some(d), Some(f)) => estimate_noise(&cap.meta, &d.frames, &f.frames),
+        _ => None,
+    };
+    let dark_m = dcap.as_ref().map(|d| mean_light(&cap.meta, &d.frames));
+    let flat_m = fcap.as_ref().map(|f| mean_light(&cap.meta, &f.frames));
+    Ok((Corrector::new(dark_m, flat_m, noise), noise))
+}
+
+fn cmd_info(a: &Args) -> Res<()> {
+    let dir = a.pos.first().ok_or("info: capture directory required")?;
+    let (cap, warns) = load(Path::new(dir))?;
+    let m = &cap.meta;
+    println!("capture      {dir}");
+    println!(
+        "format       {} ({} / {} source, kind {})",
+        m.format, m.sensor, m.source, m.kind
+    );
+    println!(
+        "frames       {} x {} px (active {}..{})",
+        cap.frames.len(),
+        m.pixels,
+        m.active_first,
+        m.active_first + m.active_count
+    );
+    println!(
+        "polarity     {}, {} bit, pitch {} um, frame rate {} Hz",
+        m.polarity, m.adc_bits, m.pitch_um, m.frame_rate_hz
+    );
+    if let (Some(first), Some(last)) = (cap.aux.first(), cap.aux.last()) {
+        println!(
+            "duration     {:.3} s (t_us {} .. {})",
+            (last.t_us - first.t_us) * 1e-6,
+            first.t_us,
+            last.t_us
+        );
+    }
+    println!(
+        "z / theta    {} / {}",
+        m.z_um_per_count
+            .map_or("n/a".into(), |k| format!("{k} um/count")),
+        m.theta_counts_per_rev
+            .map_or("n/a".into(), |n| format!("{n} counts/rev"))
+    );
+    println!(
+        "dark / flat  {} / {}",
+        m.dark_capture.as_deref().unwrap_or("-"),
+        m.flat_capture.as_deref().unwrap_or("-")
+    );
+    if let Some(id) = &m.artifact_id {
+        println!("artifact     {id}");
+    }
+    let sat = cap.aux.iter().filter(|r| r.flags & 1 != 0).count();
+    println!("saturated    {sat} frames flagged");
+    for w in warns {
+        println!("warning      {w}");
+    }
+    Ok(())
+}
+
+fn detect_opts(noise: Option<NoiseModel>, method: Method) -> DetectOptions {
+    DetectOptions {
+        method,
+        noise,
+        ..Default::default()
+    }
+}
+
+fn cmd_replay(a: &Args) -> Res<()> {
+    let dir = Path::new(a.pos.first().ok_or("replay: capture directory required")?);
+    let out = a.need("out")?;
+    let calib = match a.get("calib") {
+        Some(p) => Some(Calibration::parse(
+            &std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
+        )?),
+        None => None,
+    };
+    let method = a.method()?.unwrap_or(Method::Fit);
+    let (cap, mut warns) = load(dir)?;
+    let (mut corr, noise) = corrector_for(dir, &cap, a.get("dark"), a.get("flat"), &mut warns)?;
+    let noise = calib.as_ref().and_then(|c| c.noise).or(noise);
+    corr.noise = noise;
+    let template = calib.as_ref().and_then(|c| c.template.clone());
+    if method == Method::Tpl && template.is_none() {
+        warns.push(
+            "--method tpl without a template in the calibration: falls back to the erf fit".into(),
+        );
+    }
+    let opts = detect_opts(noise, method);
+    let frames = process_capture(&cap, &corr, &opts, template.as_ref(), None);
+    let rows = to_rows(&frames, calib.as_ref(), method);
+    std::fs::write(out, edges_io::encode(&rows)).map_err(|e| format!("{out}: {e}"))?;
+    let n_edges: usize = frames.iter().map(|f| f.edges.len()).sum();
+    eprintln!(
+        "replay: {} frames, {} edges -> {out} (method {})",
+        frames.len(),
+        n_edges,
+        method.as_str()
+    );
+    for w in warns {
+        eprintln!("warning: {w}");
+    }
+    Ok(())
+}
+
+fn iso_now() -> String {
+    let s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let (days, rem) = (s.div_euclid(86400), s.rem_euclid(86400));
+    // Civil-from-days (H. Hinnant, public domain algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+fn cmd_calibrate(a: &Args) -> Res<()> {
+    if a.pos.is_empty() {
+        return Err("calibrate: at least one capture directory required".into());
+    }
+    let ap = a.need("artifacts")?;
+    let out = a.need("out")?;
+    let set = ArtifactSet::parse(&std::fs::read_to_string(ap).map_err(|e| format!("{ap}: {e}"))?)?;
+    let mut warns: Vec<String> = Vec::new();
+    struct Item {
+        name: String,
+        cap: Capture,
+        corr: Corrector,
+        art: usize,
+    }
+    let mut items = Vec::new();
+    let mut noise: Option<NoiseModel> = None;
+    for d in &a.pos {
+        let dir = Path::new(d);
+        let name = dir
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| d.clone());
+        let (cap, w) = load(dir)?;
+        warns.extend(w.into_iter().map(|x| format!("{name}: {x}")));
+        let id = set
+            .captures
+            .get(&name)
+            .cloned()
+            .or_else(|| cap.meta.artifact_id.clone())
+            .ok_or(format!(
+                "{name}: no artifact id (artifacts.json `captures` or meta.json `artifact_id`)"
+            ))?;
+        let art = set
+            .artifacts
+            .iter()
+            .position(|x| x.id == id)
+            .ok_or(format!("{name}: artifact {id:?} not in {ap}"))?;
+        let mut cw = Vec::new();
+        let (corr, nm) = corrector_for(dir, &cap, a.get("dark"), a.get("flat"), &mut cw)?;
+        warns.extend(cw.into_iter().map(|x| format!("{name}: {x}")));
+        noise = noise.or(nm);
+        items.push(Item {
+            name,
+            cap,
+            corr,
+            art,
+        });
+    }
+    // Pass 1: erf fit (collecting ESF samples) and threshold.
+    let mut esf = Vec::new();
+    let mut per: Vec<BTreeMap<Method, Vec<FrameEdges>>> = Vec::new();
+    for it in &mut items {
+        it.corr.noise = noise;
+        let mut m = BTreeMap::new();
+        let o_fit = detect_opts(noise, Method::Fit);
+        m.insert(
+            Method::Fit,
+            process_capture(&it.cap, &it.corr, &o_fit, None, Some(&mut esf)),
+        );
+        let o_thr = detect_opts(noise, Method::Thr);
+        m.insert(
+            Method::Thr,
+            process_capture(&it.cap, &it.corr, &o_thr, None, None),
+        );
+        per.push(m);
+    }
+    // Template from the pooled ESF samples, if they cover enough phases.
+    let o = detect_opts(noise, Method::Fit);
+    let sigma = {
+        let w: Vec<f64> = per
+            .iter()
+            .flat_map(|m| {
+                m[&Method::Fit]
+                    .iter()
+                    .flat_map(|f| f.edges.iter().map(|e| e.width_px))
+            })
+            .filter(|v| v.is_finite())
+            .collect();
+        if w.is_empty() {
+            f64::NAN
+        } else {
+            intuiscan_core::math::median(&w)
+        }
+    };
+    let template = Template::from_samples(&esf, o.window(), 0.1, sigma, esf.len());
+    if let Some(t) = &template {
+        for (it, m) in items.iter().zip(per.iter_mut()) {
+            let ot = detect_opts(noise, Method::Tpl);
+            m.insert(
+                Method::Tpl,
+                process_capture(&it.cap, &it.corr, &ot, Some(t), None),
+            );
+        }
+    } else {
+        warns.push("ESF template not built (samples cover too few subpixel phases); method tpl unavailable".into());
+    }
+    let caps: Vec<CalCapture> = items
+        .iter()
+        .zip(per)
+        .map(|(it, edges)| CalCapture {
+            name: it.name.clone(),
+            artifact: &set.artifacts[it.art],
+            edges,
+        })
+        .collect();
+    let m0 = &items[0].cap.meta;
+    let created = a.get("created").map(String::from).unwrap_or_else(iso_now);
+    let cal = calibrate(
+        &caps,
+        &set,
+        m0.active_count,
+        template,
+        noise,
+        &m0.params_version,
+        &created,
+        warns,
+    )?;
+    std::fs::write(out, cal.to_json()).map_err(|e| format!("{out}: {e}"))?;
+    eprintln!(
+        "calibrate: {} captures -> {out} (id {}, methods: {})",
+        items.len(),
+        cal.id,
+        cal.maps.keys().cloned().collect::<Vec<_>>().join(",")
+    );
+    for (k, m) in &cal.maps {
+        eprintln!(
+            "  {k}: degree {}, X_c {:.5} mm, fit rms {:.3} um, CV rms {:.3} um",
+            m.degree, m.x_c_mm, m.fit_rms_um, m.cv_rms_um
+        );
+    }
+    for w in &cal.warnings {
+        eprintln!("warning: {w}");
+    }
+    Ok(())
+}
+
+fn cmd_profile(a: &Args) -> Res<()> {
+    let f = a.pos.first().ok_or("profile: edges.csv required")?;
+    let out = a.need("out")?;
+    let rows = edges_io::parse(&std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?)?;
+    let calib = match a.get("calib") {
+        Some(p) => Some(Calibration::parse(
+            &std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
+        )?),
+        None => None,
+    };
+    let mut o = ProfileOptions::default();
+    if let Some(v) = a.num("dz")? {
+        o.dz_mm = v;
+    }
+    if let Some(v) = a.num("min-n")? {
+        o.min_n = v;
+    }
+    if let Some(v) = a.num("shoulder-um")? {
+        o.shoulder_um = v;
+    }
+    let method = a.method()?.unwrap_or_else(|| {
+        rows.first()
+            .and_then(|r| Method::parse(&r.method))
+            .unwrap_or(Method::Fit)
+    });
+    let p = profile::build(&rows, &o, calib.as_ref(), method)?;
+    std::fs::write(out, p.to_json()).map_err(|e| format!("{out}: {e}"))?;
+    eprintln!(
+        "profile: {} samples, {} shoulders -> {out}",
+        p.samples.len(),
+        p.shoulders.len()
+    );
+    for w in &p.warnings {
+        eprintln!("warning: {w}");
+    }
+    Ok(())
+}
+
+fn run() -> Res<()> {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let Some(cmd) = argv.first() else {
+        print!("{USAGE}");
+        return Err("no command".into());
+    };
+    if matches!(cmd.as_str(), "-h" | "--help" | "help") {
+        print!("{USAGE}");
+        return Ok(());
+    }
+    let a = parse_args(&argv[1..])?;
+    match cmd.as_str() {
+        "info" => cmd_info(&a),
+        "replay" => cmd_replay(&a),
+        "calibrate" => cmd_calibrate(&a),
+        "profile" => cmd_profile(&a),
+        other => Err(format!("unknown command {other:?}\n{USAGE}")),
+    }
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("intuiscan: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

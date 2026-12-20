@@ -1,0 +1,54 @@
+# Raw capture format v1 (`raw-v1`)
+
+Written by the acquisition runtime (real sensor) and by the simulation (synthetic
+captures); read by the Rust edge estimator (`intuiscan replay`). One capture = one
+directory:
+
+```
+capture/
+  meta.json     capture-wide metadata (UTF-8 JSON)
+  frames.u16    N frames x P pixels, little-endian u16, row-major, no header
+  aux.csv       one row per frame (header line first)
+  truth.json    SIMULATION ONLY: ground truth. The estimator must never open it.
+```
+
+## meta.json
+
+```json
+{
+  "format": "intuiscan-raw-v1",
+  "sensor": "TCD1304DG",
+  "pixels": 3694,                  // elements per frame as stored (incl. dummy/shielded)
+  "active_first": 32,              // index of first active pixel (TCD1304: 32)
+  "active_count": 3648,
+  "pitch_um": 8.0,
+  "adc_bits": 12,
+  "polarity": "inverted",          // "inverted": CCD output voltage falls with light, so
+                                   //  counts fall with light (TCD1304 modules); "normal"
+  "dark_ref_pixels": [16, 28],     // half-open range of light-shielded pixels (optical black)
+  "frame_rate_hz": 125.0,
+  "params_version": "0.1.0",       // params/tls1.yaml version used
+  "source": "sim" | "sensor",
+  "notes": "free text"
+}
+```
+
+## aux.csv
+
+```
+frame,t_us,z_counts,theta_counts,exposure_us,led_mA,temp_head_C,temp_lens_C,flags
+0,0,0,0,200,350.0,22.10,22.05,0
+```
+
+- `t_us`: time of the exposure midpoint (µs since capture start).
+- `z_counts`: Z scale count latched at the exposure midpoint; scale factor
+  `z_um_per_count` in meta.json (add the field when Z is present).
+- `theta_counts`: spindle encoder count latched at the exposure midpoint, modulo
+  `theta_counts_per_rev` (meta.json).
+- `flags`: bit 0 = saturated pixel present, bit 1 = LED not settled, bit 2 = encoder
+  index missing, other bits reserved.
+
+## Dark and flat frames
+
+Dark (LED off) and flat (LED on, no object) captures use the same format with
+`"kind": "dark"` / `"kind": "flat"` in meta.json (default `"kind": "measure"`).

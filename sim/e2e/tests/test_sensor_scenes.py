@@ -1,0 +1,92 @@
+"""Sensor, scene and datum checks against outside references."""
+import numpy as np
+import pytest
+
+from sim.e2e import params as P
+from sim.e2e import scenes as S
+from sim.e2e.sensor import TCD1304
+
+
+def test_photon_transfer_gain():
+    # Reference: EMVA 1288 Release 4.0 eq. 6 (photon transfer): sigma_y^2 = K^2 sigma_d^2
+    # + K (mu_y - mu_dark); K = system gain in counts per electron.  Poisson statistics
+    # of photo-electrons (shot noise variance = mean).
+    s = TCD1304(cg_uV_per_e=5.0, adc_bits=16, analog_gain=4.0, dark_level_counts=3600,  # x16 at 16 bit
+                read_noise_mV=0.3, prnu_rms=0.0, dsnu_mV=0.0, seed=1)
+    rng = np.random.default_rng(0)
+    K = s.cg_uV_per_e * 1e-3 * s.analog_gain / s.lsb_mV
+    mus, vs = [], []
+    for e in (0.0, 2e4, 6e4):
+        fr = np.array([s.expose(np.full(s.active_count, e), 1e-4, rng) for _ in range(40)], float)
+        a = fr[:, s.active]
+        d = (a[0::2] - a[1::2])
+        mus.append(a.mean())
+        vs.append((d ** 2).mean() / 2)
+    slope = (vs[2] - vs[0]) / (mus[0] - mus[2])     # counts fall with light (inverted)
+    assert slope == pytest.approx(K, rel=0.05)
+
+
+def test_kinematic_roughness():
+    # Reference: kinematic roughness of turning, Ra = f^2 / (32 r_eps) (e.g. Shaw, Metal
+    # Cutting Principles 2nd ed. §20; Sandvik Coromant Technical Guide, turning, surface
+    # finish formula Ra ~ f^2/(32 r) ... unverified edition) — f = 0.2 mm, r = 0.8 mm -> 1.5625 µm.
+    assert S.turned_Ra_um(0.2, 0.8) == pytest.approx(1.5625, rel=1e-12)
+    assert S.feed_for_Ra(1.5625, 0.8) == pytest.approx(0.2, rel=1e-12)
+
+
+def test_turned_profile_mean_line_depth():
+    # Reference: closed form of a circular cusp: mean depth below the peaks of the arc
+    # r - sqrt(r^2 - u^2), u in [-f/2, f/2]; series u^2/(2r) + u^4/(8 r^3) averaged over
+    # the feed: f^2/(24 r) + f^4/(640 r^3) (+ O(f^6/r^5)).
+    f, r = 0.1, 0.4
+    part = S.Part("t", D=10.0, surface="turned", feed_mm=f, nose_r_mm=r)
+    z = np.linspace(0, f, 200001)[:-1]
+    dep = 5.0 - part.r_profile(z)
+    assert dep.mean() == pytest.approx(f ** 2 / (24 * r) + f ** 4 / (640 * r ** 3), rel=1e-4)
+
+
+def test_odd_lobe_constant_width():
+    # Reference: ISO 12181-1:2011 (roundness) notes that two-point (diametral) measurement
+    # cannot detect odd-lobed form; a small-amplitude 3-lobe support function
+    # h(t) = R + a cos 3t has constant width h(t) + h(t + pi) = 2R.
+    part = S.Part("lobe", D=20.0, lobes=3, lobe_amp_mm=0.003)
+    th = np.linspace(0, 2 * np.pi, 73)
+    w = part.support(th, 0.0, +1) + part.support(th, 0.0, -1)
+    assert np.ptp(w) < 2e-5                    # mm; numerical support function on 2048 points
+    assert np.ptp(part.support(th, 0.0, +1)) == pytest.approx(0.006, rel=0.02)
+
+
+def test_sigma_from_source_aperture():
+    # Reference: Hopkins partial-coherence fill factor sigma = NA_ill / NA_obj with
+    # NA_ill = (a/2)/f_T for a uniform source of width a in the collimator focal plane
+    # (Born & Wolf 7th ed. §10.5.2).  params 0.2.0: a = 3.2 mm, f_T = 150, NA 0.003.
+    p = P.load()
+    a = P.v(p, "source.aperture_x_mm")
+    expected = (a / 2 / P.v(p, "collimator.focal_mm")) / P.v(p, "receiver.NA_object")
+    assert P.sigma_ill(p) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.slow
+def test_rust_estimator_on_capture_closed_form_scale(tmp_path):
+    # Reference: paraxial magnification of the nominal 4f receiver, |m| = f2/f1 (paraxial
+    # ABCD, Hecht §6.2): two pins of diameter D1, D2 centred on the axis give top edges
+    # (D2 - D1)/2 apart in object space = (D2 - D1)/2 * |m| / pitch pixels apart.  The
+    # diffraction offset of the 50 % point is the same for both edges (same ESF), so it
+    # cancels in the difference.  No calibration involved; checks the whole chain
+    # scenes -> raw-v1 -> Rust replay.
+    from sim.e2e import pipeline as PL
+    p = P.load()
+    b = S.Build(p, seed=None, optics_model="paraxial", sensor_kw=dict(prnu_rms=0.01))
+    m = S.Machine(rpm=0, runout_sync_um=0, runout_async_um=0, vib_um=0, headstock_drift_um=0,
+                  straight_um_per_300=0)
+    rng = np.random.default_rng(3)
+    S.write_dark_flat(b, tmp_path, rng, n=16)
+    us = []
+    for D in (20.0, 40.0):
+        S.capture(b, m, S.Part("pin", D=D), S.Shot(n=10), tmp_path / f"p{D:g}", rng)
+        e = PL.edges(tmp_path / f"p{D:g}", "fit")
+        _, top, _ = PL.per_frame(e, use="u_px")
+        us.append(np.nanmean(top))
+    mag = abs(b.rx.system.f2 / b.rx.system.f1) if hasattr(b.rx.system, "f2") else 0.5
+    expected = 10.0 * mag / 8e-3
+    assert us[1] - us[0] == pytest.approx(expected, rel=2e-4)

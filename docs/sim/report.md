@@ -1,0 +1,546 @@
+# TLS-1 end-to-end simulation — report (v0.1, 2026-12-20)
+
+**Every number in this report is a PREDICTION of a simulation** unless it is marked
+*sourced* (datasheet / supplier) or *assumed*. Nothing here has been measured on hardware.
+Parameter set: `params/tls1.yaml` version **0.2.0** (optics workstream: σ = 3.56 source,
+L1 at its front focal distance, 90 µm field mask, optical axis X = 23.5 mm).
+
+Regenerate everything: `python3 -m sim.e2e.run_all --quick` (≈ 1.5 h on 4 cores) or
+`--full`. Tests: `python3 -m pytest sim/e2e -q` (16 tests; `-m "not slow"` skips the one
+that renders a capture and runs the Rust estimator).
+
+## 1. Method
+
+```
+part geometry + machine kinematics ──► physical-optics edge image ──► pixel integration,
+(scenes.py: Part, Machine)              (imaging.py: partially coherent,  photon budget,
+                                         polychromatic, 1-D and 2-D;       noise, ADC
+                                         exact Mie cylinder; screens)     (sensor.py)
+        │                                                                     │
+        └── truth.json (ground truth, read only by the scoring code)          ▼
+                                                    raw-v1 capture (frames.u16, aux.csv)
+                                                                              │
+             ACTUAL Rust runtime: `intuiscan replay | calibrate | profile`    ▼
+             (crates/intuiscan-core; never opens truth.json) ──► edges-v1, calib-v1, profile-v1
+                                                                              │
+                                              scoring vs truth (campaign.py) ◄┘
+```
+
+* **Estimator used.** All accuracy numbers come from the real Rust runtime: the
+  `intuiscan` CLI (`target/release/intuiscan`, subcommands `replay`, `calibrate`,
+  `profile`) called by `sim/e2e/pipeline.py`. While the CLI was still a stub, a thin
+  driver over the same library functions (`sim/e2e/rust_bridge`, `process_capture`,
+  `to_rows`, `calibrate`) was used; it stays as a fallback. The Python port
+  `ref_estimator.py` is only a cross-check and produced no reported number.
+* **Optics map.** `sim/optics/receiver.py` `build_system(params, seed, model="trace")`:
+  real ray trace of the v0.2 bi-telecentric receiver with the `cheap_k9` tolerance set,
+  its thermal model `perturb_thermal`, and `map(X, Y)` → `u_px`, telecentricity,
+  defocus. The sim inverts the map per depth Y (cached). Seeds 1…N = builds.
+* **Edge physics.** Scalar partially coherent imaging (Abbe source integration,
+  Gauss–Legendre nodes split at the pupil edges), Gaussian LED spectrum (527 nm, FWHM
+  33 nm, Gauss–Hermite), rect pupil NA 0.003 in X and Z, σ = a_x/(2·NA·f_T) = 3.56,
+  thin-screen object on an FFT grid (1 µm); thick-cylinder correction from an exact 2-D
+  Mie series (PEC and Leontovich impedance for steel / aluminium, both polarisations);
+  2-D (x, z) image for shoulders, grooves, tapers and feed marks, averaged over the
+  field-mask Z slice (90 µm slot → 179 µm on the object).
+* **Sensor.** TCD1304DG (3694 elements, 8 µm, OB pixels 16–28, inverted video),
+  Poisson shot noise, read noise 1 mV, dark signal with temperature doubling, PRNU and
+  DSNU maps per build, saturation at full well, ADC (baseline = Esben Rossel STM32F401
+  board: unity gain, 12 bit, 745 codes for the 600 mV swing).
+* **Machine.** Carriage straightness (smooth random curve, 10 µm/300 mm), headstock
+  warm-up drift (10 µm, τ = 30 min), spindle synchronous error motion 1 µm (1×),
+  asynchronous 0.05 µm rms, vibration 0.02 µm at 47 Hz, encoder 2400 counts/rev and Z
+  scale 1 µm latched at the exposure midpoint with 2 µs jitter, motion blur by three
+  sub-exposures. Head: thermal optics shift (traced), sensor-mount drift
+  0.5 µm/K (image), bracket 1.4 µm/K (60 mm Al). All machine values are *assumed*
+  (no lathe exists yet; baseline §5).
+* **Calibration** (Rust `calibrate`, frozen): certified pins on the spindle, one
+  revolution each at 60 r/min (125 frames), polynomial u → X with leave-one-capture-out
+  degree choice, centerline X_c, edge-side bias, ESF template for `tpl`.
+  Baseline set A = 10 sizes (1, 3, 6, 10, 16, 25, 40, 60, 80, 100 mm); dense set B = 20
+  sizes. Certified-diameter uncertainty 0.5 µm (k = 1, *assumed*). Every test part is a
+  size, position, depth, temperature or geometry that is **not** in the calibration.
+
+## 2. Approximations and their bounds
+
+| Approximation | Bound / evidence |
+|---|---|
+| Scalar diffraction, paraxial pupil | NA 0.003: vector terms ~NA² ≈ 1e-5 of the field. Exact cylinder (Mie) used where polarisation matters (grazing reflection): E/H split ±0.3–0.5 µm, see §4.3. |
+| Thin screen + Mie correction added as a shift | Mie and Kirchhoff images agree to < 0.03 I0 away from the edge (test `test_mie_large_cylinder_approaches_kirchhoff_strip`); the correction is applied as a rigid shift of the edge, valid while the ESF shape change is small (the measured width change is < 2 %). |
+| Mie bias above D = 3 mm by power law (exponent 0.22 steel, 0.17 Al) | **unverified extrapolation**; D = 100 mm → 2.1 µm (steel). Uncertainty taken as ±100 % of the extrapolated part. Pins calibrate it for steel; residual enters only through material/finish differences. |
+| Same σ in Z as in X for 2-D images (σ_z = 3.0 in params, 3.56 used) | Z source fill changes only the Z blur of shoulders (≲ 5 µm on transition widths). |
+| Turned surface as a periodic cusp (nose radius 0.4 mm) | Real surfaces add side-flow burrs and random roughness; the edge depth below the envelope is ~1.35 Ra in the model, keep ±30 %. |
+| Window specks as Gaussian shadows in the flat | Depth/width from the wave model (`imaging_window_contamination.png`); bias numbers from the wave model. |
+| Optics map paraxial in Z, no vignetting in the flat | Flat falloff 15 % at the field ends (random per build), stray-light veil 0.2 %. |
+| PRNU 1 % rms instead of 3 % in the end-to-end runs | **Workaround for a runtime gap** (§9): at 3 % the runtime's contamination flag rejects most calibration edges. Flat-field correction removes PRNU to 0.1 µm (§5), so the choice does not change accuracy once the flag is fixed. |
+| Machine models (straightness, drift, error motion) | assumed; ranges in params; the datum study (§8) varies them. |
+
+## 3. Validations and convergence (analytic references)
+
+Figure: `docs/figures/sim/imaging_validation.png`, `imaging_esf_convergence.png`.
+
+| Check | Reference | Result |
+|---|---|---|
+| Fresnel straight edge, plane wave, z = 100 mm | Born & Wolf §8.7.3 (Fresnel integrals), I(0) = 0.25 I0 | max \|ΔI\| = 2.8e-4 I0; I(0) = 0.250 |
+| Coherent edge, 1-D rect pupil, θ = 0, 0.5, 1.3 NA | Goodman §6.5 (Si, + Ci for oblique incidence) | max \|ΔI\| = 2.2e-3, 2.0e-3, 4.8e-4 |
+| Incoherent limit (σ → ∞) | Goodman §6.3, triangle OTF ESF | error 0.026 at σ = 4 → 0.0073 at σ = 16 (∝ 1/σ as the Hopkins TCC predicts) |
+| Mie series | Bohren & Huffman §8.4 (\|c_n\|² = −Re c_n); extinction paradox Q_ext → 2 | pass (tests) |
+| Leontovich → PEC | Senior & Volakis ch. 2 | \|Δc_n\| < 1e-5 |
+| Photon transfer gain | EMVA 1288 R4.0 eq. 6 | gain within 5 % (test) |
+| Whole chain scale (scenes → raw-v1 → Rust replay) | paraxial \|m\| = f2/f1 | pixel distance of two pin edges within 2e-4 (test, slow) |
+| Edge precision vs Cramér–Rao bound | Kay vol. 1 §3.4 | estimator std 1.0–1.6 × CRB (§5) |
+
+Convergence of the 50 % edge position of a knife edge (σ = 3.56, the quantity every
+bias in this report is built on; value 2.455 µm into the bright side):
+
+| Parameter | Values | 50 % offset (µm) | Change at the used setting |
+|---|---|---|---|
+| source points (GL split at ±NA) | 20 / 40 / 80 / 150 / 300 | 4.23 / 2.82 / 2.443 / 2.454 / 2.455 | 0.001 µm (300 used) |
+| source points (midpoint rule) | same | 7.17 / 3.43 / 3.04 / 3.58 / 2.44 | erratic (log singularity at the pupil edge) — reason for the split rule |
+| wavelengths | 1 / 3 / 5 / 9 | 2.457 / 2.455 / 2.454 / 2.455 | < 0.002 µm |
+| grid step | 4 / 2 / 1 / 0.5 µm | 2.555 / 2.476 / 2.455 / 2.450 | 0.005 µm (1 µm used) |
+| window | 8.2 / 16.4 / 32.8 mm | 2.442 / 2.455 / 2.461 | 0.006 µm |
+
+## 4. Physical optics of the edge (task 1)
+
+### 4.1 ESF and the 50 % point
+Partially coherent ESF (σ = 3.56): 50 % point **2.46 µm into the bright side** of the
+geometric edge (6.5 µm at σ = 1.5, 18.8 µm coherent). The ESF is nearly incoherent:
+mild overshoot, slope 11.5 /mm at 50 %. A **thin strip** (projected pin) shows a
+size-dependent 50 % offset: −1.66 µm (D 0.1 mm, the two edges overlap), +1.24 (0.3),
++2.15 (1.0), +2.29 µm (3 mm) — absorbed by calibration only for sizes close to the
+calibrated ones; it is why the 0.1 mm wire needs the template or a two-edge model.
+
+### 4.2 Defocus (object depth Y)
+50 % shift vs Y (σ = 3.56): NA 0.003: −0.002 µm at ±10 mm, −0.044 µm at ±40 mm
+(even in Y, no first-order term because the receiver is telecentric); NA 0.006:
+−0.18 µm at ±20 mm. Depth enters mainly through the optics' residual telecentricity
+(map), not through the ESF (`imaging_defocus_na.png`).
+
+### 4.3 Thick cylinder and grazing reflection (exact Mie)
+Outward shift of the 50 % edge relative to the thin screen (`imaging_thick_object.png`):
+
+| D (mm) | 0.1 | 0.3 | 1 | 3 | 100 (extrapolated, unverified) |
+|---|---|---|---|---|---|
+| steel, unpolarised (µm) | 0.46 | 0.59 | 0.78 | 0.99 | 2.1 |
+| aluminium, unpolarised (µm) | 0.77 | 0.82 | 0.92 | 1.11 | 2.0 |
+| PEC E / H | ±0.33 | ±0.46 | ±0.65 | ±0.9 | — |
+
+The LED is unpolarised; a polariser in the beam would change the bias by up to ±1 µm,
+so no polarising element may be added later without recalibrating. Steel vs aluminium
+differ by 0.1–0.3 µm (enters as a residual for parts of a material other than the pins).
+
+### 4.4 Feed marks (2-D, Z slice 179 µm)
+The optical edge sits close to the **mean line**, not the peak envelope: 0.54 µm below
+the peaks at Ra 0.4, 1.08 at Ra 0.8, 2.15 at Ra 1.6, 4.43 µm at Ra 3.2 (radius;
+×2 on D), i.e. ≈ 1.35·Ra (`imaging_feed_marks.png`). The dependence on the phase of
+the slice against the feed marks is < 0.02 µm up to Ra 0.8 and 0.55 / 4.9 µm p-p at Ra
+1.6 / 3.2 (feed 0.14 / 0.20 mm ≈ the slice length). A micrometer measures the peak
+envelope: comparisons with a contact measurement must add ≈ 2.7·Ra on the diameter.
+
+### 4.5 Windows and contamination
+(`imaging_window_contamination.png`, windows at Y = ±62 mm.) Speck on the receiver
+window over the edge: 20 / 50 / 100 µm speck → 0.19 / 0.99 / 3.8 µm bias if it arrived
+after the flat, 0.04 / 0.19 / 0.57 µm if the flat contains it. A coolant / water film
+acts as a prism, bias = d·(n−1)·h′ (wave model agrees with this geometric formula within
+3 %): a 0.1 µm film bump over 0.5 mm gives 2.4 µm. **Wet operation is out of scope for
+µm accuracy** (dry bench, as the spec says). Window tilt 1 mrad, 3 mm glass: 1.0 µm
+static shift (calibrated). Veiling glare of 1 % with a fixed threshold: 0.43 µm (the
+estimator's local-plateau normalisation removes it).
+
+## 5. Sensor and photon budget (task 3)
+
+`sensor_precision.png`, `sim/e2e/out/sensor.json`.
+
+* Conversion gain is not in the datasheet: estimated **2.9–6.9 µV/e⁻** from the
+  datasheet sensitivity (160 V/lx·s, illuminant A, QE 0.25–0.6) → full well
+  **87 k–210 k e⁻** at 600 mV (calculated, *unverified*); the builds sample
+  2.9–12 µV/e⁻ (full well 50 k–210 k).
+* Light: SST-10-G 270 mW (sourced, 190–350 mW bins) → 3.0e8 e⁻/s per pixel in the open
+  beam (calculated; diffuser/optics transmissions *assumed*). 75 % of full well needs
+  **0.30 ms** nominal, **0.11–1.1 ms** over LED bins, conversion gain and assembly
+  spread — at most 14 % of the 8.0 ms frame period at 125 Hz (7.4 ms at the 135 Hz
+  limit). **Light margin ≥ 7×**; the LED can run at reduced current or pulsed.
+  Rotation during 1 ms at 300 r/min: 1.8° (blur included in the scenes).
+* Single-frame edge repeatability (one edge, stationary, Rust `fit`): 1.9 / 1.0 / 0.48 /
+  0.34 / 0.20 µm at 6 / 12 / 25 / 50 / 75 % of full well; Cramér–Rao bound 1.35 / 0.70 /
+  0.37 / 0.21 / 0.15 µm. **The 745-code read-out costs nothing measurable at ≥ 50 %
+  fill**: 0.20 (745 codes) vs 0.24 (gain-4 12 bit) vs 0.20 µm (16 bit) at 75 % — all
+  within the ±11 % sampling error of 40 frames. Quantisation (0.8 mV/√12 = 0.23 mV ≈
+  46 e⁻ at 5 µV/e⁻) is far below the shot noise (≈ 300 e⁻ at 90 k e⁻). The gain stage
+  matters only at low fill (short exposures, dim LED). Recommendation: keep the Rossel
+  board; run at 60–80 % of full well.
+* PRNU 3 % rms: with flat-field correction the residual edge bias is 0.11 µm rms; without
+  it 1.24 µm rms (and the runtime finds spurious edges, §9). Flat-field is mandatory.
+* Per-frame precision is full-well limited, not light limited: σ_X ≈ 0.2 µm at 120 k e⁻
+  scales as 1/√(full well). D = 2·X doubles it (0.4 µm), so the 0.5 µm repeatability
+  target is met only with a full well ≳ 100 k e⁻ (to be measured, photon-transfer test).
+
+## 6. L1 surface ripple: Fourier-filter study (task 2)
+
+`l1_ripple_transfer.png`, `l1_technologies.png`, `sim/e2e/out/l1.json`. L1 is a phase
+screen at its real distance from the object (d = 149.1 mm, params 0.2.0).
+
+The baseline's "key insight" holds with one correction: ripple is filtered when the
+deflection λ/p exceeds **(1+σ)·NA** (the oblique source points must also miss the
+stop), i.e. p < 39 µm at σ = 3.56, not λ/p ≫ NA alone. Per 20 nm sinusoidal ripple:
+
+| Period on L1 | Bias amplitude (wave model) | Geometric prism d(n−1)h′ | Comment |
+|---|---|---|---|
+| 8.2 mm | 1.20 µm | 1.19 | low order: pure distortion |
+| 2.0 mm | 3.9 µm | 4.75 | distortion, not removable by a 10-pin polynomial |
+| 0.51 mm | 1.6 µm | 19.0 | footprint 0.89 mm averages |
+| 0.17 mm | 0.25 µm | 57 | λ/p = NA |
+| 0.064 mm | 0.08 µm | 152 | |
+| 0.032 mm | 0.0006 µm | 304 | filtered (light loss 0.8 %) |
+
+**L1 surface requirement** (bias ≤ 0.1 µm, per spatial band, amplitude of a sinusoid,
+prediction): p < 39 µm: ≤ 1 µm amplitude **and** total phase rms ≪ 1 rad (≤ 30 nm rms
+height for n = 1.52) — larger random ripple mixes into low frequencies; 39 µm–0.5 mm:
+≤ 4 nm; 0.5–5 mm: ≤ 0.5 nm (!), unless removed by a dense (≤ 0.25 mm pitch) field
+calibration, which the pins cannot provide; > 5 mm: ≤ 1.7 nm uncalibrated, calibrated
+by the polynomial when stable (depth sensitivity 0.003–0.04 µm/mm).
+
+Candidate technologies (one random realisation each, bias rms over 4 mm of field):
+polished K9, 5 nm rms in 1–10 mm: 0.58 µm; CNC-turned PMMA, 50 nm rms tool marks 10–50
+µm: 0.61 µm (8 % light loss); SLA layer lines 200 nm rms: 12 µm (60 % loss); cast epoxy
+waviness 200 nm rms: 32 µm; PMMA Fresnel 0.4 mm facets: 27 µm. **Printed, cast and
+Fresnel L1 are rejected**; even a polished glass singlet's mid-spatial-frequency error
+(5 nm rms assumed — not on any catalogue datasheet) gives ≈ 0.6 µm rms of uncalibrated
+radius error. This makes the mm-period form of L1 (and of the windows, same formula with
+d = 62 mm) a dominant unverified term; it must be measured (§10, test T3).
+
+## 7. Calibration frozen and tested on unseen conditions (tasks 4–6)
+
+`calib_frozen_b1.png`, `sim/e2e/out/calib_b1.json`. Build 1 (seed 1, `cheap_k9`
+tolerances, conversion gain 11.2 µV/e⁻ → full well 54 k e⁻, auto exposure 124 µs).
+Rust `calibrate` on calibration set A (10 pins, Z = −10, 20 °C, Y = 0), frozen:
+degree 6 (`fit`) / 5 (`thr`, `tpl`) chosen by cross-validation, fit residuals 0.01–0.13
+µm rms, edge-side bias 3.0 µm, calibrated u range 43…3003 px. The Ø100 master was
+rejected by the runtime (edge within 8 px of the field end), so the calibrated range
+ends at X ≈ 43 mm (D ≈ 86 mm). Every test below: one revolution at 120 r/min (63
+frames), θ-mean, D = 2·X_top unless "two-edge".
+
+**Unseen sizes** (D error in µm; one-edge / two-edge):
+
+| D (mm) | fit | thr | tpl |
+|---|---|---|---|
+| 0.1 (wire) | −6.3 / −6.4 | +12.8 / +10.7 | +0.7 / +0.5 |
+| 0.5 | +0.04 / +0.02 | +0.43 / +0.32 | +0.05 / +0.27 |
+| 2 | +0.24 / +0.15 | +0.48 / +0.24 | −0.47 / −0.23 |
+| 4.5 | +0.12 / −0.18 | +0.25 / −0.28 | −0.29 / −0.23 |
+| 8 | −0.12 | +0.18 | +0.43 |
+| 12.7 | +0.09 | +0.18 | −1.51 |
+| 20 | +0.08 | +0.08 | −0.33 |
+| 32 | +0.27 | +1.04 | +0.87 |
+| 50 | +0.39 | +0.55 | +0.65 |
+| 70 | −0.43 | +1.36 | +1.66 |
+| 90 (outside calibrated range) | +10.4 | −8.4 | −8.9 |
+| 100 (calibration master, rejected) | +62 | −50 | −39 |
+| 104 | no edge (beyond the field) | | |
+
+Within the calibrated range (0.5–80 mm) the frozen calibration predicts |ΔD| ≤ 0.43 µm
+(`fit`), ≤ 1.4 µm (`thr`), ≤ 1.7 µm (`tpl`) at calibration conditions. The 0.1 mm
+wire needs the measured template (`tpl` +0.7 µm); the erf `fit` (−6 µm) and the
+threshold (+13 µm) are biased because the two edges overlap within the ESF.
+
+**Unseen depths, Z positions, temperatures** (D error, µm, fit; one-edge / two-edge):
+
+| Condition | D | fit | thr | tpl |
+|---|---|---|---|---|
+| part axis at Y = −2 / −0.5 / +0.5 / +2 mm | 4.5 | +7.2/+3.2, +1.9/+0.7, −1.7/−1.1, −7.0/−3.6 | similar | similar |
+| Z = −60 / −150 mm (straightness, X_c not mapped) | 20 | −4.0 / −4.2 | −4.3 / −4.2 | −4.5 / −4.7 |
+| head +0.5 / +1 / +3 K | 4.5 | −3.1/−0.05, −6.3/+0.07, −19.6/+0.01 | −2.8/0.0, −5.9/+0.3, −19.7/−0.2 | −4.1/−0.8, −5.8/+0.1, −19.8/−0.9 |
+
+Depth sensitivity ≈ 3.5 µm/mm on a one-edge D (build 1's residual telecentricity
+error ≈ 1 mrad at small X): the spindle axis must stay in the calibrated object plane
+to ±0.4 mm (fixed by the mount; it matters if the head is re-mounted). Temperature:
+−6.4 µm/K on a one-edge D, < 1 µm at +3 K with two edges — the dominant term (§8, §9).
+
+**Geometries, surfaces, contamination** (one-edge θ-mean D error, µm, fit / thr / tpl):
+eccentric 50 µm (D 20): −0.6 / −0.2 / −0.6 (single frames show the 100 µm runout);
+eccentric D 4.5 two-edge: −0.1 / −0.0 / −0.5; 3-lobe ±3 µm: +0.1 / +0.4 / −0.2;
+aluminium (calibrated on steel): +0.2 / +0.4 / −0.4; **matte steel: −3.2 / −3.5 /
+−3.8** (no grazing reflection, calibration made on polished pins — model-dependent,
+see §2); **turned Ra 1.6: −4.3 / −4.3 / −4.7** (mean line vs peak envelope, §4.4);
+100 µm speck on the window over the edge, present in the flat: +0.2 / +0.4 / −0.3;
+**arrived after the flat: +5.1 / +6.5 / +4.1** and not flagged by the runtime.
+
+**Estimator: threshold vs fitted ESF, sub-pixel phase, bias.** Stationary edge moved
+through one pixel in 1/8 px steps (8 frames per step): output − truth spans 0.41 µm
+(`fit`), 0.93 µm (`thr`), 1.17 µm (`tpl`) peak-to-peak, including ≈ ±0.1 µm noise per
+step (prediction). The threshold's pixel-phase ripple is the known sampling bias of
+linear interpolation (ISO 12233:2017 discusses the same for slanted-edge methods).
+Absolute bias of the 50 % point (2.46 µm into the bright side, §4.1) and of the erf
+model are removed by the side-bias and polynomial terms of the calibration; they
+re-appear only where the ESF changes (wire, defocus, matte vs polished).
+Repeatability per frame: §9.
+
+
+## 8. Datum analysis (task 8)
+
+`datum.png`, `sim/e2e/out/datum.json`. D = 2·(X_edge − X_c); 1 µm of X_c error is
+2 µm of D.
+
+**What moves X_c (predictions with the assumed machine/head values):**
+
+| Source | Size | Effect on a one-edge D |
+|---|---|---|
+| Head temperature (optics traced −2.7…−2.9 µm/K, sensor mount +1.0, bracket −1.4) | −3.2 µm/K on X (also measured in the rendered MC: −3.2 to −3.4) | **−6.4 µm/K**; at the assumed 1 K/h ambient drift: −6.4 µm after 1 h |
+| Headstock warm-up (10 µm, τ 30 min) | calibrated cold: −24 µm after 1 h; after 30 min: −13; after 4 h: residual creep | as listed, frozen X_c |
+| Carriage straightness 10 µm/300 mm | X_c(z) | up to 20 µm (95th percentile of 20 random machines) |
+| Spindle synchronous error motion 1 µm (1×) | θ-periodic | averages out in the θ-mean; enters single frames |
+| Asynchronous error motion 0.05 µm, vibration 0.02 µm (assumed) | random | ≤ 0.1 µm on D per frame |
+
+Two-edge measurement (both edges in view) is immune to all of these to first order:
+the thermal D change of a 4.5 mm part is 0.08 µm/K (scale only), and the rendered
+temperature test (§7) confirms < 0.9 µm at +3 K.
+
+**Strategies (kinematic model, head follows ambient 1 K/h, 2 h after calibration):**
+
+| Strategy | Max \|ΔD\| in 2 h | Notes |
+|---|---|---|
+| frozen X_c, calibrated cold | 32 µm | headstock warm-up dominates |
+| frozen X_c, calibrated after 4 h warm-up | 12.7 µm | head thermal drift dominates |
+| re-zero X_c on a datum pin (both edges visible, e.g. Ø4.5 ground pin in a fixed holder at the chuck end, or a small section of the part) every 15 min | **1.5 µm** | costs ≈ 1 s per re-zero (one revolution at 60 r/min) |
+| proposed fixed reference blade on the receiver (tracks optics + sensor, not bracket/headstock) | 5.6 µm | needs runtime support (§12) |
+| centre temperature coefficient from a 2-K step on the datum pin (rendered MC, improvement C, §9) | see §9 | removes optics + sensor + bracket if the head temperature sensor tracks them |
+
+**Opposite-angle pairs** at the same Z (X_top(θ) + X_top(θ+π))/2 remove eccentricity
+and the 1× spindle motion but **not** X_c. They also cancel odd lobing: a 3-lobe part
+of ±3 µm reads as a perfect circle with pairs or with two simultaneous opposing edges
+(constant-width property, ISO 12181-1 two-point), but the one-edge head with a stable
+X_c sees the full 6 µm radial variation (it is a radial, roundness-type measurement).
+Rendered: 3-lobe D 20 → θ-mean D error 0.2–0.5 µm, single-frame std 5 µm (§7).
+
+**Simultaneous opposing edges** (second head, or both edges of parts ≤ ~5.5 mm in one
+field) make D independent of X_c and of spindle motion, at the price of a second
+calibrated scale; the two heads' relative drift replaces the X_c drift. The two-edge
+field limit is build-dependent: for build 1 the field starts at X = −3.0 mm (nominal
+−4.4), so only D ≤ ~5.5 mm show a clean bottom edge (6 mm: bottom edge at the field end,
+flagged; two-edge error −1.9 µm tpl / −6 µm thr).
+
+**Half-revolution pairing in a moving scan**: Z mismatch Δz = v_z·T_rev/2 = 10 µm at
+300 r/min and 0.1 mm/s, 50 µm at 0.5 mm/s, 100 µm at 600 r/min and 2 mm/s. On a
+cylinder the pair error is the taper slope × Δz (2° taper, Δz 50 µm: 1.7 µm radius);
+at a shoulder of height h the pair straddling it is wrong by h, so the excluded zone is
+|z − z_s| < Δz/2 + slice/2 (90 µm) + Z blur (~90 µm) ≈ 0.2–0.25 mm. The runtime's
+θ-harmonic fit over ≥ ¾ revolution per Z bin is the general form of this (it needs
+Δz_bin ≥ 0.75·v_z·T_rev, §10).
+
+**Establishing and monitoring X_c along Z.** Mapping with a rotating ground rod whose
+two edges are both in view (Ø4.5, 20 µm bow, 8 stations from z = −150 to −10, one
+revolution each, Rust `tpl`): X_c(z) recovered with **0.27 µm rms** (0.54 µm on D);
+the rod's own bow is a 1× term and averages out. With the map applied the
+straightness term drops from 20 µm to ≈ 0.5 µm (plus the non-repeatable part of the
+carriage straightness, not modelled). Monitoring: re-zero on the datum pin (above).
+**Fallback**: stop at each Z, one full revolution (stop-and-rotate) — removes pairing
+mismatch and runout fit gaps; costs ≈ 0.2–1 s per station.
+
+**What the head measures.** The optical edge is the support function of the section
+in the Z slice (projected width, silhouette), i.e. the radial envelope for a round
+part; on turned surfaces it sits ≈ 1.35·Ra below the peak envelope (§4.4), so a
+micrometer (peak envelope) reads ≈ 2.7·Ra larger on D. On non-round parts the one-edge
+θ-mean is the mean support radius, the two-point width is different (odd lobes
+invisible). **Unreliable regions** (to be flagged, profile-v1): shoulders and groove
+flanks ±0.25 mm (§10), edges within 8 px of the field ends, outside the calibrated u
+range (D > 86 mm for calibration set A), contamination, bins with < ¾ revolution.
+
+## 9. Monte Carlo (task 7)
+
+`mc.png`, `sim/e2e/out/mc.json`. **5 builds (quick level)**, seeds 1–5 of the optics
+`cheap_k9` tolerance set; per build: conversion gain 4.1–11.2 µV/e⁻ (full well 54 k–148 k
+e⁻), auto exposure 124–364 µs, NA from the stop tolerance, LED/opal spread, falloff,
+stray light, PRNU/DSNU maps. Calibrations A (10 pins) and B (20 pins) fitted by the
+Rust runtime on the same captures and frozen. Unseen sizes 2, 8, 12.7, 35.5, 50, 75 mm
+measured 0, 30 and 60 min after calibration (machine warm 4 h; head follows ambient
+1 K/h + N(0, 0.1 K)); one revolution at 120 r/min per reading (63 frames, θ-mean).
+90 readings per configuration. 5 builds give pass fractions to about ±20 %
+(binomial, 95 %); `--full` runs 30.
+
+| Config | pass \|ΔD\| ≤ 3 µm | rms | p95 \|ΔD\| | build-to-build std (t = 0) | within-build drift rms (60 min) |
+|---|---|---|---|---|---|
+| A, fit | 48 % | 4.1 µm | 6.9 µm | 0.71 µm | 6.5 µm |
+| A, tpl | 47 % | 5.6 µm | 10.8 µm | 3.8 µm | 7.2 µm |
+| B (dense), fit | 47 % | 4.1 µm | 7.0 µm | 0.68 µm | 6.5 µm |
+| B (dense), tpl | 48 % | 4.6 µm | 8.0 µm | 1.5 µm | 7.4 µm |
+| **C = B + centre tempco, fit** | **100 %** | **0.32 µm** | **0.67 µm** | 0.28 µm | 0.37 µm |
+| C, tpl | 96 % | 1.4 µm | 2.8 µm | 1.3 µm | 2.4 µm |
+
+**Dominant error: head temperature on the one-edge datum** (−6.4 µm/K on D; drift
+−2.5 µm at 30 min, −6 µm at 60 min). Build-to-build spread after calibration is small
+(0.7 µm with `fit`); the denser calibration set B changes nothing for `fit` (the
+optics' 1.1 % distortion is well inside a degree-5…8 polynomial on 10 points) and helps
+`tpl` (3.8 → 1.5 µm). **Improvement implemented and re-run (before → after):** a centre
+temperature coefficient measured once per build from a 2-K step on a Ø4.5 datum pin
+(midpoint of its two edges; −2.8…−3.5 µm/K measured, model −3.2) and applied with the
+head temperature in `aux.csv`: pass fraction 48 % → 100 %, rms 4.1 → 0.32 µm (fit).
+This is optimistic: in the model the head temperature sensor reads exactly the
+temperature that drives the optics; a 0.1 K sensor lag or gradient leaves 0.6 µm.
+Robust alternative with no thermal model: re-zero on the datum pin every 15 min
+(§8, ≤ 1.5 µm). The `tpl` method is less robust than `fit` across builds (its
+template is built from the calibration edges; one build reaches 2.4 µm repeatability)
+— use `fit` as the primary method until the template building is hardened (§12).
+
+**Static repeatability** (std of independent, unaveraged, stationary diameter
+readings; 100 consecutive frames, spindle stopped, warm machine and head, 20 °C, auto
+exposure 124–364 µs at 60–80 % of full well, bandwidth = one 8 ms frame; includes
+vibration 0.02 µm and asynchronous error motion 0.05 µm):
+
+| Reading | median over builds | max | pass ≤ 0.5 µm |
+|---|---|---|---|
+| D = 2·X_top, Ø20, `fit` | 0.50 µm | 0.66 µm | 3 of 5 builds |
+| D = 2·X_top, Ø20, `tpl` (A) | 0.31 µm | 2.4 µm | 3 of 5 |
+| D = X_top − X_bot, Ø4.5 two edges, `fit` | 0.31 µm | 0.38 µm | 5 of 5 |
+
+The one-edge repeatability scales with 1/√(full well): builds with 54 k and 66 k e⁻
+(conversion gain 11.2 and 9.1 µV/e⁻) fail, those with ≥ 100 k e⁻ pass. **Averaged
+performance** (`tpl`, B, Ø20, median build): 0.73 µm single frame → 0.31 µm (5 frames,
+40 ms) → 0.18 µm (25 frames, 0.2 s) → 0.09 µm (50 frames, 0.4 s), close to 1/√N.
+
+## 10. Speed (task 9)
+
+`profiles.png`, `speed.png`, `sim/e2e/out/profile.json`. Z traverses rendered with the
+X-coherent / Z-incoherent silhouette model (§2), Rust `replay` → `profile` (Δz bins,
+θ-harmonic fit per bin, shoulder detection), compared with the true radius per bin.
+300 r/min, 0.5 mm/s, Δz = 0.1 mm unless stated.
+
+| Part | D error rms / max, unflagged bins ≥ 0.25 mm from features | Unflagged bins | Feature result |
+|---|---|---|---|
+| stepped shaft Ø20 → Ø14 at z = −8 | 1.26 / 2.0 µm | 92 % | shoulder found at z = −8.05/−7.95 and flagged; no unflagged bin wrong by > 3 µm |
+| narrow groove 0.3 × 0.3 mm | 0.61 / 1.0 µm | 85 % | floor read 299.7 µm deep (true 300); flanks flagged |
+| groove 1.0 × 0.3 mm | 0.57 / 1.0 µm | 80 % | floor 299.7 µm; flanks flagged |
+| taper 2° half angle | 0.51 / 1.1 µm | 97 % | — |
+
+(The stepped shaft's Ø14 section uses the ESF defocus of the Ø20 section — a sim
+shortcut worth ≈ 1 µm.)
+
+**Optical axial resolution and Z spacing.** Z response = field-mask slice 180 µm (90 µm
+slot / |m| 0.50) ⊗ incoherent Z line spread of the pupil (FWHM 0.886·λ/(2·NA) =
+78 µm) ≈ 0.19 mm FWHM. Frame spacing v_z/125 Hz = 8 µm at 1 mm/s: sampling is never
+the limit below 11 mm/s (Nyquist of the slice). **Minimum groove width with a fully
+resolved floor ≈ slice + blur ≈ 0.26 mm** (0.3 mm resolved in the scan; narrower
+grooves read shallow, as a contact stylus of 0.26 mm width would). With the 50 µm
+razor-blade / Edmund slit option the slice is 100 µm and the limit ≈ 0.18 mm.
+**Shoulder error**: bins within ≈ ±0.15 mm of a shoulder (half slice + half blur +
+bin) mix both radii and are flagged by the runtime; the excluded zone used here is
+±0.25 mm. The pairing mismatch (§8) adds v_z·T_rev/2 (50 µm at the operating point).
+
+**Speed vs accuracy** (groove 1.0 × 0.3 on Ø20; bin Δz grown to keep ≥ ¾ revolution
+per bin, the runtime's run-out fit condition):
+
+| v_z (mm/s) | 300 r/min: Δz, D rms, unflagged | 600 r/min: Δz, D rms, unflagged |
+|---|---|---|
+| 0.25 | 0.1 mm, 0.54 µm, 85 % | 0.1 mm, 0.57 µm, 85 % |
+| 1.0 | 0.3 mm, 0.63 µm, 50 % | 0.2 mm, 0.51 µm, 81 % |
+| 3.0 | 0.8 mm, — (all bins flagged), 0 % | 0.4 mm, 0.71 µm, 36 % |
+
+Accuracy per unflagged bin stays ≈ 0.5–0.7 µm (it is set by calibration and drift,
+not by frame noise once ≥ 20 frames fall in a bin); what speed costs is Z resolution of
+the profile (Δz ≥ 0.75·v_z·60/rpm) and the fraction of usable bins near features.
+
+**Worked operating point (prediction):** 600 r/min (the part must allow it), v_z =
+1 mm/s, Δz = 0.2 mm (≥ ¾ rev per bin = 25 frames at 125 Hz → σ_bin ≈ 0.4/√25 ≈
+0.1 µm from frame noise), pairing mismatch 50 µm. A 100 mm long part takes 100 s;
+at 1 K/h ambient drift the head moves ≈ 0.03 K during the scan → 0.2 µm on a
+one-edge D (re-zero before the scan). For profiles that must resolve 0.3 mm grooves
+use 0.25 mm/s at Δz = 0.1 mm (400 s per 100 mm) or stop-and-rotate at the features.
+
+## 11. Targets
+
+| Target (spec §1) | Predicted | Evidence | Uncertainty of the prediction | Remaining physical test | Status |
+|---|---|---|---|---|---|
+| Absolute D error ≤ 3 µm, bench, polished steel, calibrated range | 0.32 µm rms, p95 0.67 µm, 100 % of 90 readings **with** the centre tempco (C); **48 % pass, rms 4.1 µm without** thermal compensation over 1 h | §9, mc.json (5 builds) | ±20 % on pass fractions (5 builds); thermal model linear, ideal temperature sensor; L1 mid-spatial error not included (+0.6 µm rms radius per 5 nm rms, §6) | T1 thermal step test of the head; T3 L1 field scan | pass only with thermal compensation or re-zero every 15 min; **shortfall without** |
+| Static repeatability ≤ 0.5 µm (single frame, stationary) | one edge Ø20: 0.50 µm median, 0.66 max (3/5 builds pass); two edges Ø4.5: 0.31 µm (5/5) | §9, §5 | depends on the unmeasured full well (54 k–210 k e⁻); vibration and async error motion assumed | T2 photon-transfer measurement of the TCD1304 (EMVA 1288); vibration on the real lathe | **marginal / shortfall** for low-full-well sensors; averaging 5 frames (40 ms) → 0.31 µm |
+| Diameter range 0.1–100 mm | 0.1 mm wire +0.7 µm (`tpl`), −6 µm (`fit`); 0.5–80 mm ≤ 0.43 µm (`fit`); 90 mm −8…+10 µm; 100 mm not calibratable on build 1 | §7 | field end is build-dependent | — | **shortfall above ≈ 86 mm**: the Ø100 master's edge falls within 8 px of the field end; needs field ≥ X 52 mm or a master inside the field (params proposal) |
+| Recover an unknown stock envelope in one Z traverse, no CAD | stepped shaft, 0.3 mm groove, 2° taper: 0.5–1.3 µm rms on unflagged bins, shoulders flagged, no unflagged bin > 3 µm | §10 | Z-incoherent silhouette approximation; straightness must be mapped (else up to 20 µm) | T4 traverse on a stepped master | pass on the bench model **if X_c(z) is mapped** |
+| Unseen depths | ±0.5 mm: ±1.7–2.5 µm one-edge; ±2 mm: ±7 µm | §7 | telecentricity of the traced build | T5 depth sweep | head-to-axis Y must stay within ±0.4 mm of the calibration |
+| Unseen temperatures | −6.4 µm/K one edge; < 1 µm at +3 K two edges | §7, §8 | thermal model of the optics workstream | T1 | needs compensation |
+| Reflective vs matte, Al vs steel, turned | Al −0.4…+0.4 µm; matte −3.2…−3.8 µm; turned Ra 1.6 −4.3…−4.7 µm (mean line, not envelope) | §4.3–4.4, §7 | Mie extrapolation > 3 mm unverified; matte = thin screen assumed | T6 matte/turned/Al samples vs CMM | systematic offsets **beyond 3 µm for matte and turned surfaces**; report them as a definition (optical silhouette) or correct per finish |
+| Contamination, windows | speck in the flat ≤ 0.6 µm; speck after the flat 4–7 µm, not flagged; film: prism d(n−1)h′ (2.4 µm per 0.1 µm bump) | §4.5, §7 | | T7 dust test | **gap**: needs in-measurement contamination check; dry only |
+| Light at ~125 Hz | exposure 0.11–1.1 ms of 8 ms; ≥ 7× margin | §5 | transmissions assumed | T2 | pass |
+| 12-bit, 745 codes | no measurable loss at ≥ 50 % of full well | §5 | | T2 | pass (gain stage optional) |
+
+## 12. Gaps and bugs found
+
+To be filed as GitHub issues (each with the figure named):
+
+1. **Runtime — contamination flag rejects good edges.** `CONTAMINATION_REL = 5 %` on
+   the flat's deviation from a 31-px median fires on PRNU (3 % rms → ~10 % of pixels);
+   calibration keeps only `flags == 0` edges, so with PRNU 3 % only 3 of 10 pins
+   survived and the map fell to degree 1 (±100 µm). The flat-field already corrects
+   PRNU; flag only spatially extended dips (≥ 3 px) or deviations far beyond the
+   measured PRNU, and let calibration accept bit-6 edges with a warning. (The sim runs
+   at PRNU 1 % as a workaround.)
+2. **Runtime — no-flat path finds spurious edges** (flags 20, contrast > 1) at
+   u ≈ 3370–3460 on a uniform simulated frame (`study_sensor.py`, PRNU part).
+3. **Runtime — reported `sigma_um` ≈ 2× the observed frame-to-frame std** (`fit`,
+   χ² scaling with ESF model mismatch).
+4. **Runtime — field-end rejection loses the upper calibration master.** Edges within
+   8 px of the field end (bit 3) are dropped; the Ø100 master (X = 50) is lost on
+   builds whose field ends at X ≈ 50, leaving the calibrated range at D ≤ 86 mm and
+   D = 90 mm wrong by 8–10 µm (flag bit 5 is set but the profile still uses it).
+5. **Runtime — no thermal compensation in calib-v1.** Temperatures are recorded but not
+   used; one-edge D drifts −6.4 µm/K. Add the centre temperature coefficient (§9, C)
+   and/or a scheduled re-zero on a datum pin.
+6. **Runtime — speck arriving after the flat is not detected** (4–7 µm bias, no flag);
+   compare the open-beam pixels of each measurement frame with the flat.
+7. **Runtime — `tpl` template robustness**: build-to-build spread 3.8 µm (A) vs 0.7 µm
+   for `fit`; repeatability up to 2.4 µm on one build.
+8. **Runtime/CLI — no `--max-edges` option**: a fixed reference blade in the field
+   (proposed) adds an edge and trips bit 4 on small pins; the flat must also mask pixels
+   that are dark in the flat.
+9. **Optics — field curvature**: traced `defocus_obj_mm` runs from −12 to +25 mm
+   across the field (0.2 waves); harmless for the edge position (≤ 0.05 µm) but the ESF
+   width varies across the field (2.1–2.6 px), which a single global template ignores.
+10. **Optics/spec — two-edge range is build-dependent**: build 1's field starts at
+    X = −3.0 mm (nominal −4.4), so only D ≤ ~5.5 mm show a clean bottom edge, not 8.8.
+11. **Optics — L1 / window mid-spatial-frequency form** (0.5–5 mm periods) is a
+    first-order error term (0.6 µm rms radius per 5 nm rms); needs a measurement (T3)
+    and possibly a dense field calibration (knife edge stepped across the field).
+12. **Sim — 2-D Abbe image cannot converge** with affordable source sampling (8 per
+    axis gave a 4 µm bias); replaced by the separable X-coherent/Z-incoherent model;
+    corner diffraction at shoulders is approximate.
+13. **Sim — thick-object bias above D = 3 mm is extrapolated**; run the Mie series (or
+    Debye asymptotics) at 10–100 mm.
+14. **Sim — the stepped-shaft table uses one defocus for both diameters** (≈ 1 µm).
+15. **Machine — carriage straightness** (10 µm/300 mm assumed) gives 20 µm on D unless
+    X_c(z) is mapped (rod mapping: 0.27 µm rms demonstrated in simulation).
+16. **Sensor — full well / conversion gain unknown**; repeatability depends on it
+    (photon-transfer test T2).
+
+**Remaining physical tests** (none done; no hardware exists): T1 head thermal step
+(±2 K) with a datum pin; T2 TCD1304 photon transfer + dark (EMVA 1288); T3 L1 and window
+form in the 0.5–5 mm band (Foucault/Ronchi or a stepped knife-edge field scan); T4
+stepped master traverse; T5 depth sweep of a pin ±2 mm; T6 matte / turned / aluminium
+samples against a CMM or micrometer; T7 dust on the window before and after the flat.
+
+**Proposed parameter changes** (optics owns `params/tls1.yaml`; only the
+`simulation:` section was added by this workstream):
+- `receiver.field_X_mm`: extend the top end to ≥ 52 mm (or the optical axis by +1 mm)
+  so that a Ø100 master stays > 8 px from the field end on all builds; trade-off: the
+  two-edge range shrinks by the same amount.
+- `sensor.conversion_uV_per_e` (new): 5 [2.9, 12] calculated, full well 50 k–210 k e⁻;
+  replace by the measured value (T2).
+- `source.radiant_flux_mW` is ample: exposure 0.11–1.1 ms; the LED can run at lower
+  current (less heat in the head).
+- `mechanics`: add `head_temperature_coefficient_um_per_K` = −3.2 (calculated, one edge,
+  X) and a head temperature control or compensation requirement.
+- `machine`: add `spindle_async_error_motion_um` (0.05 assumed) — unverified, a hobby
+  spindle may be 10× worse, which would dominate single-frame repeatability.
+- `receiver.field_mask_slot_um` 90: Z slice 180 µm resolves 0.26 mm grooves; keep.
+
+## 13. Files
+
+- Code: `sim/e2e/` — `imaging.py` (edge optics), `sensor.py`, `scenes.py` (parts, machine,
+  builds, raw-v1 writer), `optics_model.py` (adapter to `sim/optics`), `campaign.py`
+  (calibration sets, scoring), `pipeline.py` (Rust CLI / bridge), `study_*.py`,
+  `run_all.py`, `rust_bridge/` (fallback driver over intuiscan-core), `ref_estimator.py`
+  (Python cross-check only), `tests/`.
+- Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc}.json`.
+- Figures: `docs/figures/sim/*.png` (all labelled "simulation (prediction)").
+- Example captures (raw-v1, 448 kB): `sim/e2e/examples/build1/` — dark/flat (8 frames
+  each), `pin20` and `wire0.1` (16 frames, 120 r/min, with `truth.json`) and the frozen
+  `calib.json` of build 1. `intuiscan replay sim/e2e/examples/build1/pin20 --out e.csv
+  --calib sim/e2e/examples/build1/calib.json` reproduces D = 20 mm within 2 µm (16
+  frames cover only a quarter revolution, so the 1 µm run-out is not averaged out).

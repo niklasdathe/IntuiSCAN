@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/intuiscan-core", "crates/intuiscan-acq", "crates/intuiscan-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license-file = "LICENSE"
+publish = false
+rust-version = "1.90"
+
+[workspace.dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+
+[profile.release]
+debug = false

@@ -1,0 +1,69 @@
+id,kind,cx_mm,cy_mm,w_mm,h_mm,note
+11,rect,15.000,15.000,0.500,0.500,source square 0.50 mm
+12,rect,25.000,15.000,0.750,0.750,source square 0.75 mm
+13,rect,35.000,15.000,1.000,1.000,source square 1.00 mm
+14,rect,45.000,15.000,1.200,1.200,source square 1.20 mm
+15,rect,55.000,15.000,1.350,1.350,source square 1.35 mm
+16,rect,65.000,15.000,1.600,1.600,source square 1.60 mm
+17,rect,75.000,15.000,1.800,1.800,source square 1.80 mm
+18,rect,85.000,15.000,2.000,2.000,source square 2.00 mm
+21,rect,15.000,29.000,1.350,1.000,source 1.35 x 1.0 mm
+22,rect,25.000,29.000,1.350,2.000,source 1.35 x 2.0 mm
+23,rect,35.000,29.000,1.350,3.000,source 1.35 x 3.0 mm
+24,rect,45.000,29.000,1.350,4.500,source 1.35 x 4.5 mm
+25,rect,55.000,29.000,1.350,6.000,source 1.35 x 6.0 mm
+26,rect,65.000,29.000,0.500,6.000,source 0.50 x 6.0 mm
+27,rect,75.000,29.000,1.000,6.000,source 1.00 x 6.0 mm
+28,rect,85.000,29.000,2.000,6.000,source 2.00 x 6.0 mm
+31,rect,15.000,43.000,0.450,0.450,receiver stop NA 0.0015 at f1=150
+32,rect,25.000,43.000,0.600,0.600,receiver stop NA 0.0020 at f1=150
+33,rect,35.000,43.000,0.750,0.750,receiver stop NA 0.0025 at f1=150
+34,rect,45.000,43.000,0.900,0.900,receiver stop NA 0.0030 at f1=150
+35,rect,55.000,43.000,1.050,1.050,receiver stop NA 0.0035 at f1=150
+36,rect,65.000,43.000,1.200,1.200,receiver stop NA 0.0040 at f1=150
+37,rect,75.000,43.000,1.500,1.500,receiver stop NA 0.0050 at f1=150
+38,rect,85.000,43.000,1.800,1.800,receiver stop NA 0.0060 at f1=150
+41,slot,29.000,57.000,30.000,0.080,field mask 80 um x 30 mm
+42,slot,69.000,57.000,30.000,0.090,field mask 90 um x 30 mm
+51,slot,29.000,71.000,30.000,0.100,field mask 100 um x 30 mm
+52,slot,69.000,71.000,30.000,0.120,field mask 120 um x 30 mm
+61.1,lp,14.680,85.000,0.080,3.000,line pairs 80 um bar/gap
+61.2,lp,14.840,85.000,0.080,3.000,line pairs 80 um bar/gap
+61.3,lp,15.000,85.000,0.080,3.000,line pairs 80 um bar/gap
+61.4,lp,15.160,85.000,0.080,3.000,line pairs 80 um bar/gap
+61.5,lp,15.320,85.000,0.080,3.000,line pairs 80 um bar/gap
+62.1,lp,24.600,85.000,0.100,3.000,line pairs 100 um bar/gap
+62.2,lp,24.800,85.000,0.100,3.000,line pairs 100 um bar/gap
+62.3,lp,25.000,85.000,0.100,3.000,line pairs 100 um bar/gap
+62.4,lp,25.200,85.000,0.100,3.000,line pairs 100 um bar/gap
+62.5,lp,25.400,85.000,0.100,3.000,line pairs 100 um bar/gap
+63.1,lp,34.400,85.000,0.150,3.000,line pairs 150 um bar/gap
+63.2,lp,34.700,85.000,0.150,3.000,line pairs 150 um bar/gap
+63.3,lp,35.000,85.000,0.150,3.000,line pairs 150 um bar/gap
+63.4,lp,35.300,85.000,0.150,3.000,line pairs 150 um bar/gap
+63.5,lp,35.600,85.000,0.150,3.000,line pairs 150 um bar/gap
+64.1,lp,44.200,85.000,0.200,3.000,line pairs 200 um bar/gap
+64.2,lp,44.600,85.000,0.200,3.000,line pairs 200 um bar/gap
+64.3,lp,45.000,85.000,0.200,3.000,line pairs 200 um bar/gap
+64.4,lp,45.400,85.000,0.200,3.000,line pairs 200 um bar/gap
+64.5,lp,45.800,85.000,0.200,3.000,line pairs 200 um bar/gap
+65.1,lp,53.800,85.000,0.300,3.000,line pairs 300 um bar/gap
+65.2,lp,54.400,85.000,0.300,3.000,line pairs 300 um bar/gap
+65.3,lp,55.000,85.000,0.300,3.000,line pairs 300 um bar/gap
+65.4,lp,55.600,85.000,0.300,3.000,line pairs 300 um bar/gap
+65.5,lp,56.200,85.000,0.300,3.000,line pairs 300 um bar/gap
+66,rect,65.000,85.000,0.250,3.000,known slot 0.25 x 3.0 mm
+67,rect,75.000,85.000,0.500,3.000,known slot 0.50 x 3.0 mm
+68,rect,85.000,85.000,1.000,3.000,known slot 1.00 x 3.0 mm
+H1L,hole,9.000,15.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H1R,hole,91.000,15.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H2L,hole,9.000,29.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H2R,hole,91.000,29.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H3L,hole,9.000,43.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H3R,hole,91.000,43.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H4L,hole,9.000,57.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H4R,hole,91.000,57.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H5L,hole,9.000,71.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H5R,hole,91.000,71.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H6L,hole,9.000,85.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"
+H6R,hole,91.000,85.000,2.000,2.000,"alignment hole, nominal pitch 82.000 mm"

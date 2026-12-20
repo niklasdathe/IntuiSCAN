@@ -1,0 +1,19 @@
+{
+ "format": "intuiscan-raw-v1",
+ "sensor": "TCD1304DG",
+ "pixels": 3694,
+ "active_first": 32,
+ "active_count": 3648,
+ "pitch_um": 8.0,
+ "adc_bits": 12,
+ "polarity": "inverted",
+ "dark_ref_pixels": [
+  16,
+  28
+ ],
+ "frame_rate_hz": 125.0,
+ "params_version": "0.2.0",
+ "source": "sim",
+ "kind": "dark",
+ "notes": "synthetic capture, sim/e2e/scenes.py"
+}

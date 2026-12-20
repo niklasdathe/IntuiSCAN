@@ -1,0 +1,16 @@
+[package]
+name = "intuiscan-cli"
+description = "IntuiSCAN command-line front end (binary `intuiscan`)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "intuiscan"
+path = "src/main.rs"
+
+[dependencies]
+intuiscan-core = { path = "../intuiscan-core" }
+intuiscan-acq = { path = "../intuiscan-acq" }
+serde_json.workspace = true

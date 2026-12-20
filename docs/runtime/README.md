@@ -1,0 +1,139 @@
+# IntuiSCAN runtime (Rust)
+
+Pure-Rust acquisition, edge estimator, calibration and profile builder. Python is used
+only for simulation and analysis. All numbers below are labelled **prediction**
+(computed from a model), **synthetic-test result** (closed-form synthetic data, not a
+measurement) or **assumption**. Nothing here has been measured on hardware.
+
+## Architecture
+
+```
+crates/
+  intuiscan-core   no I/O, no threads, no clocks (builds for wasm32-unknown-unknown)
+    raw         raw-v1 model (docs/formats/raw-v1.md)
+    preprocess  optical-black clamp, dark/flat correction, photon-transfer noise model
+    edge        coarse localisation, 50 % threshold, erf-ESF fit, template fit, two-edge model
+    calib       u_px -> X map + centerline, certified artifacts, calib-v1.json
+    profile     Z bins, theta aggregation, runout harmonic, shoulders -> profile-v1.json
+    harmonic    x(theta) = c + R + e cos(theta - phi) fit
+    edges_io    edges-v1.csv
+    pipeline    capture -> edges glue
+    math        erf, Cholesky/least squares, Levenberg-Marquardt, SplitMix64 (test PRNG)
+  intuiscan-acq    LineSource, Rossel protocol, replay source, raw-v1 directory read/write
+  intuiscan-cli    binary `intuiscan`
+```
+
+`intuiscan replay` reads only `meta.json`, `frames.u16` and `aux.csv`. The simulation's
+`truth.json` is never opened (test `truth_json_is_never_read`).
+
+## Equations
+
+Signal (preprocess): `L_i = s (y_i - mean_OB(y))`, `t_i = (L_i - D_i)/(F_i - D_i)` with
+D the mean dark frame and F the mean flat (two-point correction, EMVA 1288 R4.0).
+Noise: `var(L) = read_var + K L` (photon transfer, EMVA 1288 eq. 6).
+
+Edge-spread model (edge): `m(u) = c + a s [G((u+1/2-u0)/s) - G((u-1/2-u0)/s)]`,
+`G(x) = x Phi(x) + phi(x)`: Gaussian line spread integrated over a 1 px box. Fitted by
+Levenberg-Marquardt, weighted by the noise model; `sigma(u0) = sqrt[(J^T W J)^-1]_00`
+(Kay vol. 1 sec. 3.9). `thr`: linear interpolation of the 50 % level. `tpl`: same fit
+with a measured ESF template built at calibration. Opposite-polarity edges closer than
+4 ESF widths (thin wires) are fitted jointly with shared `s`.
+
+Calibration (calib): `X = x_h(u) - X_c - s b`, `x_h(u) = sum_{k=1..d} a_k ((u-u_ref)/u_half)^k`,
+`s` = edge side (top/bottom), `b` = side bias (estimated only when both edges are seen),
+`X_c` = centerline. Observations come from certified pins (`X = X0 +- D/2`); the theta-mean
+of u over full revolutions cancels the pin's own runout; weights use
+`u(D)^2 + (dX/du sigma_u)^2`. The degree `d <= 9` is the smallest with leave-one-capture-out
+CV RMS within 5 % (+0.01 um) of the minimum. The frozen `calib-v1.json` holds the
+coefficients, covariance, the artifact table (ids, sizes, uncertainties), the template,
+the noise model, temperatures and warnings; `calibrate` never changes after freezing.
+
+Profile (profile): per frame the top edge (largest X); if a second edge lies at X < 0
+the datum-free radius `(X_top - X_bot)/2` is used (cancels centerline error), otherwise
+the centerline datum. Per Z bin: `X_top(theta) = c + e cos(theta - phi)` by linear least
+squares (needs <= 90 deg gap); `r_mean = c`, `runout = 2e` (ISO 1101 total runout of a
+pure eccentricity). A bin whose mean differs from its neighbour by more than
+`--shoulder-um` (default 20) is flagged TRANSITION and listed in `shoulders`.
+
+## CLI
+
+```
+intuiscan info <capture-dir>
+intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
+                 [--dark DIR] [--flat DIR]
+intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
+                 [--dark DIR] [--flat DIR] [--created ISO8601]
+intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method ...]
+                 [--dz MM] [--min-n N] [--shoulder-um UM]
+```
+
+* Dark/flat captures are found through `meta.json` (`dark_capture`, `flat_capture`,
+  relative to the capture directory) or `--dark/--flat`. Without them the run still works
+  and prints a warning (OB clamp only, per-frame bright-level normalisation).
+* `replay` without `--calib` writes `u_px` and NaN `x_mm`.
+* `calibrate` assigns an artifact to each capture through `artifacts.json`
+  (`captures`: dir name -> artifact id) or `meta.json` `artifact_id`. It runs `fit` and
+  `thr`, builds the ESF template from the pooled fits (if the samples cover enough
+  subpixel phases) and then also calibrates `tpl`.
+* `artifacts.json`: `{"format":"intuiscan-artifacts-v1","artifacts":[{"id","kind":"pin",
+  "diameter_mm","u_diameter_um","center_x_mm","certificate"}], "captures":{...}}`.
+* Exit status is non-zero on any error; warnings go to stderr.
+
+Formats: `docs/formats/{raw-v1,edges-v1}.md`. edges-v1 has three extra diagnostic
+columns after the documented ten (`sigma_px,width_px,contrast`); readers find columns by
+name. Flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
+4 too many edges, 5 outside calibrated range, 6 contamination.
+
+## profile-v1.json for IntuiCAM
+
+```json
+{ "format": "intuiscan-profile-v1", "units": "mm",
+  "axes": "ISO 841: z along spindle, r = radius", "calibration": "<calib id>",
+  "method": "fit", "dz": 0.1,
+  "samples": [ {"z": -12.3, "r_mean": 9.9985, "r_min": 9.996, "r_max": 10.001,
+                "runout": 0.0051, "n": 412, "u95_um": 2.1, "flags": 0,
+                "datum": "two-edge|centerline", "ecc_phase": 0.7} ],
+  "shoulders": [ {"z": -10.0, "r_before": 24.0, "r_after": 18.0} ],
+  "warnings": [] }
+```
+
+`r` is radius (mm), `z` per ISO 841 (the part lies at z <= 0 with work zero on the face).
+`u95_um` is the expanded (k = 2) uncertainty of the **diameter**. IntuiCAM must ignore
+samples with any flag set (flags: 1 transition, 2 edge flags, 4 low count, 8 contamination,
+16 invalid datum, 32 no runout fit). Automatic machine correction stays disabled during
+prototype validation.
+
+## Data rate (calculated)
+
+One frame is 3694 x 2 B = 7388 B. At the Rossel limit of 135.3 Hz (ICG = 14776 ticks at
+2 MHz) that is 1.0 MB/s = 8.0 Mbit/s; at 100 Hz 5.9 Mbit/s. raw-v1 stores the same bytes
+(+ ~60 B aux per frame), i.e. about 3.6 GB per hour at 100 Hz.
+
+## Results of the self-tests (synthetic data, not measurements)
+
+| Item | Result | Reference |
+|------|--------|-----------|
+| Noiseless erf-fit bias, 120 cases (20 phases x 3 widths x 2 polarities) | < 1e-12 px (0 in double precision) | closed-form box-integrated erf edge |
+| Gaussian noise (sigma 0.01 of step, s = 2 px, 2000 trials) | var/CRLB = 1.005; sqrt(CRLB) = 0.0334 px | Kay vol. 1 |
+| Poisson noise (4000 e- open beam, 2000 trials) | var/CRLB = 0.919; sqrt(CRLB) = 0.0378 px | Poisson Fisher information |
+| Calibration on 9 pins, closed-form cubic head map (kappa = 0.01), centerline | fit rms 0.007 um, CV rms 0.013 um, X_c error < 0.01 um | known map |
+| Unseen stepped shaft R = 24 / 18 mm, eccentric 0.03 mm, one edge in view, 3000 frames | worst bin |r - R| = 0.02 um; runout 0.06 +- 0.01 mm | closed form |
+
+The 0.02 um shaft result comes from noise-limited synthetic data whose optics model equals
+the estimator's model (an inverse crime); it shows that the software chain is unbiased, not
+that the instrument reaches 0.02 um. Real optics (diffraction, defocus, stray light,
+thermal drift) are the subject of the simulation workstream (`docs/sim/`).
+
+## Not tested on hardware
+
+* The Rossel protocol implementation (`rossel.rs`): the byte order of the u32 fields and
+  of the u16 pixels is unpublished (selectable, default little-endian); which of the 3694
+  values are dummies is assumed (active 32..3679, optical black 16..28); timing helper
+  assumes fM = 2 MHz from the published description.
+* The Pico 2 theta/Z stream and its merge by ICG frame counter (`Merged`) is exercised
+  only with in-memory streams; no serial transport for it exists yet.
+* Sustained throughput, USB latency and dropped-frame handling.
+* The contamination threshold (`CONTAMINATION_REL` = 5 %) and the shoulder threshold
+  (20 um) are assumptions without an outside reference.
+* Performance in real time was not benchmarked separately; the end-to-end test suite
+  (about 10 000 frames of 3648 px fitted) runs in 22 s release / 60 s debug.
