@@ -133,8 +133,10 @@ pub fn decode_frame(bytes: &[u8], order: ByteOrder) -> Result<Vec<u16>, AcqError
         )));
     }
     Ok(bytes
-        .chunks_exact(2)
-        .map(|c| order.u16_from([c[0], c[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| order.u16_from(*c))
         .collect())
 }
 

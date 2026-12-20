@@ -267,8 +267,10 @@ pub fn decode_frames(bytes: &[u8], pixels: usize) -> Result<Vec<Vec<u16>>, Strin
     Ok(bytes
         .chunks_exact(fb)
         .map(|c| {
-            c.chunks_exact(2)
-                .map(|b| u16::from_le_bytes([b[0], b[1]]))
+            c.as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| u16::from_le_bytes(*b))
                 .collect()
         })
         .collect())

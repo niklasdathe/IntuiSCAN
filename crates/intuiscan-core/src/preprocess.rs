@@ -75,7 +75,7 @@ pub fn temporal_stats(meta: &Meta, frames: &[Vec<u16>]) -> Option<(f64, f64)> {
     }
     let mut var_acc = 0.0;
     let mut n_pairs = 0.0;
-    for pair in frames.chunks_exact(2) {
+    for pair in frames.as_chunks::<2>().0 {
         let a = light(meta, &pair[0]);
         let b = light(meta, &pair[1]);
         let d2: f64 = a
