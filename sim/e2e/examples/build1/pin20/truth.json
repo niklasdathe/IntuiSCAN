@@ -1,0 +1,210 @@
+{
+"part": {
+"kind": "pin",
+"D": 20.0,
+"ecc_mm": 0.0,
+"ecc_phase": 0.0,
+"lobes": 0,
+"lobe_amp_mm": 0.0,
+"taper_half_rad": 0.0,
+"steps": [],
+"groove": [],
+"surface": "polished",
+"feed_mm": 0.0,
+"nose_r_mm": 0.4,
+"material": "steel",
+"id": "pin20"
+},
+"shot": {
+"n": 16,
+"z0": -10.0,
+"theta0": 0.0,
+"t0_s": 0.0,
+"Y": 0.0,
+"dT": 0.0,
+"led_scale": 1.0,
+"sub_exposures": 3,
+"flat_ref": "../flat",
+"dark_ref": "../dark",
+"artifact_id": null
+},
+"frames": [
+{
+"frame": 0,
+"t_s": 0.0,
+"z_mm": -10.0,
+"theta_rad": 0.0,
+"x_top_mm": 10.012809754192086,
+"x_bottom_mm": null,
+"x_c_mm": 0.01280975419208398,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 1,
+"t_s": 0.008,
+"z_mm": -10.0,
+"theta_rad": 0.10053096491487337,
+"x_top_mm": 10.012665465540167,
+"x_bottom_mm": null,
+"x_c_mm": 0.012665465540165953,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 2,
+"t_s": 0.016,
+"z_mm": -10.0,
+"theta_rad": 0.20106192982974674,
+"x_top_mm": 10.012639209303464,
+"x_bottom_mm": null,
+"x_c_mm": 0.012639209303462623,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 3,
+"t_s": 0.024,
+"z_mm": -10.0,
+"theta_rad": 0.3015928947446201,
+"x_top_mm": 10.012644816370608,
+"x_bottom_mm": null,
+"x_c_mm": 0.012644816370606887,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 4,
+"t_s": 0.032,
+"z_mm": -10.0,
+"theta_rad": 0.4021238596594935,
+"x_top_mm": 10.012510219952452,
+"x_bottom_mm": null,
+"x_c_mm": 0.012510219952450677,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 5,
+"t_s": 0.04,
+"z_mm": -10.0,
+"theta_rad": 0.5026548245743668,
+"x_top_mm": 10.012473776320713,
+"x_bottom_mm": null,
+"x_c_mm": 0.012473776320712789,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 6,
+"t_s": 0.048,
+"z_mm": -10.0,
+"theta_rad": 0.6031857894892402,
+"x_top_mm": 10.012529837478914,
+"x_bottom_mm": null,
+"x_c_mm": 0.012529837478911968,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 7,
+"t_s": 0.056,
+"z_mm": -10.0,
+"theta_rad": 0.7037167544041135,
+"x_top_mm": 10.0125016333667,
+"x_bottom_mm": null,
+"x_c_mm": 0.012501633366699579,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 8,
+"t_s": 0.064,
+"z_mm": -10.0,
+"theta_rad": 0.804247719318987,
+"x_top_mm": 10.012497346870878,
+"x_bottom_mm": null,
+"x_c_mm": 0.012497346870877538,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 9,
+"t_s": 0.072,
+"z_mm": -10.0,
+"theta_rad": 0.9047786842338602,
+"x_top_mm": 10.012521927576605,
+"x_bottom_mm": null,
+"x_c_mm": 0.012521927576604827,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 10,
+"t_s": 0.08,
+"z_mm": -10.0,
+"theta_rad": 1.0053096491487337,
+"x_top_mm": 10.012475540991458,
+"x_bottom_mm": null,
+"x_c_mm": 0.012475540991457262,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 11,
+"t_s": 0.088,
+"z_mm": -10.0,
+"theta_rad": 1.105840614063607,
+"x_top_mm": 10.0125785074757,
+"x_bottom_mm": null,
+"x_c_mm": 0.012578507475700792,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 12,
+"t_s": 0.096,
+"z_mm": -10.0,
+"theta_rad": 1.2063715789784804,
+"x_top_mm": 10.012577015813898,
+"x_bottom_mm": null,
+"x_c_mm": 0.012577015813898161,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 13,
+"t_s": 0.104,
+"z_mm": -10.0,
+"theta_rad": 1.3069025438933537,
+"x_top_mm": 10.01260219589203,
+"x_bottom_mm": null,
+"x_c_mm": 0.012602195892030954,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 14,
+"t_s": 0.112,
+"z_mm": -10.0,
+"theta_rad": 1.407433508808227,
+"x_top_mm": 10.012713841171811,
+"x_bottom_mm": null,
+"x_c_mm": 0.012713841171812195,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+},
+{
+"frame": 15,
+"t_s": 0.12,
+"z_mm": -10.0,
+"theta_rad": 1.5079644737231004,
+"x_top_mm": 10.012741807211443,
+"x_bottom_mm": null,
+"x_c_mm": 0.012741807211442746,
+"D_true_mm": 20.0,
+"D_proj_mm": null
+}
+],
+"note": "SIMULATION GROUND TRUTH - the estimator must never read this file"
+}

@@ -1,0 +1,14 @@
+# Thin driver over intuiscan-core (the actual edge estimator and calibration) used by the
+# end-to-end simulation while the `intuiscan` CLI is not yet wired up. It only does
+# file I/O and argument parsing; every number comes from intuiscan-core.
+[package]
+name = "e2e-bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+intuiscan-core = { path = "../../../crates/intuiscan-core" }
+serde_json = "1"

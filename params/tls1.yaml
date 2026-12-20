@@ -2,25 +2,32 @@
 # runtime and CAD. Every entry: value, unit, tag (measured|sourced|calculated|assumed),
 # optional range [lo, hi] for uncertain inputs, and a note/source.
 # Change a value here, bump `version`, and say why in the commit message.
-version: "0.1.0"
+version: "0.2.0"   # 0.2.0: optics workstream applied sourced lenses/LED, L2 pair, sigma=3 source, 90 um mask (docs/optics/design.md sec. 10)
 date: "2026-12-20"
 
 coordinates:
   note: "X radial (radius) from spindle axis, Z along spindle (ISO 841), Y along optical path, theta spindle angle. Diameter-mode machine X = 2*X."
 
 source:
-  wavelength_nm:      {value: 525, unit: nm, tag: assumed, range: [515, 535], note: "green InGaN LED peak; refine from chosen LED datasheet"}
-  spectral_fwhm_nm:   {value: 30, unit: nm, tag: assumed, range: [25, 40]}
-  emitter_size_mm:    {value: 1.0, unit: mm, tag: assumed, note: "die size of a 1x1 mm high-power LED"}
-  diffuser:           {value: "opal PMMA 2 mm", tag: assumed}
-  aperture_x_mm:      {value: 1.35, unit: mm, tag: calculated, note: "2*sigma*NA_obj*f_T, sigma=1.5"}
-  aperture_z_mm:      {value: 1.35, unit: mm, tag: calculated, range: [0.5, 6.0]}
-  aperture_tol_um:    {value: 10, unit: um, tag: assumed, note: "stencil laser cut; verify supplier"}
+  part:               {value: "Luminus SST-10-G (starboard)", tag: sourced, note: "docs/bom/bom.md"}
+  wavelength_nm:      {value: 527, unit: nm, tag: sourced, range: [515, 540], note: "SST-10-G datasheet p.4 min/typ/max"}
+  spectral_fwhm_nm:   {value: 33, unit: nm, tag: sourced, range: [30, 36], note: "SST-10-G datasheet p.4"}
+  emitter_size_mm:    {value: 1.0, unit: mm, tag: sourced, note: "1.0 mm2 emitter, datasheet p.3"}
+  radiant_flux_mW:    {value: 270, unit: mW, tag: sourced, range: [190, 350], note: "350 mA, 25 C, bins E-H, datasheet p.2"}
+  diffuser:           {value: "Edmund #45-655 220-grit ground glass, 5 mm in front of the LED", tag: sourced}
+  aperture_x_mm:      {value: 3.2, unit: mm, tag: calculated, note: "stencil rectangle, X (radial) width: sigma_x = 3.2/(2*NA*f_T) = 3.6; 2.34 needed at the field edge (collimator + L1 pupil aberration) + full stop fill for +-0.45 mm decentre; docs/optics/design.md sec. 5"}
+  aperture_z_mm:      {value: 2.7, unit: mm, tag: calculated, range: [1.8, 6.0], note: "Z (spindle) length: sigma_z = 3.0, full fill for +-0.9 mm decentre; longer adds stray light and blurs shoulders by (sigma_z+1)*NA*r in Z"}
+  aperture_orientation: {value: "rectangle sides along X and Z, centred on the collimator axis (X=23.5)", tag: calculated}
+  aperture_y_mm:      {value: -219.5, unit: mm, tag: calculated, note: "collimator (vertex -70, CT 12.7, BFL 140.8 at 527 nm) back focus at -223.5, source moved 3.96 mm toward the lens: minimax mismatch to the receiver chief angles (4.0 mrad); set by autocollimation / beam-angle nulling"}
+  aperture_tol_um:    {value: 10, unit: um, tag: assumed, note: "JLCPCB +-0.003 mm stated without definition; measure delivered foil"}
 
 collimator:
-  focal_mm:           {value: 150, unit: mm, tag: assumed}
-  clear_aperture_mm:  {value: 72, unit: mm, tag: assumed}
-  type:               {value: "K9 plano-convex D75 f150 (same part as L1) or PMMA Fresnel", tag: assumed}
+  part:               {value: "Edmund #45-369 N-BK7 D75 EFL150 uncoated (same part as L1)", tag: sourced, note: "EUR 102.94 incl. VAT; cheap K9 alternative: same prescription, see design.md sec. 8"}
+  focal_mm:           {value: 150, unit: mm, tag: sourced, range: [142.5, 157.5], note: "EFL +-1 % Edmund, +-5 % commodity K9"}
+  clear_aperture_mm:  {value: 72, unit: mm, tag: sourced, note: "Edmund D75 family CA 73.5; 72 used (retaining ring margin)"}
+  center_thickness_mm: {value: 12.7, unit: mm, tag: sourced, range: [12.6, 13.1], note: "Thorlabs LA1002 / Newport KPX226 (13.0) same prescription; Edmund CT to confirm"}
+  orientation:        {value: "convex side toward the object (collimated side)", tag: calculated, note: "minimum spherical aberration"}
+  type:               {value: "K9/N-BK7 plano-convex D75 f150; PMMA Fresnel f150 rejected for the imaging build (facet angle ripple +-1 mrad)", tag: calculated}
   y_mm:               {value: -70, unit: mm, tag: assumed, note: "lens vertex position on the optical path"}
 
 object:
@@ -28,20 +35,28 @@ object:
   clearance_window_y_mm: {value: 62, unit: mm, tag: assumed, note: "windows at Y=+-62: R50 + 12 mm"}
 
 receiver:
-  architecture:       {value: "bi-telecentric 4f, aperture stop at common focus", tag: assumed}
-  L1_focal_mm:        {value: 150, unit: mm, tag: assumed}
-  L1_clear_aperture_mm: {value: 72, unit: mm, tag: assumed}
-  L1_material:        {value: "K9 (BK7-equivalent)", tag: assumed, note: "option: PMMA / cast epoxy / SLA resin"}
-  L1_y_mm:            {value: 70, unit: mm, tag: assumed}
-  L2_focal_mm:        {value: 75, unit: mm, tag: assumed}
-  L2_clear_aperture_mm: {value: 36, unit: mm, tag: assumed}
-  magnification:      {value: -0.5, tag: calculated, note: "-f2/f1"}
-  NA_object:          {value: 0.003, tag: assumed, range: [0.0015, 0.006]}
-  stop_x_mm:          {value: 0.90, unit: mm, tag: calculated, note: "2*NA*f1"}
+  architecture:       {value: "bi-telecentric 4f, aperture stop at common focus", tag: calculated, note: "chosen in docs/optics/design.md sec. 1 and 3"}
+  L1_part:            {value: "Edmund #45-369 N-BK7 D75 EFL150 (or cheap K9 same prescription)", tag: sourced}
+  L1_focal_mm:        {value: 150, unit: mm, tag: sourced, range: [142.5, 157.5], note: "+-1 % Edmund, +-5 % commodity K9; stop is aligned to the actual focus"}
+  L1_clear_aperture_mm: {value: 72, unit: mm, tag: sourced, note: "CA 73.5 (Edmund); rays reach r = 28.6 mm"}
+  L1_tc_mm:           {value: 12.7, unit: mm, tag: sourced, note: "as collimator"}
+  L1_orient:          {value: "convex_object", tag: calculated}
+  L1_material:        {value: "K9 (BK7-equivalent)", tag: sourced, note: "PMMA / cast epoxy rejected: +293 / +243 ppm/K focal drift, -328 / -268 ppm/K scale (needs 0.01 K control); design.md sec. 6"}
+  L1_y_mm:            {value: 149.1, unit: mm, tag: calculated, note: "convex vertex at the L1 front focal distance (EFL 149.1 at 527 nm): object at the front focal plane makes the scale insensitive to L1-L2 spacing (thermal 19 -> 1 ppm/K, design.md sec. 6); was 70"}
+  L2_part:            {value: "2 x N-BK7/K9 plano-convex D50 EFL150, convex sides facing, 1 mm gap", tag: calculated, note: "Edmund D50 f150 family (EUR ~60 each incl. VAT); single #45-245 f75 / #33-382 f80 give 0.51 / 0.49 waves field-edge defocus (ESF 266 um at the edge) vs 0.22 waves (138 um) for the pair; single f75 = cost-down alternative"}
+  L2_kind:            {value: "pcx_pair", tag: calculated}
+  L2_focal_mm:        {value: 75, unit: mm, tag: calculated, note: "effective focal length of the pair"}
+  L2_clear_aperture_mm: {value: 46, unit: mm, tag: assumed, note: "rays reach r = 15.2 mm"}
+  L2_tc_mm:           {value: 5.0, unit: mm, tag: assumed, note: "each element; Edmund D50 f150 CT to confirm"}
+  L2_shift_mm:        {value: -6.0, unit: mm, tag: calculated, note: "L2 pair placed 6 mm closer to the stop than front-focus-at-L1-paraxial-focus: its front focal point lies 1.0 mm before the stop (toward L1); image-space chief angle <= 3.6 mrad"}
+  magnification:      {value: -0.501, tag: calculated, note: "traced at the axis (paraxial -f2/f1 = -0.5); 4.4 % pincushion distortion at the field edge (static, calibrated)"}
+  NA_object:          {value: 0.003, tag: calculated, range: [0.0015, 0.006], note: "NA trade study (design.md sec. 4): ESF 10-90 % 92 um (136 at the field edge), DOF +-29 mm, field-edge defocus 0.21 waves"}
+  stop_x_mm:          {value: 0.90, unit: mm, tag: calculated, note: "2*NA*EFL1, stencil square"}
   stop_z_mm:          {value: 0.90, unit: mm, tag: calculated}
-  optical_axis_X_mm:  {value: 25.0, unit: mm, tag: assumed}
-  field_X_mm:         {value: [-4.2, 54.2], unit: mm, tag: calculated}
-  field_mask_slot_um: {value: 50, unit: um, tag: assumed, note: "stencil slot over pixel row; object Z slice = 100 um"}
+  stop_shift_mm:      {value: -4.975, unit: mm, tag: calculated, note: "stop position relative to the paraxial back focus of L1 (toward L1): minimax object-space telecentricity"}
+  optical_axis_X_mm:  {value: 23.5, unit: mm, tag: calculated, note: "was 25.0; traced field is 55.8 mm (4.4 % pincushion), placed so pins <= 8.8 mm show both edges and R50 fits"}
+  field_X_mm:         {value: [-4.4, 51.4], unit: mm, tag: calculated, note: "traced field on the 3648 active pixels"}
+  field_mask_slot_um: {value: 90, unit: um, tag: sourced, note: "JLCPCB minimum aperture > 0.08 mm; object Z slice 180 um. 50 um only with a razor-blade pair or Edmund #12-181"}
 
 sensor:
   part:               {value: "Toshiba TCD1304DG", tag: sourced}
@@ -67,3 +82,24 @@ machine:
   z_scale_resolution_um: {value: 1.0, unit: um, tag: assumed, note: "proposed glass/magnetic DRO scale"}
   carriage_straightness_um_per_300mm: {value: 10, unit: um, tag: assumed, range: [3, 30]}
   headstock_thermal_drift_um: {value: 10, unit: um, tag: assumed, range: [2, 30], note: "radial axis shift during warm-up"}
+
+# Simulation-only settings (end-to-end simulation workstream, sim/e2e; mirrored in
+# sim/e2e/params.py SIM_DEFAULTS — values here win).  Added without a version bump: no
+# existing entry changed.  See docs/sim/report.md.
+simulation:
+  n_wavelengths:      {value: 5, tag: calculated, note: "Gauss-Hermite nodes over the LED spectrum; 50 % edge converged to < 0.002 um"}
+  n_source_points:    {value: 300, tag: calculated, note: "Gauss-Legendre, split at +-NA; converged to 0.001 um at sigma 3.56"}
+  dx_um:              {value: 1.0, unit: um, tag: calculated, note: "object grid; 0.005 um from the 0.5 um result"}
+  sensor:
+    conversion_uV_per_e: {value: 5.0, unit: uV/e, tag: calculated, range: [2.9, 12.0], note: "from datasheet sensitivity + illuminant A; not in the datasheet (unverified)"}
+    qe_525nm:          {value: 0.55, tag: assumed, range: [0.4, 0.7]}
+    dsnu_mV_rms:       {value: 0.5, unit: mV, tag: assumed}
+    analog_gain:       {value: 1.0, tag: sourced, note: "Rossel STM32F401 board: unity-gain follower (docs/electronics/design.md sec. 3)"}
+    dark_level_counts: {value: 3103, tag: calculated, note: "OS DC 2.5 V / 0.806 mV"}
+  photometry:
+    led_flux_W:        {value: 0.27, unit: W, tag: sourced, range: [0.19, 0.35], note: "SST-10-G at 350 mA"}
+    diffuser_transmission: {value: 0.40, tag: assumed}
+    optics_transmission: {value: 0.80, tag: assumed}
+    window_transmission: {value: 0.92, tag: assumed}
+  timing:
+    latch_jitter_us_rms: {value: 2.0, unit: us, tag: assumed}

@@ -1,0 +1,86 @@
+{
+ "f1": 149.14768403591532,
+ "n": 1.519753328,
+ "rows": [
+  {
+   "A_nm": 10.0,
+   "p_mm": 0.5,
+   "closed_form_um": 9.741451150564483,
+   "traced_chief_amp_um": 21.483311381,
+   "traced_centroid_amp_um": 14.239952704,
+   "after_poly7_cal_max_um": 13.527613767
+  },
+  {
+   "A_nm": 10.0,
+   "p_mm": 1.0,
+   "closed_form_um": 4.870725575282242,
+   "traced_chief_amp_um": 10.975286721,
+   "traced_centroid_amp_um": 6.025980315,
+   "after_poly7_cal_max_um": 11.729785332
+  },
+  {
+   "A_nm": 10.0,
+   "p_mm": 2.0,
+   "closed_form_um": 2.435362787641121,
+   "traced_chief_amp_um": 4.0898814,
+   "traced_centroid_amp_um": 3.020547266,
+   "after_poly7_cal_max_um": 3.667548779
+  },
+  {
+   "A_nm": 10.0,
+   "p_mm": 5.0,
+   "closed_form_um": 0.9741451150564483,
+   "traced_chief_amp_um": 1.3223542,
+   "traced_centroid_amp_um": 1.244903658,
+   "after_poly7_cal_max_um": 1.72353176
+  },
+  {
+   "A_nm": 10.0,
+   "p_mm": 10.0,
+   "closed_form_um": 0.48707255752822415,
+   "traced_chief_amp_um": 0.553080761,
+   "traced_centroid_amp_um": 0.544552091,
+   "after_poly7_cal_max_um": 0.727627486
+  },
+  {
+   "A_nm": 50.0,
+   "p_mm": 0.5,
+   "closed_form_um": 48.70725575282241,
+   "traced_chief_amp_um": 111.321901558,
+   "traced_centroid_amp_um": 73.377046611,
+   "after_poly7_cal_max_um": 73.069074742
+  },
+  {
+   "A_nm": 50.0,
+   "p_mm": 1.0,
+   "closed_form_um": 24.353627876411206,
+   "traced_chief_amp_um": 53.270726344,
+   "traced_centroid_amp_um": 28.54155771,
+   "after_poly7_cal_max_um": 58.043980169
+  },
+  {
+   "A_nm": 50.0,
+   "p_mm": 2.0,
+   "closed_form_um": 12.176813938205603,
+   "traced_chief_amp_um": 20.386322383,
+   "traced_centroid_amp_um": 14.938525302,
+   "after_poly7_cal_max_um": 18.488337784
+  },
+  {
+   "A_nm": 50.0,
+   "p_mm": 5.0,
+   "closed_form_um": 4.870725575282242,
+   "traced_chief_amp_um": 6.60839066,
+   "traced_centroid_amp_um": 6.220851633,
+   "after_poly7_cal_max_um": 8.584401181
+  },
+  {
+   "A_nm": 50.0,
+   "p_mm": 10.0,
+   "closed_form_um": 2.435362787641121,
+   "traced_chief_amp_um": 2.765366786,
+   "traced_centroid_amp_um": 2.722721887,
+   "after_poly7_cal_max_um": 3.609204163
+  }
+ ]
+}
