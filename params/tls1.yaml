@@ -1,0 +1,69 @@
+# IntuiSCAN TLS-1 parameter set — the ONE source of numbers for optics, simulation,
+# runtime and CAD. Every entry: value, unit, tag (measured|sourced|calculated|assumed),
+# optional range [lo, hi] for uncertain inputs, and a note/source.
+# Change a value here, bump `version`, and say why in the commit message.
+version: "0.1.0"
+date: "2026-12-20"
+
+coordinates:
+  note: "X radial (radius) from spindle axis, Z along spindle (ISO 841), Y along optical path, theta spindle angle. Diameter-mode machine X = 2*X."
+
+source:
+  wavelength_nm:      {value: 525, unit: nm, tag: assumed, range: [515, 535], note: "green InGaN LED peak; refine from chosen LED datasheet"}
+  spectral_fwhm_nm:   {value: 30, unit: nm, tag: assumed, range: [25, 40]}
+  emitter_size_mm:    {value: 1.0, unit: mm, tag: assumed, note: "die size of a 1x1 mm high-power LED"}
+  diffuser:           {value: "opal PMMA 2 mm", tag: assumed}
+  aperture_x_mm:      {value: 1.35, unit: mm, tag: calculated, note: "2*sigma*NA_obj*f_T, sigma=1.5"}
+  aperture_z_mm:      {value: 1.35, unit: mm, tag: calculated, range: [0.5, 6.0]}
+  aperture_tol_um:    {value: 10, unit: um, tag: assumed, note: "stencil laser cut; verify supplier"}
+
+collimator:
+  focal_mm:           {value: 150, unit: mm, tag: assumed}
+  clear_aperture_mm:  {value: 72, unit: mm, tag: assumed}
+  type:               {value: "K9 plano-convex D75 f150 (same part as L1) or PMMA Fresnel", tag: assumed}
+  y_mm:               {value: -70, unit: mm, tag: assumed, note: "lens vertex position on the optical path"}
+
+object:
+  diameter_range_mm:  {value: [0.1, 100], unit: mm, tag: sourced, note: "owner spec"}
+  clearance_window_y_mm: {value: 62, unit: mm, tag: assumed, note: "windows at Y=+-62: R50 + 12 mm"}
+
+receiver:
+  architecture:       {value: "bi-telecentric 4f, aperture stop at common focus", tag: assumed}
+  L1_focal_mm:        {value: 150, unit: mm, tag: assumed}
+  L1_clear_aperture_mm: {value: 72, unit: mm, tag: assumed}
+  L1_material:        {value: "K9 (BK7-equivalent)", tag: assumed, note: "option: PMMA / cast epoxy / SLA resin"}
+  L1_y_mm:            {value: 70, unit: mm, tag: assumed}
+  L2_focal_mm:        {value: 75, unit: mm, tag: assumed}
+  L2_clear_aperture_mm: {value: 36, unit: mm, tag: assumed}
+  magnification:      {value: -0.5, tag: calculated, note: "-f2/f1"}
+  NA_object:          {value: 0.003, tag: assumed, range: [0.0015, 0.006]}
+  stop_x_mm:          {value: 0.90, unit: mm, tag: calculated, note: "2*NA*f1"}
+  stop_z_mm:          {value: 0.90, unit: mm, tag: calculated}
+  optical_axis_X_mm:  {value: 25.0, unit: mm, tag: assumed}
+  field_X_mm:         {value: [-4.2, 54.2], unit: mm, tag: calculated}
+  field_mask_slot_um: {value: 50, unit: um, tag: assumed, note: "stencil slot over pixel row; object Z slice = 100 um"}
+
+sensor:
+  part:               {value: "Toshiba TCD1304DG", tag: sourced}
+  pixels_active:      {value: 3648, tag: sourced, note: "datasheet; 3694 elements incl. dummies"}
+  pitch_um:           {value: 8.0, unit: um, tag: sourced}
+  pixel_height_um:    {value: 200, unit: um, tag: sourced}
+  saturation_mV:      {value: 600, unit: mV, tag: sourced, note: "datasheet typ; verify"}
+  dark_noise_mV_rms:  {value: 1.0, unit: mV, tag: assumed, range: [0.5, 3.0]}
+  conversion_uV_per_e: {value: null, tag: assumed, note: "not in datasheet; estimate full well and range it"}
+  prnu_pct:           {value: 3, unit: "%", tag: assumed, range: [1, 10]}
+  adc_bits:           {value: 12, tag: assumed, note: "STM32 internal ADC on common modules; 16-bit option"}
+  master_clock_MHz:   {value: 2.0, unit: MHz, tag: assumed, range: [0.8, 4.0]}
+  frame_rate_hz:      {value: 125, unit: Hz, tag: calculated, note: "3694 px / (fM/4) + overhead"}
+
+mechanics:
+  structure_material: {value: "aluminium 6060 extrusion + PETG/ASA printed mounts", tag: assumed}
+  lens_temperature_gradient_K: {value: 0.1, unit: K, tag: assumed, range: [0.01, 1.0]}
+  ambient_drift_K_per_h: {value: 1.0, unit: K/h, tag: assumed, range: [0.2, 3]}
+
+machine:
+  reference: {value: "ModuLathe v2 (virtual, linuxcnc-lathe-sim)", tag: sourced}
+  spindle_encoder_counts_per_rev: {value: 2400, tag: assumed, note: "600 ppr quadrature; nothing real exists yet"}
+  z_scale_resolution_um: {value: 1.0, unit: um, tag: assumed, note: "proposed glass/magnetic DRO scale"}
+  carriage_straightness_um_per_300mm: {value: 10, unit: um, tag: assumed, range: [3, 30]}
+  headstock_thermal_drift_um: {value: 10, unit: um, tag: assumed, range: [2, 30], note: "radial axis shift during warm-up"}
