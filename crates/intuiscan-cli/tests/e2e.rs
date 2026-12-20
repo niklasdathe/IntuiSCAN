@@ -1,0 +1,455 @@
+//! End-to-end tests of the `intuiscan` binary on synthetic raw-v1 captures.
+//!
+//! The synthetic sensor is the closed-form pixel-integrated Gaussian-blurred edge
+//! (Abramowitz & Stegun 7.1; the pixel integral of Φ is G(x) = xΦ(x) + φ(x)) through a
+//! known nonlinear head map x_h(u) = k·(u−u_ref)·(1 + κ ũ²). Everything the estimator
+//! must find is therefore known in closed form by construction.
+
+use intuiscan_acq::capture_io::{read_capture, write_capture};
+use intuiscan_core::calib::Calibration;
+use intuiscan_core::edges_io;
+use intuiscan_core::math::{norm_cdf_integral as g, SplitMix64};
+use intuiscan_core::profile::Profile;
+use intuiscan_core::raw::{AuxRow, Capture, Meta};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const N: usize = 3648;
+const K: f64 = 0.016; // mm per px at the optical centre
+const KAPPA: f64 = 0.01; // cubic distortion
+const XC: f64 = -12.0; // spindle axis in head coordinates (mm)
+const SIGMA_PX: f64 = 1.6; // ESF σ
+const LEVEL: f64 = 2500.0; // open-beam counts
+const OB: f64 = 3900.0;
+const READ_NOISE: f64 = 3.0;
+
+fn u_ref() -> f64 {
+    (N as f64 - 1.0) / 2.0
+}
+fn xh_of_u(u: f64) -> f64 {
+    let t = (u - u_ref()) / (N as f64 / 2.0);
+    K * (u - u_ref()) * (1.0 + KAPPA * t * t)
+}
+fn u_of_xh(x: f64) -> f64 {
+    let mut u = u_ref() + x / K;
+    for _ in 0..50 {
+        let d = (xh_of_u(u + 1e-4) - xh_of_u(u - 1e-4)) / 2e-4;
+        u -= (xh_of_u(u) - x) / d;
+    }
+    u
+}
+
+fn tmp(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("intuiscan_e2e_{}_{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn meta(kind: &str) -> Meta {
+    let mut m = Meta::tcd1304("sim");
+    m.kind = kind.into();
+    m.z_um_per_count = Some(1.0);
+    m.theta_counts_per_rev = Some(4096.0);
+    m
+}
+
+fn flat_level(k: usize) -> f64 {
+    let t = (k as f64 - u_ref()) / (N as f64 / 2.0);
+    LEVEL * (1.0 - 0.2 * t * t) // vignetting, removed by the flat field
+}
+
+fn raw_frame(l: impl Fn(usize) -> f64, rng: &mut SplitMix64) -> Vec<u16> {
+    let mut f = vec![OB as u16; 3694];
+    for v in f.iter_mut().take(28).skip(16) {
+        *v = (OB + READ_NOISE * rng.normal()).round() as u16;
+    }
+    for k in 0..N {
+        f[32 + k] = (OB - l(k) - READ_NOISE * rng.normal())
+            .round()
+            .clamp(0.0, 4095.0) as u16;
+    }
+    f
+}
+
+fn ref_capture(kind: &str, level: bool, n: usize, seed: u64) -> Capture {
+    let mut rng = SplitMix64(seed);
+    let frames = (0..n)
+        .map(|_| raw_frame(|k| if level { flat_level(k) } else { 0.0 }, &mut rng))
+        .collect();
+    let aux = (0..n)
+        .map(|i| AuxRow {
+            frame: i as u64,
+            t_us: i as f64 * 8000.0,
+            temp_head_c: 21.0,
+            temp_lens_c: 21.0,
+            ..Default::default()
+        })
+        .collect();
+    Capture {
+        meta: meta(kind),
+        frames,
+        aux,
+    }
+}
+
+/// Shadow of a rod of radius `r` centred at head coordinate `xc` (both edges), plus an
+/// optional single top edge when the bottom edge is outside the field (`r` huge).
+/// Transmittance of pixel k = 1 − shadow, pixel-integrated, Gaussian-blurred.
+fn shadow_t(k: usize, u1: f64, u2: f64) -> f64 {
+    let k = k as f64;
+    let s = SIGMA_PX;
+    let band = |u: f64| s * (g((k + 0.5 - u) / s) - g((k - 0.5 - u) / s));
+    1.0 - (band(u1) - band(u2))
+}
+
+/// One capture of a rotating rod: radius/offset per frame from `profile(i)`.
+#[allow(clippy::too_many_arguments)]
+fn rod_capture(
+    n: usize,
+    rev: f64,
+    ecc: f64,
+    phase: f64,
+    seed: u64,
+    profile: impl Fn(usize) -> (f64, f64, f64),
+    artifact: Option<&str>,
+) -> Capture {
+    let mut rng = SplitMix64(seed);
+    let mut frames = Vec::new();
+    let mut aux = Vec::new();
+    for i in 0..n {
+        let counts = ((i as f64 * 4096.0 * rev / n as f64).round() as i64).rem_euclid(4096);
+        let th = counts as f64 / 4096.0 * std::f64::consts::TAU;
+        let (z, r, off) = profile(i);
+        let x0 = XC + off + ecc * (th - phase).cos();
+        let u_lo = u_of_xh(x0 - r);
+        let u_hi = u_of_xh(x0 + r);
+        frames.push(raw_frame(
+            |k| flat_level(k) * shadow_t(k, u_lo, u_hi),
+            &mut rng,
+        ));
+        aux.push(AuxRow {
+            frame: i as u64,
+            t_us: i as f64 * 8000.0,
+            z_counts: (z * 1000.0).round() as i64,
+            theta_counts: counts,
+            exposure_us: 1000.0,
+            led_ma: 350.0,
+            temp_head_c: 21.0,
+            temp_lens_c: 21.0,
+            flags: 0,
+        });
+    }
+    let mut m = meta("measure");
+    m.artifact_id = artifact.map(String::from);
+    m.dark_capture = Some("../dark".into());
+    m.flat_capture = Some("../flat".into());
+    Capture {
+        meta: m,
+        frames,
+        aux,
+    }
+}
+
+fn bin() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_intuiscan"))
+}
+
+fn run(args: &[&str]) -> (bool, String) {
+    let o = bin().args(args).output().unwrap();
+    let s = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    (o.status.success(), s)
+}
+
+fn s(p: &Path) -> &str {
+    p.to_str().unwrap()
+}
+
+struct World {
+    root: PathBuf,
+    calib: PathBuf,
+}
+
+/// Build dark, flat and calibration captures, run `intuiscan calibrate`.
+fn world(tag: &str) -> World {
+    let root = tmp(tag);
+    write_capture(&root.join("dark"), &ref_capture("dark", false, 40, 1)).unwrap();
+    write_capture(&root.join("flat"), &ref_capture("flat", true, 40, 2)).unwrap();
+    // Certified pins (DIN 2269 style gauge pins): (id, diameter mm, centre offset mm).
+    let pins: [(&str, f64, f64); 9] = [
+        ("p3", 3.0, 0.0),
+        ("p8", 8.0, 0.0),
+        ("p14", 14.0, 0.0),
+        ("p20", 20.0, 0.0),
+        ("p26", 26.0, 0.0),
+        ("p6a", 6.0, 10.0),
+        ("p6b", 6.0, 18.0),
+        ("p6c", 6.0, 26.0),
+        ("p6d", 6.0, 33.0),
+    ];
+    let mut arts = Vec::new();
+    for (i, (id, d, off)) in pins.iter().enumerate() {
+        let mut cap = rod_capture(
+            240,
+            6.0,
+            0.02,
+            0.7 + i as f64,
+            100 + i as u64,
+            |_| (0.0, d / 2.0, *off),
+            Some(id),
+        );
+        cap.meta.dark_capture = Some("../../dark".into());
+        cap.meta.flat_capture = Some("../../flat".into());
+        write_capture(&root.join("cal").join(id), &cap).unwrap();
+        arts.push(format!(r#"{{"id":"{id}","kind":"pin","diameter_mm":{d},"u_diameter_um":0.5,"center_x_mm":{off},"certificate":"synthetic"}}"#));
+    }
+    let art = root.join("artifacts.json");
+    std::fs::write(
+        &art,
+        format!(
+            r#"{{"format":"intuiscan-artifacts-v1","artifacts":[{}]}}"#,
+            arts.join(",")
+        ),
+    )
+    .unwrap();
+    let calib = root.join("calib.json");
+    let dirs: Vec<String> = pins
+        .iter()
+        .map(|p| s(&root.join("cal").join(p.0)).to_string())
+        .collect();
+    let mut args: Vec<&str> = vec!["calibrate"];
+    args.extend(dirs.iter().map(|x| x.as_str()));
+    args.extend([
+        "--artifacts",
+        s(&art),
+        "--out",
+        s(&calib),
+        "--created",
+        "2026-12-20T00:00:00Z",
+    ]);
+    let (ok, out) = run(&args);
+    assert!(ok, "calibrate failed:\n{out}");
+    eprintln!("{out}");
+    World { root, calib }
+}
+
+#[test]
+fn calibrate_then_measure_unseen_pin_and_shaft() {
+    // Reference: closed-form construction. The synthetic pins have certified diameter D
+    // and the shaft a known radius; the head map is x_h(u) = k(u-u_ref)(1+κũ²) (cubic
+    // distortion) and the axis sits at X_c = -12 mm. After calibration on 9 pins the
+    // frozen map must reproduce the unseen radii (calibration recovering a known
+    // closed-form distortion; GUM JCGM 100:2008 for the combination of uncertainties).
+    let w = world("full");
+    let cal = Calibration::parse(&std::fs::read_to_string(&w.calib).unwrap()).unwrap();
+    assert_eq!(cal.format, "intuiscan-calib-v1");
+    let fit = cal.maps.get("fit").expect("fit map");
+    // Centerline: X_c is the axis position in head coordinates, fitted from both edges.
+    assert!(
+        (fit.x_c_mm - XC).abs() < 0.01,
+        "x_c {} vs {}",
+        fit.x_c_mm,
+        XC
+    );
+
+    // Unseen stepped shaft: R = 24 mm for z in [-20,-10), R = 18 mm for [-10,0], single
+    // top edge in view (bottom edge is outside the field), eccentricity 0.03 mm.
+    let n = 3000;
+    let shaft = rod_capture(
+        n,
+        40.0,
+        0.03,
+        1.1,
+        7,
+        |i| {
+            let z = -20.0 + 20.0 * i as f64 / n as f64;
+            (z, if z < -10.0 { 24.0 } else { 18.0 }, 0.0)
+        },
+        None,
+    );
+    write_capture(&w.root.join("shaft"), &shaft).unwrap();
+    let edges = w.root.join("edges.csv");
+    let (ok, out) = run(&[
+        "replay",
+        s(&w.root.join("shaft")),
+        "--calib",
+        s(&w.calib),
+        "--out",
+        s(&edges),
+    ]);
+    assert!(ok, "{out}");
+    let rows = edges_io::parse(&std::fs::read_to_string(&edges).unwrap()).unwrap();
+    assert!(rows.len() >= n);
+    let prof = w.root.join("profile.json");
+    let (ok, out) = run(&[
+        "profile",
+        s(&edges),
+        "--calib",
+        s(&w.calib),
+        "--out",
+        s(&prof),
+        "--dz",
+        "0.5",
+    ]);
+    assert!(ok, "{out}");
+    let p = Profile::parse(&std::fs::read_to_string(&prof).unwrap()).unwrap();
+    assert!(!p.samples.is_empty());
+    let mut worst: f64 = 0.0;
+    let mut n_clean = 0;
+    for smp in &p.samples {
+        if smp.flags != 0 {
+            continue;
+        }
+        n_clean += 1;
+        let truth = if smp.z < -10.0 { 24.0 } else { 18.0 };
+        worst = worst.max((smp.r_mean - truth).abs());
+        // Run-out of a pure eccentricity e is 2e (ISO 1101 total run-out of a circle).
+        assert!(
+            (smp.runout - 0.06).abs() < 0.01,
+            "runout {} at z {}",
+            smp.runout,
+            smp.z
+        );
+    }
+    eprintln!(
+        "shaft: {} clean bins of {}, worst |r - R| = {:.2} um",
+        n_clean,
+        p.samples.len(),
+        worst * 1000.0
+    );
+    for smp in p.samples.iter().filter(|x| x.flags != 0) {
+        eprintln!("flagged z {} flags {}", smp.z, smp.flags);
+        assert!(
+            smp.flags == 1 || (smp.z + 10.0).abs() < 1.1 || smp.z < -19.7 || smp.z > -0.3,
+            "unexpected flag at z {}: {}",
+            smp.z,
+            smp.flags
+        );
+    }
+    assert!(worst < 0.003, "radius error {} mm", worst);
+    // The step at z = -10 is found.
+    assert!(
+        p.shoulders.iter().any(|s| (s.z + 10.0).abs() < 0.6),
+        "{:?}",
+        p.shoulders
+    );
+    let _ = std::fs::remove_dir_all(&w.root);
+}
+
+#[test]
+fn threshold_method_is_selectable_and_biased_by_construction_only_slightly() {
+    // Reference: same closed-form scene; the 50 % threshold on a symmetric Gaussian ESF
+    // sampled at 1 px is unbiased to O(10 mpx) (ISO 12233:2017 edge-position idea).
+    let w = world("thr");
+    let pin = rod_capture(120, 4.0, 0.0, 0.0, 9, |_| (0.0, 2.5, 0.0), None);
+    write_capture(&w.root.join("pin"), &pin).unwrap();
+    let edges = w.root.join("e_thr.csv");
+    let (ok, out) = run(&[
+        "replay",
+        s(&w.root.join("pin")),
+        "--calib",
+        s(&w.calib),
+        "--out",
+        s(&edges),
+        "--method",
+        "thr",
+    ]);
+    assert!(ok, "{out}");
+    let rows = edges_io::parse(&std::fs::read_to_string(&edges).unwrap()).unwrap();
+    assert!(rows.iter().all(|r| r.method == "thr"));
+    // Diameter = x_top − x_bot per frame.
+    let mut d = Vec::new();
+    for pair in rows.chunks(2) {
+        if pair.len() == 2 && pair[0].frame == pair[1].frame {
+            d.push((pair[0].x_mm - pair[1].x_mm).abs());
+        }
+    }
+    let mean = d.iter().sum::<f64>() / d.len() as f64;
+    assert!((mean - 5.0).abs() < 0.005, "thr diameter {mean}");
+    let _ = std::fs::remove_dir_all(&w.root);
+}
+
+#[test]
+fn truth_json_is_never_read() {
+    // Reference: docs/formats/raw-v1.md ("truth.json ... the estimator must never open
+    // it"). Output with a booby-trapped truth.json (a directory, which makes any read
+    // fail, plus garbage in a sibling capture) must equal output without it, and the
+    // sources must not name the file in code.
+    let root = tmp("truth");
+    let cap = rod_capture(30, 2.0, 0.0, 0.0, 3, |_| (0.0, 3.0, 0.0), None);
+    let mut cap = cap;
+    cap.meta.dark_capture = None;
+    cap.meta.flat_capture = None;
+    write_capture(&root.join("a"), &cap).unwrap();
+    write_capture(&root.join("b"), &cap).unwrap();
+    std::fs::create_dir(root.join("b").join("truth.json")).unwrap();
+    std::fs::write(
+        root.join("a").join("truth.json"),
+        b"\xff\xfe not json at all",
+    )
+    .unwrap();
+    let (oka, _) = run(&[
+        "replay",
+        s(&root.join("a")),
+        "--out",
+        s(&root.join("a.csv")),
+    ]);
+    let (okb, _) = run(&[
+        "replay",
+        s(&root.join("b")),
+        "--out",
+        s(&root.join("b.csv")),
+    ]);
+    assert!(oka && okb);
+    assert_eq!(
+        std::fs::read(root.join("a.csv")).unwrap(),
+        std::fs::read(root.join("b.csv")).unwrap()
+    );
+    let (ok, out) = run(&["info", s(&root.join("b"))]);
+    assert!(ok, "{out}");
+    // Source scan: no non-comment line of the runtime sources mentions truth.json.
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for rel in [
+        "src/main.rs",
+        "../intuiscan-acq/src/lib.rs",
+        "../intuiscan-acq/src/capture_io.rs",
+        "../intuiscan-acq/src/rossel.rs",
+        "../intuiscan-core/src/raw.rs",
+        "../intuiscan-core/src/pipeline.rs",
+    ] {
+        let t = std::fs::read_to_string(here.join(rel)).unwrap();
+        for l in t.lines().take_while(|l| !l.contains("#[cfg(test)]")) {
+            let c = l.trim_start();
+            if !c.starts_with("//") && !c.starts_with("///") && !c.starts_with("//!") {
+                assert!(!l.contains("truth"), "{rel}: {l}");
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn capture_round_trip_via_read_capture() {
+    // Reference: docs/formats/raw-v1.md.
+    let root = tmp("rt");
+    let cap = ref_capture("flat", true, 3, 5);
+    write_capture(&root.join("c"), &cap).unwrap();
+    let (back, w) = read_capture(&root.join("c")).unwrap();
+    assert!(w.is_empty());
+    assert_eq!(back.frames, cap.frames);
+    let (ok, out) = run(&["info", s(&root.join("c"))]);
+    assert!(ok && out.contains("3 x 3694"), "{out}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn usage_errors_exit_nonzero() {
+    let (ok, _) = run(&["replay"]);
+    assert!(!ok);
+    let (ok, out) = run(&["help"]);
+    assert!(ok && out.contains("calibrate"));
+}

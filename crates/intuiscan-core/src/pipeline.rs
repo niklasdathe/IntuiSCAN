@@ -1,0 +1,101 @@
+//! Capture → per-frame edges, and edges → edges-v1 rows (with or without calibration).
+
+use crate::calib::Calibration;
+use crate::edge::{detect, esf_samples, flags, DetectOptions, Edge, Method, Template};
+use crate::edges_io::EdgeRow;
+use crate::preprocess::Corrector;
+use crate::raw::{aux_flags, Capture};
+
+/// Edges of one frame plus its auxiliary data.
+#[derive(Debug, Clone)]
+pub struct FrameEdges {
+    pub frame: u64,
+    pub t_us: f64,
+    pub z_mm: f64,
+    /// NaN when no encoder is configured.
+    pub theta_rad: f64,
+    pub temp_head_c: f64,
+    pub temp_lens_c: f64,
+    pub aux_flags: u32,
+    pub edges: Vec<Edge>,
+}
+
+/// Run the edge detector on every frame. When `esf` is given, normalised ESF samples of
+/// every clean, unpaired `fit` edge are appended to it (template building).
+pub fn process_capture(
+    cap: &Capture,
+    corr: &Corrector,
+    opts: &DetectOptions,
+    template: Option<&Template>,
+    mut esf: Option<&mut Vec<(f64, f64)>>,
+) -> Vec<FrameEdges> {
+    let mut out = Vec::with_capacity(cap.frames.len());
+    for (i, f) in cap.frames.iter().enumerate() {
+        let c = corr.apply(&cap.meta, f);
+        let mut edges = detect(&c, opts, template, &corr.contamination);
+        let a = cap.aux[i];
+        if a.flags & aux_flags::SATURATED != 0 {
+            edges.iter_mut().for_each(|e| e.flags |= flags::SATURATED);
+        }
+        if let Some(buf) = esf.as_deref_mut() {
+            for e in &edges {
+                if e.flags == 0 && !e.paired && e.method == Method::Fit {
+                    esf_samples(&c.t, e, opts.window(), buf);
+                }
+            }
+        }
+        out.push(FrameEdges {
+            frame: a.frame,
+            t_us: a.t_us,
+            z_mm: cap.z_mm(i),
+            theta_rad: cap.theta_rad(i),
+            temp_head_c: a.temp_head_c,
+            temp_lens_c: a.temp_lens_c,
+            aux_flags: a.flags,
+            edges,
+        });
+    }
+    out
+}
+
+/// Nominal object-space pixel size (mm/px) used for σ in µm when no calibration is
+/// applied: pitch / |m| with m = −0.5 (params/tls1.yaml receiver.magnification).
+pub const NOMINAL_MM_PER_PX: f64 = 0.016;
+
+/// Convert per-frame edges into edges-v1 rows, applying the calibration if given.
+pub fn to_rows(frames: &[FrameEdges], calib: Option<&Calibration>, method: Method) -> Vec<EdgeRow> {
+    let mut rows = Vec::new();
+    for f in frames {
+        for e in &f.edges {
+            let mut fl = e.flags;
+            let (x, slope) = match calib {
+                Some(c) => match c.apply(method, e.u_px, e.polarity) {
+                    Some((x, s, inside)) => {
+                        if !inside {
+                            fl |= flags::OUTSIDE_CALIBRATION;
+                        }
+                        (x, s)
+                    }
+                    None => (f64::NAN, NOMINAL_MM_PER_PX),
+                },
+                None => (f64::NAN, NOMINAL_MM_PER_PX),
+            };
+            rows.push(EdgeRow {
+                frame: f.frame,
+                t_us: f.t_us,
+                z_mm: f.z_mm,
+                theta_rad: f.theta_rad,
+                u_px: e.u_px,
+                x_mm: x,
+                sigma_um: e.sigma_px * slope.abs() * 1000.0,
+                polarity: e.polarity,
+                method: e.method.as_str().into(),
+                flags: fl,
+                sigma_px: e.sigma_px,
+                width_px: e.width_px,
+                contrast: e.contrast,
+            });
+        }
+    }
+    rows
+}
