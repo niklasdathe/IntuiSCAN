@@ -1,9 +1,118 @@
 # IntuiSCAN
 
-Low-cost optical profile scanner for the Intui lathe toolchain: a telecentric line-sensor
-head on the Z carriage that measures the turned profile between cuts. Optics, end-to-end
-simulation, Rust runtime, CAD and build/calibration docs live here.
+Low-cost optical profile scanner for the Intui lathe toolchain: a telecentric line-CCD head
+on the Z carriage that measures one radial edge of a turned part between cuts, independently
+of the X cross-slide.
 
-Status: design and simulation in progress; nothing has been built or measured yet.
+**Status (2026-12-20): designed and simulated only. Nothing has been built or measured.**
+Every performance number in this repository is a simulation prediction unless it says
+otherwise.
+
+![Bench prototype P1 with the optical path](docs/figures/cad/p1_iso.png)
+
+## Recommended build: TLS-1
+
+```
+LED (527 nm) → ground glass → stencil source 3.2 × 2.7 mm → collimator Ø75 f150 → | part, Y = 0 | →
+window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f150) → 90 µm slot → TCD1304
+```
+
+- **Bi-telecentric 4f receiver**, magnification −0.50, object at L1's front focal plane.
+  Field X = −4.4 … 51.4 mm (radius), 16 µm per pixel on the object. Parts up to about Ø5–8 mm
+  show both edges and give the centerline directly; larger parts are measured on one edge.
+- **Glass lenses** (N-BK7 or cheap K9 singlets). Acrylic or epoxy lenses move focal length by
+  about +293 ppm/K, which is 36 µm of diameter per kelvin in this layout, and their surface
+  ripple in the 0.5–5 mm band biases edges by 12–32 µm. So cast, printed and Fresnel receiver
+  lenses are rejected (`docs/optics/design.md` §9, `docs/sim/report.md` §6).
+- Stencil apertures for source, stop and field mask on one 100 × 100 mm JLCPCB foil
+  (`stencil/out/`).
+- TCD1304DG on Esben Rossel's open STM32F401 driver. A Pico 2 latches spindle angle and Z at the
+  exposure midpoint (`docs/electronics/design.md`).
+- Rust runtime: edge fit, calibration, profile output for IntuiCAM (`crates/`, `docs/runtime/`).
+
+![Bi-telecentric ray paths](docs/figures/optics/raypaths_bitelecentric.png)
+
+## Options compared (same field, clearance and wavelength)
+
+| Option | X error per mm of part depth | Distortion | Verdict |
+|---|---|---|---|
+| 1. Bare shadow (LED, slit, collimator, bare sensor) | 2.0 µm | 1.5 % | needs a 52 mm sensor (TCD1703C); edge fringes; control only |
+| 2. Non-telecentric camera receiver | 187 µm | ≈ 0 | depth error far too large for a one-edge head |
+| 3a. Object-side telecentric | 2.4 µm | 6.2 % | 19 ppm/K thermal scale drift |
+| **3b. Bi-telecentric (chosen)** | **2.4 µm** | 4.4 % (calibrated) | 2.6 ppm/K |
+
+## Predicted performance against the targets
+
+| Target | Prediction | Status |
+|---|---|---|
+| Absolute diameter error ≤ 3 µm | 0.32 µm rms, p95 0.67 µm **with** a measured head temperature coefficient; 48 % pass (rms 4.1 µm) over 1 h **without** it | pass only with thermal compensation or re-zero on a datum pin every 15 min |
+| Static repeatability ≤ 0.5 µm, single frame | one edge Ø20: 0.50 µm median (3 of 5 builds); two edges: 0.31 µm | marginal; depends on the TCD1304 full well, which is not published |
+| Averaged repeatability | 0.31 µm over 5 frames (40 ms), 0.18 µm over 25 frames (0.2 s) | pass |
+| Range 0.1–100 mm | 0.5–80 mm ≤ 0.43 µm; 0.1 mm wire +0.7 µm; 90 mm 8–10 µm; 100 mm not calibratable | **shortfall above ≈ 86 mm**; needs 1–2 mm more field at the top |
+| Unknown stock in one Z traverse | stepped shaft, 0.3 mm groove, taper: 0.5–1.3 µm rms, shoulders flagged; groove ≥ 0.26 mm | pass if the centerline is mapped along Z |
+| Surface finish | matte −3.5 µm, turned Ra 1.6 −4.5 µm (edge at the mean line) | systematic offsets beyond 3 µm; per-finish correction needed |
+| Speed | 600 r/min, 1 mm/s, 0.2 mm Z bins; at least ¾ turn per bin | speed costs Z resolution, not accuracy |
+
+The dominant error is the **one-edge datum** `D = 2·(X_edge − X_c)`: head temperature moves
+the centerline by about −3.2 µm/K. Details in `docs/sim/report.md` §8–9.
+
+## Cost (delivered to Germany, incl. VAT, checked 2026-12-20; not ordered)
+
+| Build | Total | of which uncertain |
+|---|---|---|
+| Initial optical experiment (bare-sensor control) | €474 | €148 |
+| Functional bench prototype (incl. €430 of certified gauge pins) | €1,085 | €220 |
+| Integrated lathe prototype | €1,354 | €400 |
+
+The lenses are priced at Edmund (≈ €100 per Ø75 lens). If cheap K9 lenses from AliExpress turn
+out to be good enough, the bench build drops by roughly €250. The simulation says they are
+good enough for the mapping, but their mid-spatial surface ripple is unmeasured. The TCD1304DG
+is out of stock at DigiKey until 29 Dec 2026. Full BOM: `docs/bom/bom.md`.
+
+## The cheapest experiment that could disprove the key assumption
+
+The design depends on the TCD1304 giving ≤ 0.5 µm single-frame edge noise at 16 µm per object
+pixel. That depends on the sensor's full well, which is not published (estimate 54 k–210 k e⁻).
+**For about €90** (TCD1304 + STM32F401 board + SST-10-G LED + a razor blade), put a blade edge
+1 mm above the bare sensor under the LED, then:
+
+1. take a photon-transfer series (procedure §4);
+2. take 1000 stationary frames and compute the edge σ in sensor pixels.
+
+Then:
+
+- If the full well is below about 100 k e⁻, the single-frame target fails at this magnification.
+- If the blade σ is above about 0.016 px (0.25 µm at the sensor, which is 0.5 µm on the
+  object at m = 0.5), the build needs averaging or a different sensor.
+
+This uses no receiver optics, so it costs nothing that a failed result would waste.
+
+## Repository
+
+| Path | Content |
+|---|---|
+| `params/tls1.yaml` | the one parameter set (v0.2.0) for optics, simulation, runtime and CAD |
+| `docs/spec/baseline.md` | task, coordinates, datum problem, interfaces |
+| `docs/optics/design.md` | ray tracing, options, prescription (ISO 10110 style), thermal, tolerances |
+| `docs/sim/report.md` | end-to-end simulation, validations, Monte Carlo, datum, speed, target table |
+| `docs/bom/`, `stencil/` | BOM, stencil supplier limits and Gerber files |
+| `docs/electronics/design.md` | readout, LED strobe driver, sync, wiring, data rate |
+| `docs/references/industrial.md` | HAIMER, Opticline, optoCONTROL 2700, LS-9000 from primary sources |
+| `cad/`, `docs/cad/` | SolidCraft sources, STEP, STL, renders, lathe integration drawing, lens mould |
+| `crates/`, `docs/runtime/` | Rust runtime and CLI `intuiscan` |
+| `docs/bench/` | bench procedure and test sheet |
+
+## Reproduce
+
+```
+pip install numpy scipy matplotlib pyyaml pytest
+cargo build --release                      # Rust 1.90+, builds target/release/intuiscan
+cargo test --release --workspace           # 37 tests, ~30 s
+python3 -m pytest sim -q -m "not slow"     # optics + e2e tests
+python3 sim/optics/run_all.py              # optics studies and figures
+python3 -m sim.e2e.run_all --quick         # end-to-end campaign (uses the Rust CLI)
+python3 stencil/make_stencil.py            # stencil Gerber
+python3 cad/gen/build.py all               # CAD (SolidCraft CLI 0.68.0, about 12 min)
+```
 
 Licence: proprietary, all rights reserved (see `LICENSE`).
