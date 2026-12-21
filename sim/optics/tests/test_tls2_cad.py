@@ -62,3 +62,15 @@ def test_field_covers_the_d100_chuck():
     # regression on the traced layout the CAD is built from.
     lo, hi = LAY["metrics"]["field_mm"]
     assert lo <= -4.0 and hi >= 51.0
+
+
+def test_v2_holder_pocket_section_has_catalogue_thickness():
+    # Reference: Edmund Optics #45-371 CT 8.74 mm / ET 1.70 mm (D75 f200 PCX, page read
+    # 2026-12-21): the clamshell pocket section (lens profile, zero clearance) must be CT wide
+    # on the axis and ET wide at the rim.
+    import tls2v2
+    el = (0.0, 200.0 * (tls2.N_K9 - 1), 8.74, math.inf)
+    pts = np.array(tls2v2.lens_profile(el, 75.0, 0.0))
+    width = lambda z: np.ptp(pts[np.isclose(pts[:, 1], z)][:, 0])
+    assert width(0.0) == pytest.approx(8.74, abs=1e-6)
+    assert width(37.5) == pytest.approx(1.70, abs=0.05)

@@ -115,3 +115,29 @@ tls2:
     jaws_front_z_mm:     {value: 3.0, tag: assumed, note: "closed jaws inside D100 reaching Z 3 (as the D125 model)"}
   petg_density_g_cm3:    {value: 1.27, tag: sourced, note: "typical PETG data sheet value"}
   print_fill_fraction:   {value: 0.45, tag: assumed, note: "mass of a 3-wall 15 % infill print relative to solid, for the mass estimate only"}
+
+# ---------------------------------------------------------------------------------------
+# TLS-2 v2 (issue #32): two separate modules (receiver, illuminator) on flat base plates,
+# strip lenses in clamshell holders, adjustable mounts. Built by cad/gen/tls2v2.py; uses the
+# tls2 section and cad/reports/tls2_layout.json for the optics. Every part must fit the
+# owner's 256 mm print bed and be 3-axis millable (pockets from one face, second setups listed).
+tls2v2:
+  print_bed_mm:          {value: 256.0, tag: sourced, note: "owner, 2026-12-21"}
+  strip_w75_mm:          {value: 16.0, tag: assumed, note: "L1 and collimator strips cut from D75 (full radial height); optics thread to confirm"}
+  strip_w40_mm:          {value: 12.0, tag: assumed, note: "L2 strips cut from D40"}
+  window_mm:             {value: [76.0, 20.0, 2.0], tag: assumed, note: "radial height x Z width x thickness"}
+  mirror_mm:             {value: [50.0, 25.0, 3.0], tag: assumed, note: "height (radial) x length along the 45 deg line x thickness; a 16 mm strip beam needs 22.6 mm along the line"}
+  fold_rx_y_mm:          {value: 136.0, tag: calculated, note: "mirror end 2.8 mm behind the L1 holder (x 124.35)"}
+  fold_tx_y_mm:          {value: -102.0, tag: calculated, note: "mirror end 2.2 mm behind the collimator holder (x -91)"}
+  plate_z_mm:            {value: [-32.0, -22.0], tag: calculated, note: "10 mm base plates, top 8 mm below the lens strips (z -14); clear of the toolpost by their Z position (see the interference report)"}
+  holder_wall_mm:        {value: 4.0, tag: assumed, note: "aluminium or PETG wall behind each clamshell pocket"}
+  pocket_clear_mm:       {value: 0.15, tag: assumed, note: "pocket clearance around glass per side; 0.5 mm silicone strip takes up the Z play"}
+  travel_mm:
+    holder_axial:        {value: 3.0, tag: assumed, note: "+- slot travel of the lens holders along the beam"}
+    stop_xz:             {value: 2.3, tag: calculated, note: "M3 in 8 mm holes under washers (cad_params fasteners.oversize_hole_mm)"}
+    stop_axial:          {value: 3.0, tag: assumed}
+    sensor_focus:        {value: 5.0, tag: calculated, note: "optics thread (docs/optics/strip-lenses.md) asks +-2 mm; +-5 kept for the K9 focal spread"}
+    sensor_x:            {value: 1.5, tag: calculated, note: "optics asks +-1 mm across the arm; also gives +-1.5 deg roll on the 69 mm hole pitch"}
+    baffle_slit_mm:      {value: 3.0, tag: calculated, note: "Z width of the slot baffle in front of each window (optics: rays use +-0.4 mm in Z)"}
+    source_focus:        {value: 5.0, tag: assumed}
+  chuck_scan_z_mm:       {value: -40.0, tag: calculated, note: "beam plane 25.7 mm behind the D100 chuck body front (Z -14.3); module fronts at Z -67, 13 mm before the spindle nose"}
