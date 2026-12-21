@@ -60,9 +60,9 @@ pure eccentricity). A bin whose mean differs from its neighbour by more than
 ```
 intuiscan info <capture-dir>
 intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
-                 [--dark DIR] [--flat DIR]
+                 [--dark DIR] [--flat DIR] [--max-edges N]
 intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
-                 [--dark DIR] [--flat DIR] [--created ISO8601]
+                 [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
 intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method ...]
                  [--dz MM] [--min-n N] [--shoulder-um UM]
 ```
@@ -71,6 +71,16 @@ intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method 
   relative to the capture directory) or `--dark/--flat`. Without them the run still works
   and prints a warning (OB clamp only, per-frame bright-level normalisation).
 * `replay` without `--calib` writes `u_px` and NaN `x_mm`.
+* `--max-edges N` (default 2): more edges in one frame set bit 4. Add one per edge of a
+  reference blade fixed in the field.
+* The flat is analysed once (`preprocess::Corrector::new`): pixels dark in the flat
+  (< 50 % of its smooth envelope) are dead pixels (runs < 3 px, t interpolated) or an
+  opaque object fixed in the field such as a reference blade (runs >= 3 px; it and 8 px
+  around it are scaled by the envelope, so its edge is a normal edge). Contamination
+  (bit 6) is a 5-px mean flat residual beyond 5 robust sigma (1.4826 MAD, Hampel
+  identifier), at least 0.5 %, so the test follows the actual PRNU.
+* Without a flat, t is normalised by the frame's smooth bright envelope (running median
+  of the bright pixels), which follows vignetting and the LED profile.
 * `calibrate` assigns an artifact to each capture through `artifacts.json`
   (`captures`: dir name -> artifact id) or `meta.json` `artifact_id`. It runs `fit` and
   `thr`, builds the ESF template from the pooled fits (if the samples cover enough
@@ -133,7 +143,8 @@ thermal drift) are the subject of the simulation workstream (`docs/sim/`).
 * The Pico 2 theta/Z stream and its merge by ICG frame counter (`Merged`) is exercised
   only with in-memory streams; no serial transport for it exists yet.
 * Sustained throughput, USB latency and dropped-frame handling.
-* The contamination threshold (`CONTAMINATION_REL` = 5 %) and the shoulder threshold
-  (20 um) are assumptions without an outside reference.
+* The contamination test constants (`CONTAMINATION_K` = 5, floor 0.5 %, 5-px box), the
+  dark-in-flat limit (50 %, 3 px, 8 px margin) and the shoulder threshold (20 um) are
+  assumptions without an outside reference.
 * Performance in real time was not benchmarked separately; the end-to-end test suite
   (about 10 000 frames of 3648 px fitted) runs in 22 s release / 60 s debug.

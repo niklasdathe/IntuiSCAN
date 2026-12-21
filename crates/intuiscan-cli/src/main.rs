@@ -33,9 +33,9 @@ intuiscan — IntuiSCAN runtime
 USAGE:
   intuiscan info <capture-dir>
   intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
-                   [--dark DIR] [--flat DIR]
+                   [--dark DIR] [--flat DIR] [--max-edges N]
   intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
-                   [--dark DIR] [--flat DIR] [--created ISO8601]
+                   [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
   intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
                    [--dz MM] [--min-n N] [--shoulder-um UM]
 ";
@@ -179,10 +179,13 @@ fn cmd_info(a: &Args) -> Res<()> {
     Ok(())
 }
 
-fn detect_opts(noise: Option<NoiseModel>, method: Method) -> DetectOptions {
+/// `max_edges`: more edges than this in one frame set edges-v1 bit 4 (default 2, the
+/// two silhouette edges; +1 or +2 for each reference blade fixed in the field).
+fn detect_opts(noise: Option<NoiseModel>, method: Method, max_edges: usize) -> DetectOptions {
     DetectOptions {
         method,
         noise,
+        max_edges,
         ..Default::default()
     }
 }
@@ -197,6 +200,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
         None => None,
     };
     let method = a.method()?.unwrap_or(Method::Fit);
+    let max_edges = a.num::<usize>("max-edges")?.unwrap_or(2);
     let (cap, mut warns) = load(dir)?;
     let (mut corr, noise) = corrector_for(dir, &cap, a.get("dark"), a.get("flat"), &mut warns)?;
     let noise = calib.as_ref().and_then(|c| c.noise).or(noise);
@@ -207,7 +211,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
             "--method tpl without a template in the calibration: falls back to the erf fit".into(),
         );
     }
-    let opts = detect_opts(noise, method);
+    let opts = detect_opts(noise, method, max_edges);
     let frames = process_capture(&cap, &corr, &opts, template.as_ref(), None);
     let rows = to_rows(&frames, calib.as_ref(), method);
     std::fs::write(out, edges_io::encode(&rows)).map_err(|e| format!("{out}: {e}"))?;
@@ -254,6 +258,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
     }
     let ap = a.need("artifacts")?;
     let out = a.need("out")?;
+    let max_edges = a.num::<usize>("max-edges")?.unwrap_or(2);
     let set = ArtifactSet::parse(&std::fs::read_to_string(ap).map_err(|e| format!("{ap}: {e}"))?)?;
     let mut warns: Vec<String> = Vec::new();
     struct Item {
@@ -302,12 +307,12 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
     for it in &mut items {
         it.corr.noise = noise;
         let mut m = BTreeMap::new();
-        let o_fit = detect_opts(noise, Method::Fit);
+        let o_fit = detect_opts(noise, Method::Fit, max_edges);
         m.insert(
             Method::Fit,
             process_capture(&it.cap, &it.corr, &o_fit, None, Some(&mut esf)),
         );
-        let o_thr = detect_opts(noise, Method::Thr);
+        let o_thr = detect_opts(noise, Method::Thr, max_edges);
         m.insert(
             Method::Thr,
             process_capture(&it.cap, &it.corr, &o_thr, None, None),
@@ -315,7 +320,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
         per.push(m);
     }
     // Template from the pooled ESF samples, if they cover enough phases.
-    let o = detect_opts(noise, Method::Fit);
+    let o = detect_opts(noise, Method::Fit, max_edges);
     let sigma = {
         let w: Vec<f64> = per
             .iter()
@@ -335,7 +340,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
     let template = Template::from_samples(&esf, o.window(), 0.1, sigma, esf.len());
     if let Some(t) = &template {
         for (it, m) in items.iter().zip(per.iter_mut()) {
-            let ot = detect_opts(noise, Method::Tpl);
+            let ot = detect_opts(noise, Method::Tpl, max_edges);
             m.insert(
                 Method::Tpl,
                 process_capture(&it.cap, &it.corr, &ot, Some(t), None),

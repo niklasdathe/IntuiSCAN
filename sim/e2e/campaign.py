@@ -123,8 +123,8 @@ def physics_bias(R, surface="polished", material="steel"):
 def standard_build(p, seed, **kw):
     """The baseline build used by the studies: real-ray-trace receiver with tolerances
     (sim/optics, set 'cheap_k9'), thick-object and surface physics, PRNU 1 % rms
-    (see report: with 3 % the runtime's contamination flag rejects most calibration
-    edges — a runtime gap)."""
+    (kept for comparability with the published results; the runtime gap that made it
+    necessary, a fixed 5 % contamination threshold, is fixed: issue #3)."""
     base = dict(optics_model="trace", thick_bias=physics_bias, sensor_kw=dict(prnu_rms=0.01))
     sk = kw.pop("sensor_kw", None)
     if sk:
