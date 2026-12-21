@@ -42,8 +42,11 @@ Going shorter than that costs accuracy, and cylinder lenses do not help.**
   1.35 + 1.19 = 2.5 µm to 1.35 + 1.31 = 2.7 µm, still under 3 µm.
 - 8 % of the 2e builds miss the −4 … 51 field with the nominal spacers. In 2d the L2 gap
   trims the magnification (26 mm → m −0.46, 34 mm → m −0.49, `compact.md` §2), so such a
-  build should be corrected with a different L2 spacer; that correction was **not
-  re-simulated** for 2e.
+  build should be corrected with a different L2 spacer. Simulated in
+  `sim/optics/studies/short_path_spacer.py` (`sim/optics/out/short_path_spacer.json`): every
+  one of the 5 failing builds of 60 covers −4 … 51 again with a 12, 14 or 16 mm L2 spacer
+  (refocused sensor, same lens and mount errors), so 100 % of builds cover the field; the
+  calibrated D error stays p50 0.78 / p95 1.31 µm and 78 % ≤ 1 µm (predictions).
 - The order matters: f200 toward the object, f150 behind it. The reverse order traced at
   2.1–2.4 % distortion and 4.6–10.7 mrad chief angle.
 - **2f** (two f150) saves 53 mm but more than doubles the share of builds above 1 µm and
