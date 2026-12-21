@@ -56,6 +56,18 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
 The dominant error is the **one-edge datum** `D = 2·(X_edge − X_c)`: head temperature moves
 the centerline by about −3.2 µm/K. Details in `docs/sim/report.md` §8–9.
 
+## Proposed cost-down: TLS-2 (design study, 2026-12-21)
+
+Same principle, same sensor, still the full Ø100 chuck in the field. L1 becomes a pair of
+Ø75 f200 lenses (EFL 103) and L2 a pair of Ø40 f100 lenses: object to sensor 308 mm instead
+of 444 mm, distortion 0.3 % instead of 4.3 %, field −6.5 … 53.5 mm (covers Ø100 in 98 % of
+simulated cheap-lens builds, TLS-1 60 %). One printed body, cheap glass collimator, one
+certified pin and one gauge block, and the chuck itself as a running datum. Predicted
+calibrated error unchanged (p95 1.1 µm). **Bench build €474, lathe build €531** (half of the
+amounts uncertain). Details: `docs/optics/compact.md`, BOM `docs/bom/tls2_bom.csv`.
+
+![TLS-1 and TLS-2 folded heads, top view](docs/figures/optics/compact_package_top.png)
+
 ## Cost (delivered to Germany, incl. VAT, checked 2026-12-20; not ordered)
 
 | Build | Total | of which uncertain |
