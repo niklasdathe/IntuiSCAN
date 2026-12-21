@@ -87,7 +87,27 @@ fn default_kind() -> String {
     "measure".into()
 }
 
+/// Origin of a result made from several captures: `sim` as soon as one was simulated,
+/// so that a simulated part of the chain is never presented as measured (issue #84);
+/// otherwise the common origin, `None` when any is unknown or they differ.
+pub fn combine_sources<'a>(sources: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
+    let v: Vec<Option<&str>> = sources.into_iter().collect();
+    if v.contains(&Some(SOURCE_SIM)) {
+        return Some(SOURCE_SIM.into());
+    }
+    let first = (*v.first()?)?;
+    v.iter().all(|s| *s == Some(first)).then(|| first.into())
+}
+
+/// `meta.json` `source` of synthetic captures (docs/formats/raw-v1.md).
+pub const SOURCE_SIM: &str = "sim";
+
 impl Meta {
+    /// `source`, or `None` when the file does not say.
+    pub fn source(&self) -> Option<&str> {
+        Some(self.source.trim()).filter(|s| !s.is_empty())
+    }
+
     /// A TCD1304 default meta block.
     pub fn tcd1304(source: &str) -> Self {
         Meta {

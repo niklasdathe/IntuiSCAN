@@ -72,7 +72,9 @@ def _backend():
 
 
 def _parse_csv(text):
-    rows = list(csv.DictReader(io.StringIO(text)))
+    # "# key=value" lines before the header: docs/formats/edges-v1.md
+    lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
+    rows = list(csv.DictReader(io.StringIO("\n".join(lines))))
     out = {}
     for k in ("frame", "t_us", "z_mm", "theta_rad", "u_px", "x_mm", "sigma_um", "polarity",
               "flags", "sigma_px", "width_px", "contrast"):

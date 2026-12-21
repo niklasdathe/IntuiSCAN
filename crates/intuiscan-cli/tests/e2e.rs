@@ -296,9 +296,18 @@ fn calibrate_then_measure_unseen_pin_and_shaft() {
         s(&prof),
         "--dz",
         "0.5",
+        "--guideway",
+        "10/300",
     ]);
     assert!(ok, "{out}");
     let p = Profile::parse(&std::fs::read_to_string(&prof).unwrap()).unwrap();
+    // The synthetic frames say `"source": "sim"` (raw-v1): so must every file made from
+    // them (issue #84). The pins stood at z = 0, the datum of the slide term (#83).
+    assert_eq!(cal.source.as_deref(), Some("sim"));
+    assert_eq!(p.source.as_deref(), Some("sim"));
+    assert_eq!(p.guideway.unwrap().datum_z_mm, 0.0);
+    let clean: Vec<_> = p.samples.iter().filter(|x| x.flags == 0).collect();
+    assert!(clean[0].u95_um > clean[clean.len() - 1].u95_um + 2.0);
     assert!(!p.samples.is_empty());
     let mut worst: f64 = 0.0;
     let mut n_clean = 0;
