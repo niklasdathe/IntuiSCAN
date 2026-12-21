@@ -50,7 +50,7 @@ CAL_SETS = {
     # TLS-1 BOM: DIN 2269 class-1 pins D5/D10/D16 + 50 mm ISO 3650 block, all DAkkS-certified
     "A: 3 certified pins + 50 mm block (TLS-1 set, EUR 430)": [(5.0, 0.25, 20), (10.0, 0.25, 20), (16.0, 0.25, 20), (50.0, 0.15, 6)],
     # cost-down: one certified pin + one certified block
-    "B: 1 certified pin D10 + 50 mm block (EUR 121)": [(10.0, 0.25, 20), (50.0, 0.15, 10)],
+    "B: 1 certified pin D10 + 50 mm block (EUR 119)": [(10.0, 0.25, 20), (50.0, 0.15, 10)],
     # G10 balls from a lot whose ball gauge is stated (ISO 3290-1 gauge interval 1 um ->
     # sigma 0.29 um, unverified), plus the same 50 mm block
     "C: 3 gauge-marked G10 balls + 50 mm block (price not checked)": [(6.35, 0.29, 20), (12.7, 0.29, 20), (25.4, 0.29, 20), (50.0, 0.15, 10)],
