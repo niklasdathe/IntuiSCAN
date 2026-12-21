@@ -571,48 +571,23 @@
       2.0
      ],
      [
-      2.0,
-      1,
-      0.8
-     ],
-     [
-      2.25,
-      1,
-      0.7
-     ],
-     [
-      2.5,
-      2,
-      0.6
-     ],
-     [
       2.75,
-      9,
+      3,
       1.1
      ],
      [
       3.0,
-      27,
+      22,
       6.3
      ],
      [
-      3.25,
-      2,
-      1.0
-     ],
-     [
-      3.5,
-      3,
-      0.9
-     ],
-     [
       3.75,
-      12,
+      8,
       4.2
      ],
      [
       4.0,
-      56,
+      31,
       4.9
      ],
      [
@@ -830,8 +805,9 @@
     ]
    },
    "3p2": {
-    "total": 13,
+    "total": 16,
     "by_kind": {
+     "sharp_internal_corner (error)": 3,
      "high_ld_ratio (warning)": 8,
      "small_internal_radius (warning)": 4,
      "undercut (error)": 1
@@ -839,7 +815,6 @@
     "shadows_checked": true,
     "required_tools_mm": [
      2.0,
-     4.0,
      6.0,
      8.0,
      10.0
@@ -851,48 +826,18 @@
       1.2
      ],
      [
-      2.0,
-      1,
-      0.8
-     ],
-     [
-      2.25,
-      1,
-      0.7
-     ],
-     [
-      2.5,
-      2,
-      0.6
-     ],
-     [
-      2.75,
-      6,
-      0.5
-     ],
-     [
       3.0,
-      27,
+      22,
       6.3
      ],
      [
-      3.25,
-      2,
-      1.0
-     ],
-     [
-      3.5,
-      3,
-      0.9
-     ],
-     [
       3.75,
-      12,
+      8,
       4.2
      ],
      [
       4.0,
-      40,
+      15,
       4.9
      ]
     ],
@@ -1329,18 +1274,8 @@
       1.7
      ],
      [
-      2.0,
-      1,
-      0.8
-     ],
-     [
-      2.25,
-      2,
-      0.7
-     ],
-     [
       2.5,
-      2,
+      1,
       1.2
      ],
      [
@@ -1350,22 +1285,17 @@
      ],
      [
       3.0,
-      8,
+      6,
       6.3
      ],
      [
-      3.25,
-      1,
-      0.5
-     ],
-     [
       3.75,
-      5,
+      4,
       4.2
      ],
      [
       4.0,
-      29,
+      16,
       3.9
      ],
      [
@@ -1550,45 +1480,24 @@
     },
     "shadows_checked": true,
     "required_tools_mm": [
-     4.0,
      6.0,
      8.0,
      10.0
     ],
     "radii": [
      [
-      2.0,
-      1,
-      0.8
-     ],
-     [
-      2.25,
-      2,
-      0.7
-     ],
-     [
-      2.5,
-      1,
-      0.6
-     ],
-     [
       3.0,
-      8,
+      6,
       6.3
      ],
      [
-      3.25,
-      1,
-      0.5
-     ],
-     [
       3.75,
-      5,
+      4,
       4.2
      ],
      [
       4.0,
-      24,
+      11,
       3.9
      ]
     ],
@@ -1603,7 +1512,7 @@
    "counterbores": [],
    "lightening_cm3": {
     "T": 31.1,
-    "C": 9.7
+    "C": 0.0
    },
    "ports": [
     [
@@ -1629,7 +1538,7 @@
    ],
    "lightening_cm3": {
     "T": 14.4,
-    "C": 15.8
+    "C": 0.0
    },
    "ports": [
     [
@@ -1675,10 +1584,10 @@
     "family": "dowel_pin",
     "length": 12.0,
     "occurrences": [
-     689,
-     693,
-     898,
-     902
+     677,
+     681,
+     886,
+     890
     ],
     "size": "4",
     "thread": "cosmetic"
@@ -1688,10 +1597,10 @@
     "family": "set_screw",
     "length": 12.0,
     "occurrences": [
-     474,
-     488,
-     761,
-     775
+     462,
+     476,
+     749,
+     763
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1701,10 +1610,10 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     531,
-     539,
-     547,
-     555
+     519,
+     527,
+     535,
+     543
     ],
     "size": "M2.5",
     "thread": "cosmetic"
@@ -1714,18 +1623,18 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     432,
-     439,
-     446,
-     453,
-     499,
-     510,
-     719,
-     726,
-     733,
-     740,
-     786,
-     797
+     420,
+     427,
+     434,
+     441,
+     487,
+     498,
+     707,
+     714,
+     721,
+     728,
+     774,
+     785
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1735,8 +1644,8 @@
     "family": "socket_head_cap_screw",
     "length": 8.0,
     "occurrences": [
-     517,
-     524
+     505,
+     512
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1746,28 +1655,28 @@
     "family": "socket_head_cap_screw",
     "length": 12.0,
     "occurrences": [
-     585,
-     593,
-     601,
-     609,
-     617,
-     625,
-     633,
-     641,
-     649,
-     657,
-     665,
-     673,
-     681,
-     826,
-     834,
-     842,
-     850,
-     858,
-     866,
-     874,
-     882,
-     890
+     573,
+     581,
+     589,
+     597,
+     605,
+     613,
+     621,
+     629,
+     637,
+     645,
+     653,
+     661,
+     669,
+     814,
+     822,
+     830,
+     838,
+     846,
+     854,
+     862,
+     870,
+     878
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1777,12 +1686,12 @@
     "family": "socket_head_cap_screw",
     "length": 16.0,
     "occurrences": [
-     460,
-     467,
-     481,
-     747,
-     754,
-     768
+     448,
+     455,
+     469,
+     735,
+     742,
+     756
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1792,10 +1701,10 @@
     "family": "socket_head_cap_screw",
     "length": 12.0,
     "occurrences": [
-     567,
-     578,
-     808,
-     819
+     555,
+     566,
+     796,
+     807
     ],
     "size": "M4",
     "thread": "cosmetic"
@@ -1805,10 +1714,10 @@
     "family": "socket_head_cap_screw",
     "length": 20.0,
     "occurrences": [
-     701,
-     712,
-     910,
-     921
+     689,
+     700,
+     898,
+     909
     ],
     "size": "M5",
     "thread": "cosmetic"
@@ -2373,7 +2282,7 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "receiver cover: mirror image of the tray pockets; 13 x M3 on bosses + 2 dowels",
-   "volume_cm3": 167.1,
+   "volume_cm3": 170.3,
    "size_mm": [
     226.6,
     107.4,
@@ -2549,7 +2458,7 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "illuminator cover: mirror image of the tray pockets; 9 x M3 on bosses + 2 dowels",
-   "volume_cm3": 100.5,
+   "volume_cm3": 97.0,
    "size_mm": [
     158.0,
     80.0,
@@ -2601,10 +2510,10 @@
    ]
   }
  },
- "printed_volume_cm3": 736.0,
+ "printed_volume_cm3": 735.7,
  "mass_g_estimate": {
-  "petg_print": 421,
-  "aluminium": 1987,
+  "petg_print": 420,
+  "aluminium": 1986,
   "note": "printed/machined parts only; PETG 1.27 g/cm3 x 0.45 fill (assumed), aluminium 2.70 g/cm3"
  },
  "parts_over_print_bed": [],
@@ -2784,5 +2693,15 @@
   "kg": 15.47,
   "eur": 186,
   "note": "6082 plate at EUR 12/kg cut to size (assumption, not a quote); machining not included"
+ },
+ "top_traps": {
+  "tls2v2_rx_cover": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  },
+  "tls2v2_tx_cover": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  }
  }
 }

@@ -63,3 +63,23 @@ def test_generated_groove_keeps_bend_radius_and_screw_land():
     for mod, d in rep["shell"].items():
         assert d["groove_min_r"] >= 3 * 0.070 * IN - 0.01, mod
         assert d["groove_to_screw_min_mm"] >= 1.25 + 1.0, mod
+
+
+def test_pour_test_box_with_pocket():
+    # Reference: closed form. A 20 x 20 x 10 block with a 6 x 8 pocket 4 deep milled from the top
+    # holds water over exactly the pocket (48 mm2, 4 mm deep); a slot run out through a side
+    # drains it, and a step open to the side holds none.
+    import traps
+    occ = np.zeros((22, 22, 12), bool)
+    occ[1:21, 1:21, 1:11] = True
+    blk = occ.copy()
+    blk[5:11, 5:13, 7:11] = False
+    a, d, _ = traps.top_traps(blk, 1.0)
+    assert a == pytest.approx(48.0)
+    assert d == pytest.approx(4.0)
+    slot = blk.copy()
+    slot[5:11, 0:13, 7:11] = False            # pocket run out through the side
+    assert traps.top_traps(slot, 1.0)[0] == 0.0
+    step = occ.copy()
+    step[1:8, 1:21, 6:11] = False             # a step across the whole part
+    assert traps.top_traps(step, 1.0)[0] == 0.0
