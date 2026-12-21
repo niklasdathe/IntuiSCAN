@@ -62,6 +62,14 @@ Poses: rest (beam plane Z 52, the TLS-1 P2 pose) and chuck scan (beam plane Z -3
 
 Intended beam contacts (lenses, windows, mirrors, foils, sensor): 5.
 
+## Shortfalls and gaps
+
+- The body is too long for a 256 mm print bed (#25).
+- The towers cannot straddle the D125 chuck in the chuck-scan pose; the D100 chuck outline is assumed (#26). In that pose the tower fronts are 4.3 mm from the spindle nose.
+- No X/Z adjustment of the stop and no sensor focus travel (#27).
+- Estimated printed mass is above the study's 0.6 kg; foam strips, cable exits, cover screws and print tolerances are not modelled or tested. The cross-slide check is a box envelope at X -100 / 0 / +100.
+- L2 = 2 x D40 f80 raises the traced distortion at the field edge from 0.29 % (f100 pair) to 1.14 % (prediction); calibration takes it out, but it is no longer the study's figure.
+
 Nearest lathe parts, rest pose (mm):
 
 - tls2_bracket_pos to lathe_MiddlePlate: 0.0

@@ -701,6 +701,16 @@ def write_md(L, rep, zb, zs):
             f.write(f"| {k} | **{len(v)}** {'; '.join(x.get('a', x.get('body', '')) + ' / ' + x.get('b', x.get('beam', '')) + ' ' + str(x['volume_mm3']) + ' mm3' for x in v)} |\n")
         f.write(f"\nIntended beam contacts (lenses, windows, mirrors, foils, sensor): "
                 f"{len(rep['beam_contacts']) - len(bad_beam)}.\n\n")
+        f.write("## Shortfalls and gaps\n\n"
+                "- The body is too long for a 256 mm print bed (#25).\n"
+                "- The towers cannot straddle the D125 chuck in the chuck-scan pose; the D100 chuck outline is assumed (#26). "
+                "In that pose the tower fronts are 4.3 mm from the spindle nose.\n"
+                "- No X/Z adjustment of the stop and no sensor focus travel (#27).\n"
+                "- Estimated printed mass is above the study's 0.6 kg; foam strips, cable exits, cover screws and print "
+                "tolerances are not modelled or tested. The cross-slide check is a box envelope at X -100 / 0 / +100.\n"
+                "- L2 = 2 x D40 f80 raises the traced distortion at the field edge from 0.29 % (f100 pair) to "
+                f"{L.j['metrics']['distortion_pct']:.2f} % (prediction); calibration takes it out, but it is no longer the "
+                "study's figure.\n\n")
         for k, t in (("near_rest", "Nearest lathe parts, rest pose"), ("near_scan", "Nearest lathe parts, chuck-scan pose")):
             f.write(f"{t} (mm):\n\n")
             for x in rep[k][:8]:
