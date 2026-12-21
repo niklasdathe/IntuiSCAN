@@ -140,6 +140,7 @@ tls2v2:
     baffle_slit_mm:      {value: 3.0, tag: calculated, note: "Z width of the slot baffle in front of each window (optics: rays use +-0.4 mm in Z)"}
     source_focus:        {value: 5.0, tag: assumed}
   al_plate_eur_per_kg:   {value: 12.0, tag: assumed, note: "6082 plate cut to size, Germany, incl. VAT: placeholder for the stock comparison, not a quote"}
-  ring_scan_z_mm:        {value: -20.0, tag: sourced, note: "datum band turned on the chuck rim, Z -24..-16 (docs/optics/reference-ring.md, issue #53: the head cannot reach behind the chuck)"}
+  ref_plate_mm:          {value: [96.0, -58.0], tag: sourced, note: "steel reference plate diameter and front face Z, on the spindle flange (Z -80.3); chuck and work move +22 (issue #58 / PR #59, CAD issue #61)"}
+  ring_scan_z_mm:        {value: [-62.0, 2.0], tag: sourced, note: "beam planes of the plate land (Z -66..-58) and the chuck-rim band moved +22 by the plate (was -20; docs/optics/reference-ring.md, issues #53, #58, #61)"}
   sweep_z_max_mm:        {value: 240.0, tag: assumed, note: "v2.1 interference sweep: beam plane from the chuck-scan pose to Z 240 in 40 mm steps (head rides on the carriage); D100 x 200 work ends at Z 203"}
   chuck_scan_z_mm:       {value: -40.0, tag: calculated, note: "beam plane 25.7 mm behind the D100 chuck body front (Z -14.3); module fronts at Z -67, 13 mm before the spindle nose"}

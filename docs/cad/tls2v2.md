@@ -99,7 +99,9 @@ Each made part from plate of a standard thickness, outline plus 3 mm per side. 6
 
 ## Interference
 
-Poses: rest (beam plane Z 52, cross slide also at X -100 and +100) and a Z sweep with the head on the carriage: beam plane Z -20, -40, 0, 40, 80, 120, 160, 200, 240 (bed, spindle, D100 chuck, D100 x 200 work and tailstock moved relative to the carriage). Lathe = ModuLathe v2 bounding boxes, D100 chuck (assumed outline).
+Poses: rest (beam plane Z 52, cross slide also at X -100 and +100) and a Z sweep with the head on the carriage: beam plane Z -62, -40, 0, 2, 40, 80, 120, 160, 200, 240 (bed, spindle, D100 chuck, D100 x 200 work and tailstock moved relative to the carriage). Lathe = ModuLathe v2 bounding boxes, a Ø96 steel reference plate from the spindle flange (Z -80.3) to Z -58 with its land at Z -66..-58 (beam plane -62), and the D100 chuck (assumed outline) and work moved +22 mm onto the plate, so the chuck-rim band is at Z +2 (issues #58, #61).
+
+![beam plane on the reference plate land, Z -62](../figures/cad/tls2v2_lathe_plate.png)
 
 | Check | Overlaps |
 |---|---|
@@ -124,14 +126,14 @@ Nearest lathe parts, rest pose (mm):
 
 Nearest lathe parts, Z sweep (mm):
 
-- tls2v2_rx_tray to lathe_chuck100_Z-20: 10.0
+- tls2v2_tx_tray to lathe_Spindle125_50_45_Z-62: 4.15
+- tls2v2_rx_tray to lathe_Spindle125_50_45_Z-62: 4.15
+- tls2v2_rx_cover to lathe_Spindle125_50_45_Z-62: 4.58
+- tls2v2_tx_cover to lathe_Spindle125_50_45_Z-62: 4.58
+- tls2v2_window_tx to lathe_Spindle125_50_45_Z-62: 8.3
+- tls2v2_window_rx to lathe_Spindle125_50_45_Z-62: 8.3
+- tls2v2_rx_tray to lathe_chuck100_Z-62: 10.0
 - tls2v2_rx_tray to lathe_chuck100_Z-40: 10.0
-- tls2v2_rx_tray to lathe_chuck100_Z+0: 10.0
-- tls2v2_tx_tray to lathe_chuck100_Z-20: 10.0
-- tls2v2_tx_tray to lathe_chuck100_Z-40: 10.0
-- tls2v2_tx_tray to lathe_chuck100_Z+0: 10.0
-- tls2v2_rx_tray to work_d100_Z+0: 10.0
-- tls2v2_rx_tray to work_d100_Z+40: 10.0
 
 ## Shortfalls
 

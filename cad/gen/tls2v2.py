@@ -607,10 +607,10 @@ def run(render=True):
     zb = V(L.p["beam_plane_rest_z_mm"])
     L.zb_rest = zb
     zs = V(L.q["chuck_scan_z_mm"])
-    L.sweep = [V(L.q["ring_scan_z_mm"]), zs] + [float(z) for z in range(0, int(V(L.q["sweep_z_max_mm"])) + 1, 40)]
+    L.sweep = sorted([float(z) for z in V(L.q["ring_scan_z_mm"])] + [zs] + [float(z) for z in range(0, int(V(L.q["sweep_z_max_mm"])) + 1, 40)])
     H = modules(L)
     B = beams(L)
-    LT = [x for x in t1.lathe(L) if x[0] != "lathe_chuck125"]
+    LT = [x for x in t1.lathe(L, plate=V(L.q["ref_plate_mm"])) if x[0] != "lathe_chuck125"]
     br = []
     for s_, nm, bolts in ((1, "pos", L.rx_bolts), (-1, "neg", L.tx_bolts)):
         P = t1.bracket(L, s_)
@@ -875,7 +875,10 @@ def write_md(L, rep, zb, zs):
                 f"Poses: rest (beam plane Z {zb:g}, cross slide also at X -100 and +100) and a Z sweep with the head on the "
                 f"carriage: beam plane Z {', '.join(f'{z:g}' for z in rep['sweep_beam_plane_Z'])} (bed, spindle, D100 "
                 "chuck, D100 x 200 work and tailstock moved relative to the carriage). Lathe = ModuLathe v2 bounding "
-                "boxes, D100 chuck (assumed outline).\n\n| Check | Overlaps |\n|---|---|\n")
+                "boxes, a Ø96 steel reference plate from the spindle flange (Z -80.3) to Z -58 with its land at "
+                "Z -66..-58 (beam plane -62), and the D100 chuck (assumed outline) and work moved +22 mm onto the plate, "
+                "so the chuck-rim band is at Z +2 (issues #58, #61).\n\n"
+                "![beam plane on the reference plate land, Z -62](../figures/cad/tls2v2_lathe_plate.png)\n\n| Check | Overlaps |\n|---|---|\n")
         rows = [("solid vs solid (head + standard fasteners; thread engagements excluded)", rep["solid_vs_solid"]), ("beam vs non-optical parts", bad_beam),
                 ("head vs lathe, rest", rep["head_vs_lathe_rest"]), ("beam vs lathe, rest", rep["beam_vs_lathe_rest"]),
                 ("head vs lathe, Z sweep", rep["head_vs_lathe_sweep"])]
@@ -934,6 +937,8 @@ def renders(L, H, B, LT, br, zb, zs):
             return 0.85, "#d08a2e"
         if n.startswith("work"):
             return 0.35, "#c9a86a"
+        if n.startswith("lathe_ref_plate"):
+            return 0.9, "#4f7fb8"
         return 0.16, "#9aa0a8"
     W = t1.world
     head = [(n, P, W(M, zb), None, None) for n, P, M, g in H]
@@ -958,6 +963,8 @@ def renders(L, H, B, LT, br, zb, zs):
                              or "led" in x[0] or "diffuser" in x[0]] + beam, cam(tx_c, 0.8, 0.5, 260), w=1500, h=1000, extra=fastener_cmds([L.kits["tx"]], zb, covers=False))
     shoot("tls2v2_lathe_rest", head + brk + lat, cam([0, zb + 20, -20], 0.75, 0.5, 1100), w=1700, h=1100)
     shoot("tls2v2_lathe_scan", head + brk + lat_at(zs) + chief, cam([0, zb - 40, 0], 0.75, 0.5, 800), w=1700, h=1100)
+    zpl = min(float(z) for z in V(L.q["ring_scan_z_mm"]))
+    shoot("tls2v2_lathe_plate", head + brk + lat_at(zpl) + chief, cam([0, zb - 40, 0], 0.75, 0.5, 800), w=1700, h=1100)
     zmax = L.sweep[-1]
     shoot("tls2v2_lathe_zmax", head + brk + lat_at(zmax) + chief, cam([0, zb + 40, 0], 0.75, 0.5, 900), w=1700, h=1100)
     shoot("tls2v2_rx_tray", [(n, P, mat(), None, "#9aa3ae") for n, P, M, g in H if n == "tls2v2_rx_tray"],
