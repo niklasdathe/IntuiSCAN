@@ -126,18 +126,18 @@ tls2v2:
   strip_w75_mm:          {value: 16.0, tag: assumed, note: "L1 and collimator strips cut from D75 (full radial height); optics thread to confirm"}
   strip_w40_mm:          {value: 12.0, tag: assumed, note: "L2 strips cut from D40"}
   window_mm:             {value: [76.0, 20.0, 2.0], tag: assumed, note: "radial height x Z width x thickness"}
-  mirror_mm:             {value: [50.0, 25.0, 3.0], tag: assumed, note: "height (radial) x length along the 45 deg line x thickness; a 16 mm strip beam needs 22.6 mm along the line"}
+  mirror_mm:             {value: [56.0, 25.0, 3.0], tag: calculated, note: "height (radial) x length along the 45 deg line x thickness; tx cone at its fold needs 49 mm of height for the +-31 mm field, a 16 mm strip beam 22.6 mm along the line"}
   fold_rx_y_mm:          {value: 136.0, tag: calculated, note: "mirror end 2.8 mm behind the L1 holder (x 124.35)"}
   fold_tx_y_mm:          {value: -102.0, tag: calculated, note: "mirror end 2.2 mm behind the collimator holder (x -91)"}
-  plate_z_mm:            {value: [-32.0, -22.0], tag: calculated, note: "10 mm base plates, top 8 mm below the lens strips (z -14); clear of the toolpost by their Z position (see the interference report)"}
-  holder_wall_mm:        {value: 4.0, tag: assumed, note: "aluminium or PETG wall behind each clamshell pocket"}
+  tray_bottom_z_mm:      {value: -22.0, tag: calculated, note: "v2.1: tray underside; lens pockets end at -14.2, so 7.8 mm floor"}
+  cover_top_z_mm:        {value: 67.5, tag: calculated, note: "v2.1: cover top; 6 mm roof over the D75 strips"}
+  channel_half_mm:       {value: 31.5, tag: calculated, note: "beam channel half height: field +-30.25 + 1.25"}
   pocket_clear_mm:       {value: 0.15, tag: assumed, note: "pocket clearance around glass per side; 0.5 mm silicone strip takes up the Z play"}
   travel_mm:
-    holder_axial:        {value: 3.0, tag: assumed, note: "+- slot travel of the lens holders along the beam"}
-    stop_xz:             {value: 2.3, tag: calculated, note: "M3 in 8 mm holes under washers (cad_params fasteners.oversize_hole_mm)"}
-    stop_axial:          {value: 3.0, tag: assumed}
+    stop_xz:             {value: 1.75, tag: calculated, note: "v2.1: M2.5 in 6 mm foil holes under DIN 9021 washers: (6 - 2.5) / 2"}
     sensor_focus:        {value: 5.0, tag: calculated, note: "optics thread (docs/optics/strip-lenses.md) asks +-2 mm; +-5 kept for the K9 focal spread"}
     sensor_x:            {value: 1.5, tag: calculated, note: "optics asks +-1 mm across the arm; also gives +-1.5 deg roll on the 69 mm hole pitch"}
     baffle_slit_mm:      {value: 3.0, tag: calculated, note: "Z width of the slot baffle in front of each window (optics: rays use +-0.4 mm in Z)"}
     source_focus:        {value: 5.0, tag: assumed}
+  sweep_z_max_mm:        {value: 240.0, tag: assumed, note: "v2.1 interference sweep: beam plane from the chuck-scan pose to Z 240 in 40 mm steps (head rides on the carriage); D100 x 200 work ends at Z 203"}
   chuck_scan_z_mm:       {value: -40.0, tag: calculated, note: "beam plane 25.7 mm behind the D100 chuck body front (Z -14.3); module fronts at Z -67, 13 mm before the spindle nose"}

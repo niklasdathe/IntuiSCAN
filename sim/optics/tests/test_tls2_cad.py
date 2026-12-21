@@ -74,3 +74,15 @@ def test_v2_holder_pocket_section_has_catalogue_thickness():
     width = lambda z: np.ptp(pts[np.isclose(pts[:, 1], z)][:, 0])
     assert width(0.0) == pytest.approx(8.74, abs=1e-6)
     assert width(37.5) == pytest.approx(1.70, abs=0.05)
+
+
+def test_v21_channel_passes_the_field():
+    # No outside reference: owner's field requirement (radius -4 ... 51 mm, full D100 chuck,
+    # docs/optics/compact.md) and the traced field in tls2_layout.json; regression test that the
+    # v2.1 beam channel (radial half height, the tx field stop) passes the whole field.
+    import yaml
+    with open(os.path.join(ROOT, "cad", "gen", "cad_params.yaml")) as f:
+        ch = yaml.safe_load(f)["tls2v2"]["channel_half_mm"]["value"]
+    lo, hi = LAY["metrics"]["field_mm"]
+    za = 23.5   # optical axis above the spindle axis (X_axis, params/tls1.yaml)
+    assert za - ch <= min(lo, -4.0) and za + ch >= max(hi, 51.0)
