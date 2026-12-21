@@ -108,6 +108,21 @@ class Part:
         base = np.asarray(p0, float) - u * EPS
         self.cyl(base, u, d, depth + EPS, op="cut")
 
+    def std_hole(self, p0, direction, thread=None, clearance=None, depth=None, fit="normal"):
+        """SolidCraft standard hole (solid.hole): tapped (thread "M3": ISO 2306 drill, thread
+        recorded) or ISO 273 clearance, from p0 on (or outside, moving along direction to) a face."""
+        u = unit(direction)
+        # start 0.5 mm in front of the face: the hole moves along u to the first face it meets
+        p = {"position": list(map(float, np.asarray(p0, float) - u * 0.5)), "direction": list(u), "targets": ["@BODY@"]}
+        if thread:
+            p["thread"] = thread
+        if clearance:
+            p["clearance"] = clearance
+            p["fit"] = fit
+        if depth is not None:
+            p["depth"] = depth
+        self.raw("solid.hole", p)
+
     def thru(self, p0, direction, d, length):
         """Through hole from p0 (outside the body) along direction, over length."""
         self.cyl(p0, direction, d, length, op="cut")
