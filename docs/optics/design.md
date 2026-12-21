@@ -398,7 +398,7 @@ the collimator axis (X = 23.5) within ±0.45 mm (X) / ±0.9 mm (Z), plane Y = �
 5 mm in front of the SST-10-G emitter.
 
 Optical axis at X = 23.5 mm (sensor field X = −4.4 … 51.4 mm). Head length (unfolded,
-object → sensor) 444 mm, transmitter 220 mm: two fold mirrors (bom: Edmund #48-450) are
+object → sensor) 444 mm, transmitter 220 mm: two fold mirrors (bom: Edmund #48-451, 50 × 75 mm) are
 needed to fit a lathe head (CAD workstream).
 
 **params/tls1.yaml 0.1.0 → 0.2.0** (source / collimator / receiver sections, tags in the
