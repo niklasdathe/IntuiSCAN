@@ -8,6 +8,8 @@ Captures are written once and cached under /tmp/e2e/tpl/b<s>; the calibration an
 edges come from the ACTUAL Rust CLI (target/release/intuiscan), and optionally from a
 second, baseline CLI binary (`--baseline-cli`, e.g. built from an older commit) on the
 same captures.  Scoring reads truth.json; the estimator does not.  Predictions only.
+The builds are TLS-1 (`params/tls1.yaml`, the design the results of issues #42 and #60
+were found on; `--params` selects another set, cached separately).
 
     python -m sim.e2e.study_tpl --n 8 [--baseline-cli /path/to/old/intuiscan]
 """
@@ -27,10 +29,11 @@ from .figstyle import C, OUT, TEXT2, plt, save
 from .study_mc import TESTS
 
 ROOT = Path("/tmp/e2e/tpl")
+TLS1 = P.REPO / "params" / "tls1.yaml"
 
 
-def write_build(p, seed):
-    root = ROOT / f"b{seed}"
+def write_build(p, seed, tag="tls1"):
+    root = ROOT / (f"b{seed}" if tag == "tls1" else f"{tag}_b{seed}")
     if (root / "done").exists():
         return root
     rng = np.random.default_rng(5000 + seed)
@@ -87,20 +90,22 @@ def main(argv=None):
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--cli", default=str(PL.CLI))
     ap.add_argument("--baseline-cli", default=None)
+    ap.add_argument("--params", default=str(TLS1))
     ap.add_argument("--plot-only", action="store_true")
     a = ap.parse_args(argv)
     if a.plot_only:
         return plot(json.loads((OUT / "tpl.json").read_text()))
-    p = P.load()
+    p = P.load(a.params)
+    tag = Path(a.params).stem
     builds = []
     for seed in range(1, a.n + 1):
-        root = write_build(p, seed)
+        root = write_build(p, seed, tag)
         b = {"seed": seed, "after": score(root, a.cli, "after")}
         if a.baseline_cli:
             b["before"] = score(root, a.baseline_cli, "before")
         builds.append(b)
         print(f"[tpl] build {seed}: tpl {np.round(b['after']['tpl']['err_um'], 2)}", flush=True)
-    d = {"tests_mm": TESTS, "cal_A": K.CAL_D, "builds": builds,
+    d = {"params": Path(a.params).name, "tests_mm": TESTS, "cal_A": K.CAL_D, "builds": builds,
          "summary": {t: summarise(builds, t) for t in ("before", "after") if t in builds[0]}}
     (OUT / "tpl.json").write_text(json.dumps(d, indent=1))
     plot(d)

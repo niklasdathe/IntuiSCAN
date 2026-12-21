@@ -25,8 +25,9 @@
 //!   the smallest d whose CV RMS is within 5 % (+0.01 µm) of the minimum. A held-out
 //!   edge outside the u range of its training edges is not scored: the map is never
 //!   applied there (OUTSIDE_CALIBRATION), and such extrapolation errors chose the
-//!   degree by noise (issue #42). The degree is then capped at the smallest one whose
-//!   χ²_red is within the 95 % quantile of χ²_ν/ν (issue #60).
+//!   degree by noise (issue #42). Where the widest gap is next to an end edge (which CV
+//!   cannot score), the degree is capped at the smallest one whose χ²_red is within the
+//!   95 % quantile of χ²_ν/ν (issue #60).
 
 use crate::edge::{Edge, Method, Template};
 use crate::harmonic::fit_first_harmonic;
@@ -826,17 +827,22 @@ pub fn fit_map(
         warnings.push(format!("{label}: cross-validation impossible (< 3 captures or degenerate folds); degree 1 used"));
         1
     };
-    // Goodness-of-fit cap (issue #60): no higher degree than the smallest one whose
-    // weighted residuals are consistent with the observation σ, χ²_red ≤ the 95 %
-    // quantile of χ²_ν/ν (Bevington & Robinson, Data Reduction and Error Analysis 3rd
-    // ed., §11.1). Leave-one-out CV cannot see the gap next to the last capture (that
-    // fold extrapolates and is not scored), where an extra degree that the data do not
-    // need swings by µm.
-    let degree = gof
-        .iter()
-        .zip(&scan)
-        .find(|((c, nu), _)| *c <= chi2_q95(*nu))
-        .map_or(degree, |(_, s)| s.degree.min(degree));
+    // Goodness-of-fit cap (issue #60), only where the widest gap between edges is next
+    // to an end edge: CV cannot see that gap (its fold extrapolates and is not scored),
+    // and there an extra degree that the data do not need swings by µm. No higher degree
+    // than the smallest one whose weighted residuals are consistent with the
+    // observation σ, χ²_red ≤ the 95 % quantile of χ²_ν/ν (Bevington & Robinson, Data
+    // Reduction and Error Analysis 3rd ed., §11.1). Not applied everywhere: the σ
+    // includes the certificate uncertainty (assumed 0.25 µm on X), so on a dense set it
+    // would hold the degree below what the distortion needs.
+    let degree = if end_gap_unscored(&all) {
+        gof.iter()
+            .zip(&scan)
+            .find(|((c, nu), _)| *c <= chi2_q95(*nu))
+            .map_or(degree, |(_, s)| s.degree.min(degree))
+    } else {
+        degree
+    };
     // Final fit; re-weight with the fitted slope.
     let mut s = solve(&all, &sig_all, degree, u_ref, u_half, with_bias)?;
     let slope = (s.coeffs[0] / u_half).abs().max(1e-6);
@@ -880,6 +886,21 @@ pub fn fit_map(
             .collect(),
         observations: obs,
     })
+}
+
+/// True when the widest gap between neighbouring edges (in u) is next to an end edge:
+/// its leave-one-out fold extrapolates and is not scored, so CV says nothing about how a
+/// degree behaves in that gap (issue #60).
+fn end_gap_unscored(obs: &[&Observation]) -> bool {
+    let mut u: Vec<f64> = obs.iter().map(|o| o.u_px).collect();
+    u.sort_by(f64::total_cmp);
+    if u.len() < 4 {
+        return false;
+    }
+    let g: Vec<f64> = u.windows(2).map(|w| w[1] - w[0]).collect();
+    let end = g[0].max(g[g.len() - 1]);
+    let inner = g[1..g.len() - 1].iter().cloned().fold(0.0, f64::max);
+    end > inner
 }
 
 /// 95 % quantile of χ²_ν/ν by the Wilson–Hilferty cube-root approximation (Wilson &
@@ -1073,6 +1094,35 @@ mod tests {
         );
         assert!(at5 >= 180, "{at5} of 200 at degree 5");
         assert!(q <= 1.2 * q_o, "Ø75 |ΔD| p90 {q} µm vs oracle {q_o} µm");
+    }
+
+    #[test]
+    fn dense_set_keeps_the_degree_its_distortion_needs() {
+        // Reference: closed form — a distortion with a degree-7 term (0.05 % of the
+        // field, 0.09 µm rms left by a degree-5 fit) at 22 edges spread over the
+        // field with the end gaps no wider than the inner ones (like the dense set B),
+        // edge noise 0.02 µm, stated σ 0.25 µm. CV sees every gap, so the goodness-of-fit
+        // cap must not apply (it would accept degree 5 under the stated σ): the map must
+        // reach degree ≥ 7 and fit to < 0.05 µm rms (issue #60).
+        let (u_ref, u_half) = (1823.5, 1824.0);
+        let f = |u: f64| {
+            let x = (u - u_ref) / u_half;
+            -23.4
+                + 0.016 * u_half * x * (1.0 + 0.01 * x * x + 0.003 * x.powi(4) + 0.0005 * x.powi(6))
+        };
+        let mut rng = crate::math::SplitMix64(3);
+        let v: Vec<Observation> = (0..22)
+            .map(|i| {
+                let u = 150.0 + 160.0 * i as f64 - if i == 21 { 40.0 } else { 0.0 };
+                let mut o = obs(&format!("p{i}"), "top", u, f(u) + 2e-5 * rng.normal());
+                o.u_x_um = 0.25;
+                o
+            })
+            .collect();
+        let mut w = Vec::new();
+        let m = fit_map(v, u_ref, u_half, &mut w, "fit").unwrap();
+        assert!(m.degree >= 7, "{:?}", m.degree_scan);
+        assert!(m.fit_rms_um < 0.05, "{}", m.fit_rms_um);
     }
 
     #[test]
