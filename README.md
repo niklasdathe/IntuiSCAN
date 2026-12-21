@@ -8,9 +8,11 @@ of the X cross-slide.
 Every performance number in this repository is a simulation prediction unless it says
 otherwise.
 
-![TLS-2e head in cutaway: source slit, collimator, light curtain with the part's shadow, L1, stop, L2 and line sensor](docs/figures/cad/tls2v2_cutaway.png)
+![TLS-2e head in cutaway, transmitter side: source slit, fold mirror, collimator, light curtain](docs/figures/cad/tls2v2_cutaway.png)
 
-Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`): the near half of both trays and covers is removed so the beam envelopes from the ray-trace layout show how the light is shaped. Light from the source slit diverges to the collimator and leaves it as a parallel, thin light curtain; the part blocks the curtain below its top edge; L1 focuses the curtain to the 0.6 mm stop and L2 re-images it, telecentric on both sides, so on the line sensor the lit band ends at the image of the edge. A design render, not a photo; the beam is drawn ±1.25 mm thick where the traced rays use ±0.4 mm.
+![TLS-2e head in cutaway, receiver side: L1, fold mirror, stop, L2, line sensor](docs/figures/cad/tls2v2_cutaway_rx.png)
+
+Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views so every section of the beam is seen. In each view the half of the trays and covers facing the camera is removed, and the mirror backers and the slit and stop foils are see-through. The beam envelopes come from the ray-trace layout and run continuously from slit to sensor. Light from the source slit spreads out, turns at the fold mirror, and leaves the collimator as a parallel, thin light curtain across the part. L1 focuses the curtain to the 0.6 mm stop behind the receiver's fold mirror. L2 re-images it onto the line sensor as a parallel band (telecentric on both sides). A design render, not a photo; the beam is drawn ±1.25 mm thick where the traced rays use ±0.4 mm.
 
 ## Build design: TLS-2e (adopted 2026-12-21)
 
