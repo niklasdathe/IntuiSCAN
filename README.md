@@ -59,12 +59,13 @@ the centerline by about −3.2 µm/K. Details in `docs/sim/report.md` §8–9.
 ## Proposed cost-down: TLS-2 (design study, 2026-12-21)
 
 Same principle, same sensor, still the full Ø100 chuck in the field. L1 becomes a pair of
-Ø75 f200 lenses (EFL 103) and L2 a pair of Ø40 f100 lenses: object to sensor 308 mm instead
-of 444 mm, distortion 0.3 % instead of 4.3 %, field −6.5 … 53.5 mm (covers Ø100 in 98 % of
-simulated cheap-lens builds, TLS-1 60 %). One printed body, cheap glass collimator, one
-certified pin and one gauge block, and the chuck itself as a running datum. Predicted
-calibrated error unchanged (p95 1.1 µm). **Bench build €474, lathe build €531** (half of the
-amounts uncertain). Details: `docs/optics/compact.md`, BOM `docs/bom/tls2_bom.csv`.
+Ø75 f200 lenses (EFL 103) and L2 a pair of Ø40 f80 lenses with a 30 mm gap: object to
+sensor 302 mm instead of 444 mm, distortion 1.1 % instead of 4.3 %, field −6.75 … 53.75 mm
+(covers Ø100 in all 60 simulated cheap-lens builds, TLS-1 60 %). One printed body, cheap
+glass collimator, one certified pin and one gauge block (calibration p95 1.2 µm), and the
+chuck itself as a running datum (datum drift p95 1.3 µm over 2 h after warm-up, against
+4.2 µm for a datum pin every 15 min; not met from a cold start). **Bench build €474, lathe build €531** (€196 and €249
+of them uncertain). Details: `docs/optics/compact.md`, BOM `docs/bom/tls2_bom.csv`.
 
 ![TLS-1 and TLS-2 folded heads, top view](docs/figures/optics/compact_package_top.png)
 
