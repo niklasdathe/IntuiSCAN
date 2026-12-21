@@ -24,7 +24,8 @@ python3 cad/gen/tls2.py                 # TLS-2 one-piece printed body: STEP, ST
 
 TLS-2 (the compact study design, docs/optics/compact.md) has its own generator and report: `docs/cad/tls2.md` (v1, one
 printed U body) and `docs/cad/tls2v2.md` (v2: two machinable modules with strip lenses and adjustments,
-`python3 cad/gen/tls2v2.py`, ~3 min).
+`python3 cad/gen/tls2v2.py`, ~3 min). `python3 cad/gen/cutaway.py` (~1 min) renders the README cutaways
+`docs/figures/cad/tls2v2_cutaway.png` and `tls2v2_cutaway_rx.png` from the same modules and beam envelopes.
 
 Needs `numpy`, `pyyaml`, `matplotlib`, `Pillow`. The lathe is read as **bounding boxes only** from the
 `linuxcnc-lathe-sim` manifest and cached in `cad/gen/lathe_envelope.json` (instance names and boxes, no third-party
