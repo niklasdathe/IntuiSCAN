@@ -46,7 +46,7 @@ def tls2_optics_um_per_K():
     return x0, x50
 
 
-def run(n, seed0=0, R_part=(5.0, 20.0, 40.0), warm_s=4 * 3600.0):
+def run(n, seed0=0, R_part=(5.0, 20.0, 40.0), warm_s=4 * 3600.0, ring_dz=(60.0,), ring_R=45.0):
     p = P.load()
     b = S.Build.__dataclass_fields__
     bracket = b["bracket_um_per_K"].default
@@ -57,6 +57,10 @@ def run(n, seed0=0, R_part=(5.0, 20.0, 40.0), warm_s=4 * 3600.0):
     z_chuck, z_part = -5.0, -60.0                 # mm: chuck edge just behind the face, part 55 mm out
     strategies = ["frozen X_c (calibrated at t = 0)", "re-zero on datum pin every 15 min",
                   "chuck datum before every scan", "chuck datum + chuck temperature (IR)"]
+    # owner's reference ring (2026-12-21): ground steel ring on the spindle behind the chuck,
+    # read before every scan; ring_dz = its Z distance BEHIND the chuck edge (mm)
+    ring_names = [f"reference ring R{ring_R:g}, {dz:g} mm behind the chuck" for dz in ring_dz]
+    strategies = strategies + ring_names
     out = {s: {str(R): [] for R in R_part} for s in strategies}
     for k in range(n):
         r = np.random.default_rng(seed0 + k)
@@ -85,11 +89,39 @@ def run(n, seed0=0, R_part=(5.0, 20.0, 40.0), warm_s=4 * 3600.0):
             chuck_err = axis(t, z_chuck) + 50.0 * STEEL * Tc + e(50.0) * Th + noise + st_res
             D_ch = 2 * (axis(t, z_part) + e(R) * Th - chuck_err)
             D_chT = D_ch + 2 * 50.0 * STEEL * Tc_meas   # growth removed
-            for s, D in zip(strategies, (D_f, D_pin, D_ch, D_chT)):
+            D_ring = []
+            for dz_r in ring_dz:
+                z_ring = z_chuck + dz_r            # opposite side of the chuck from the part
+                ring_err = axis(t, z_ring) + ring_R * STEEL * Tc + e(ring_R) * Th + noise + st_res
+                D_ring.append(2 * (axis(t, z_part) + e(R) * Th - ring_err))
+            for s, D in zip(strategies, [D_f, D_pin, D_ch, D_chT] + D_ring):
                 out[s][str(R)].append(float(np.max(np.abs(D)) * 1e3))
     summ = {s: {R: dict(p50=float(np.percentile(v, 50)), p95=float(np.percentile(v, 95)))
                 for R, v in d.items()} for s, d in out.items()}
     return out, summ, dict(optics_um_per_K_X0=o0, optics_um_per_K_X50=o50, sensor=sens, bracket=bracket)
+
+
+def ring_sweep(n=150, dzs=(0.0, 20.0, 40.0, 60.0, 90.0, 120.0)):
+    """p95 worst |D error| (part D40) vs ring distance behind the chuck edge, warm and cold."""
+    res = {}
+    for warm in (4 * 3600.0, 3600.0, 0.0):
+        _, summ, _ = run(n, R_part=(20.0,), warm_s=warm, ring_dz=dzs)
+        res[f"{warm/3600:g} h"] = [summ[k]["20.0"]["p95"] for k in summ if k.startswith("reference ring")]
+    return list(dzs), res
+
+
+def figure_ring(dzs, res):
+    fig, ax = plt.subplots(figsize=(6.5, 3.2))
+    for i, (k, v) in enumerate(res.items()):
+        ax.plot(dzs, v, "o-", color=C[i], label=f"calibrated after {k} of spindle running")
+    ax.axhline(3.0, color=C[1], ls="--", lw=1)
+    ax.set_xlabel("reference ring distance behind the chuck edge (mm); part 55 mm in front")
+    ax.set_ylabel("p95 worst |D error| over 2 h (um)")
+    ax.set_yscale("log")
+    ax.set_title("Reference ring datum: the closer to the part, the better", fontsize=9)
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    save(fig, "tls2_reference_ring.png")
 
 
 def figure(out, summ):
@@ -113,7 +145,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     out, summ, inp = run(a.n)
     _, summ_cold, _ = run(a.n, warm_s=0.0)
-    res = dict(inputs=inp, n=a.n, summary_after_4h_warmup=summ, summary_from_cold_start=summ_cold)
+    dzs, sweep = ring_sweep()
+    figure_ring(dzs, sweep)
+    res = dict(inputs=inp, n=a.n, summary_after_4h_warmup=summ, summary_from_cold_start=summ_cold,
+               ring_sweep=dict(ring_dz_mm=dzs, p95_um_part_D40=sweep))
     (OUT / "tls2_chuck_datum.json").write_text(json.dumps(res, indent=1))
     figure(out, summ)
     print(json.dumps(res, indent=1))

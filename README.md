@@ -65,7 +65,7 @@ sensor 303 mm instead of 444 mm, distortion 1.1 % instead of 4.3 %, field −6.7
 glass collimator, one certified pin and one gauge block (calibration p95 1.2 µm), and the
 chuck itself as a running datum (datum drift p95 1.3 µm over 2 h after warm-up, against
 4.2 µm for a datum pin every 15 min; not met from a cold start). **Bench build €471, lathe build €529** (€196 and €249
-of them uncertain). Details: `docs/optics/compact.md`, BOM `docs/bom/tls2_bom.csv`; strip lenses and fold-mirror adjustment: `docs/optics/strip-lenses.md`.
+of them uncertain). Details: `docs/optics/compact.md`, BOM `docs/bom/tls2_bom.csv`; strip lenses and fold-mirror adjustment: `docs/optics/strip-lenses.md`; reference ring on the spindle: `docs/optics/reference-ring.md`.
 
 ![TLS-1 and TLS-2 folded heads, top view](docs/figures/optics/compact_package_top.png)
 
