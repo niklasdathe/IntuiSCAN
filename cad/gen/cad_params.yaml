@@ -125,7 +125,7 @@ tls2v2:
   print_bed_mm:          {value: 256.0, tag: sourced, note: "owner, 2026-12-21"}
   strip_w75_mm:          {value: 16.0, tag: assumed, note: "L1 and collimator strips cut from D75 (full radial height); optics thread to confirm"}
   strip_w40_mm:          {value: 12.0, tag: assumed, note: "L2 strips cut from D40"}
-  window_mm:             {value: [64.0, 25.0, 2.0], tag: calculated, note: "radial height x Z width x thickness: field -5.75..52.75 about X_axis 23.5 plus 2.75 mm each end; 25 wide so the cord groove legs (y +-10.5, outer edge 11.6) end on the window gasket; bezel y +-14.65 keeps 3 mm from the spindle housing at the plate-land pose Z -62 (v2.3, issue #64)"}
+  window_mm:             {value: [64.0, 24.0, 2.0], tag: calculated, note: "radial height x Z width x thickness: field -5.75..52.75 about X_axis 23.5 plus 2.75 mm each end; 24 wide so the cord groove legs (y +-10.5, outer edge 11.57) end on the window gasket (half width 12); v2.4: the front block is only as wide as the bezel step (y +-14.15), 4.15 mm from the spindle housing at the reference-plate pose (issue #68)"}
   mirror_mm:             {value: [56.0, 25.0, 3.0], tag: calculated, note: "height (radial) x length along the 45 deg line x thickness; tx cone at its fold needs 49 mm of height for the +-31 mm field, a 16 mm strip beam 22.6 mm along the line"}
   fold_rx_y_mm:          {value: 128.4, tag: calculated, note: "TLS-2e: 14.6 mm behind the L1 rear vertex (113.8), as in v2.1 (docs/optics/short-path.md sec. 5)"}
   fold_tx_y_mm:          {value: -102.0, tag: calculated, note: "mirror end 2.2 mm behind the collimator holder (x -91)"}

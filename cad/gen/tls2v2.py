@@ -11,7 +11,7 @@ Optics from cad/reports/tls2_layout.json (cad/gen/tls2_layout.py); mechanics fro
 Frames as cad/gen/tls2.py: local x = unfolded path across the bed, y = machine Z minus the
 beam plane, z = up (-Y_m) with the spindle axis at z = 0; world = local + (0, beam plane, 0).
 
-Design for 3-axis milling (and printing the same files), v2.3 (issue #64):
+Design for 3-axis milling (and printing the same files), v2.3 (issue #64), v2.4 (#66, #68, #69):
 - tray and cover: every pocket from the parting face (setup 1), the flat outside levels from the
   back (setup 2); front recess, 45 deg mirror screws and the gland port are side operations;
 - one smooth outline per module with the screw lugs blended in; every inside corner is a cutter
@@ -176,7 +176,7 @@ FOIL_Z = (-24.0, 20.0)
 FOIL_SCREW_Z = -18.5
 CH_Y = 4.0         # beam channel half width in Z_m: rays use +-0.4 mm (docs/optics/strip-lenses.md)
 CH_ARM = 4.0       # arm channel half width: 8 mm slot, Ø8 cutter L/D 3.9 (v2.2: 3.0)
-FLANGE_H = 12.0    # flange band of tray and cover: the M3 cover screws clamp across it
+FLANGE_H = 8.0     # flange band of tray and cover: the M3 cover screws clamp across it (v2.3: 12, issue #69)
 FLANGE_W = 9.5     # least flange width from a pocket: groove (6.5 + 1.07) + 1.9 land
 BOSS_OFF = 10.5    # screw axis from the pocket edge: tap drill (r 1.25) 1.75 mm outside the groove
 # Face-seal groove for an AS568 0.070 in (1.78 mm) cord: gland depth 0.052 in, width 0.084 in
@@ -190,7 +190,13 @@ RELIEF_D = 6.0     # T-bone relief cutter for glass seats (drilled: L/D up to 6.
 LEVEL_TOL = 7.0    # pad heights within this merge into one outside level
 TOOLS = [2.0, 3.0, 4.0, 6.0, 8.0, 10.0]   # shop cutters for the machinability check (assumed)
 BEZEL_T, WGASKET_T = 1.5, 0.5
+FRONT_KEEP = 2.5   # spindle housing radius (Ø125, tls2.lathe) minus the front face (60): block width only there (#68)
 OUT_CLOSE = 22.0   # outline closing radius: fills the notches between screw lugs (one smooth contour)
+# Lightening pockets in the flange band, milled from the outside in the levels setup (issue #69):
+# skin left under the parting face (groove 1.32 deep), outer rim, web to pads and screw bosses,
+# least width (Ø6 cutter, R3 corners).
+LIGHT_SKIN, LIGHT_RIM, LIGHT_WEB, LIGHT_MIN, LIGHT_DMIN = 3.0, 2.5, 2.5, 6.0, 4.0
+STOP_T = 5.0       # rx stop carrier plate (issue #66)
 
 
 class Rec:
@@ -315,11 +321,27 @@ class Shell:
         fp = o.unary_union([p for p, _, _ in pads] + squares + [sealed.buffer(FLANGE_W, join_style=2),
                                                                 gc.buffer(GR_W / 2 + 1.9, join_style=2)])
         outline = dfm.polys(dfm.closing(fp, OUT_CLOSE).intersection(half))[0]
-        if self.front_keep:          # first 4 mm behind the front face: no wider than the bezel block
+        # 3 mm: keeps the square steps beside the narrow front block (6 mm turned them into
+        # diagonals that reached towards the groove and the spindle housing, #68)
+        out_pts = dfm.clean_ring(dfm.ring_pts(outline, 0.8), 3.0)
+        # the cleaning may pull an edge in towards the groove: restore the land, then drop slivers
+        land = gc.buffer(GR_W / 2 + 1.9, join_style=2).intersection(half)
+        if not g.Polygon(out_pts).contains(land):
+            out_pts = dfm.clean_ring(dfm.ring_pts(dfm.polys(g.Polygon(out_pts).union(land))[0], 0.3), 3.0)
+        if self.front_keep:
+            # inside the spindle-housing radius (Ø125) the outline is no wider than the bezel
+            # block; from there it may widen at 45 deg, which keeps the housing edge >= the
+            # block's own clearance and the groove land (#68). Cut after the cleaning.
             xf, s_, yk = self.front_keep
-            x0, x1 = sorted((xf, xf + s_ * 4.0))
-            outline = dfm.polys(outline.difference(o.unary_union([g.box(x0 - 1, yk, x1, 500), g.box(x0 - 1, -500, x1, -yk)])))[0]
-        out_pts = dfm.clean_ring(dfm.ring_pts(outline, 0.8), 6.0)
+            xc, ln = abs(xf) + FRONT_KEEP, 40.0
+            cut = []
+            for sy in (-1,):             # the housing is on the -Y (headstock) side only
+                q = [(abs(xf) - 1, sy * yk), (xc, sy * yk), (xc + ln, sy * (yk + ln)), (abs(xf) - 1, sy * (yk + ln))]
+                cut.append(g.Polygon([(s_ * x, y) for x, y in q]))
+            outline = dfm.polys(g.Polygon(out_pts).difference(o.unary_union(cut)))[0]
+            out_pts = dfm.clean_ring(dfm.ring_pts(outline, 0), 1.0)
+        else:
+            outline = g.Polygon(out_pts)
         rad, cvx, _ = dfm.corner_radii(out_pts, R_OUT, R_IN)
         # flange band, both halves
         dfm.rprism_z(T, out_pts, za - FLANGE_H, za, rad)
@@ -351,6 +373,46 @@ class Shell:
                 C.cyl([x, y, za + FLANGE_H], [0, 0, 1], 9.0, top - FLANGE_H + 1.0, op="cut")
                 cb.append((x, y, top))
         self.info["counterbores"] = cb
+        # lightening (core-out) from the outside, milled in the levels setup (issue #69): at each
+        # outside level h, step pockets go up to v = the tallest pad (pocket depth + floor) above,
+        # or to the skin under the parting face where no pocket is above; bosses, ports and the
+        # bracket bolts keep a web; the bracket pad keeps a rim on the bracket flange
+        keep = o.unary_union([g.Point(x, y).buffer(d / 2 + LIGHT_WEB) for x, y, d, h, s in self.bosses]
+                             + [g.LineString([(x, y), (x, y + u * 20.0)]).buffer(10.0) for x, y, z, u, w in self.ports]
+                             + [g.Point(x, y).buffer(r) for x, y, r in self.keepout])
+        allcuts = [(g.Polygon(offset_convex(q, WALL)), ht + FLOOR if ht else 0, hc + FLOOR if hc else 0)
+                   for q, ht, hc, seat, seal, r in self.cuts]
+        light = {}
+        for key, P_, idx in (("T", T, 1), ("C", C, 2)):
+            q = levels([p[idx] for p in pads])
+            hp = [(p_, p_h[idx - 1]) for p_, *p_h in pads if p_h[idx - 1] and q(p_h[idx - 1]) > p_h[idx - 1] - 0.5
+                  and not (key == "T" and self.tab is not None and p_h[0] >= L.za - L.zt0 - 1e-6)]
+            hp += [(p_, hh[idx - 1]) for p_, *hh in allcuts if hh[idx - 1]]
+            surf = [(outline, FLANGE_H)] + sorted(((pg, hh) for pg, hh in lev_regions[key]), key=lambda t_: t_[1])
+            area = vol = 0.0
+            for i, (R, h) in enumerate(surf):
+                higher = [pg for pg, hh in surf[i + 1:] if hh > h + 1e-6]
+                open_ = R.buffer(-LIGHT_RIM, join_style=2)
+                if higher:
+                    open_ = open_.difference(o.unary_union(higher).buffer(LIGHT_WEB))
+                open_ = open_.difference(keep)
+                vs = sorted(set([LIGHT_SKIN] + [hh for _, hh in hp if LIGHT_SKIN < hh < h - LIGHT_DMIN]))
+                for v in vs:
+                    blk = [pg for pg, hh in hp if hh > v + 1e-6]
+                    A = open_.difference(o.unary_union(blk).buffer(LIGHT_WEB)) if blk else open_
+                    A = A.buffer(-LIGHT_MIN / 2).buffer(LIGHT_MIN / 2, join_style=1)
+                    for pg in dfm.polys(A):
+                        if pg.area < 150:
+                            continue
+                        pts = dfm.clean_ring(dfm.ring_pts(pg, 0.8), 3.0)
+                        rr = dfm.corner_radii(pts, R_PK, R_PK, frac=0.499)[0]
+                        z0, z1 = (za - h - EPS, za - v) if key == "T" else (za + v, za + h + EPS)
+                        dfm.rprism_z(P_, pts, z0, z1, rr, op="cut")
+                        area += pg.area
+                        vol += pg.area * (h - v)
+                    open_ = open_.difference(A)       # shallower steps only outside the deeper ones
+            light[key] = round(vol / 1000, 1)
+        self.info["lightening_cm3"] = light
         # cable glands: M12x1.5 port through the tray end wall, gland body outside
         self.glands = []
         for x, y_in, z, u, what in self.ports:
@@ -390,6 +452,10 @@ class Shell:
         gpts = dfm.clean_ring(dfm.ring_pts(gc, 0.3), 7.0)
         grad, _, _ = dfm.corner_radii(gpts, GR_C, GR_RMIN + GR_W / 2 + 0.2)
         ring = g.Polygon(gpts).exterior
+        fx_ = self.front_x                 # the legs run out through the glass-recess floor: skip them there
+        back = g.Polygon(gpts).exterior.difference(g.box(min(fx_, 0.0), -500, max(fx_, 0.0), 500)
+                                                   .buffer(GR_W + 2.0) if fx_ else g.Point(0, 0))
+        self.info["groove_land_min_mm"] = round(outline.exterior.distance(back) - GR_W / 2, 2)
         self.info["groove_to_screw_min_mm"] = min(ring.distance(g.Point(x, y)) for x, y, d, h, s in self.bosses) - GR_W / 2
         dfm.band_z(T, gpts, za - GR_D, za + EPS, GR_W, grad, op="cut")
         self.info["groove_min_r"] = min(r for r in grad if r > 0) - GR_W / 2
@@ -409,7 +475,7 @@ class Shell:
 
 def window_front(L: Lay2, S: Shell, K: Kit, s, I, x_seal):
     """Window in a front recess (machined from the front face, setup along X): bezel recess,
-    glass recess with dogbones, flat gasket frame behind the glass; the 1.5 mm laser-cut bezel
+    glass recess with R1.5 corners (glass R2), flat gasket frame behind the glass; the 1.5 mm laser-cut bezel
     carries the 3 mm baffle slit and clamps the glass with 4 x M3. Returns the parts."""
     za, pc, ch = L.za, L.pc, L.ch
     hw, wz, wt = L.win
@@ -421,36 +487,41 @@ def window_front(L: Lay2, S: Shell, K: Kit, s, I, x_seal):
 
     def yz(pts):
         return [(s * y, z) for y, z in pts]
-    brect = yz([(-by, za - bz), (by, za - bz), (by, za + bz), (-by, za + bz)])
+    # bezel step runs out through both sides of the front block (no side rim: the block is
+    # only as wide as the bezel, issue #68), so it is one open step milled from the front
+    brect = yz([(-by - 3.0, za - bz), (by + 3.0, za - bz), (by + 3.0, za + bz), (-by - 3.0, za + bz)])
     grect = yz([(-gy, za - gz), (gy, za - gz), (gy, za + gz), (-gy, za + gz)])
-    rb = dfm.corner_radii(brect, 4.0, 4.0)[0]
+    rb = [0.0] * 4
     # recesses cut in both halves (each body only meets its own side)
     for P_ in (S.T, S.C):
         P_.rprism_any(org, xd, yd, brect, BEZEL_T, rb)
-        P_.rprism_any([xf + s * BEZEL_T, 0, 0], xd, yd, grect, wt + WGASKET_T, [0.0] * 4)
-        P_.dogbone_at([xf + s * (BEZEL_T + wt + WGASKET_T), s * (gy - 1.0), za + (gz - 1.0) * (1 if P_ is S.C else -1)])
-    S.solid(rect(xf, xf + s * 14.0, -by - 2.5, by + 2.5), bz + 3.0, bz + 3.0)
-    S.front_keep = (xf, s, by + 2.5)
+        # R1.5 recess corners (Ø3 cutter, setup along X); the glass and gasket have R2 corners
+        P_.rprism_any([xf + s * BEZEL_T, 0, 0], xd, yd, grect, wt + WGASKET_T, [1.5] * 4)
+    S.solid(rect(xf, xf + s * 14.0, -by, by), bz + 3.0, bz + 3.0)
+    S.front_keep = (xf, s, by)
     # seal line: narrows at 45 deg from the lens pockets to the channel, so its legs (y +-10.5)
     # end on the window gasket inside the glass recess
-    hw_l, x1 = L.w75 / 2 + pc, xf + s * 5.0
+    hw_l = L.w75 / 2 + pc
+    # legs stay straight past the narrow block, and the 45 deg flare ends before the first pocket
+    x1 = xf + s * min(FRONT_KEEP + 3.0, abs(x_seal - xf) - (hw_l - CH_Y) - 0.5)
     x2 = x1 + s * (hw_l - CH_Y)
     S.seal_extra.append([(xf - s * 3.0, -CH_Y), (x1, -CH_Y), (x2, -hw_l), (x_seal, -hw_l),
                          (x_seal, hw_l), (x2, hw_l), (x1, CH_Y), (xf - s * 3.0, CH_Y)][::s])
     W = Part(f"tls2v2_window_{'rx' if s > 0 else 'tx'}", kind="bought", color="#cfe8f0", opacity=0.35,
-             material=f"float glass {hw:g} x {wz:g} x {wt:g}, clamped by the bezel on a {WGASKET_T:g} mm gasket")
+             material=f"float glass {hw:g} x {wz:g} x {wt:g}, corners R2, clamped by the bezel on a {WGASKET_T:g} mm gasket")
     x0 = xf + s * BEZEL_T
-    W.box([min(x0, x0 + s * wt), -wz / 2, za - hw / 2], [max(x0, x0 + s * wt), wz / 2, za + hw / 2])
+    wrect = yz([(-wz / 2, za - hw / 2), (wz / 2, za - hw / 2), (wz / 2, za + hw / 2), (-wz / 2, za + hw / 2)])
+    dfm.rprism(W, wrect, [x0, 0.0, 0.0], xd, yd, wt, [2.0] * 4)
     G = Part(f"tls2v2_window_gasket_{'rx' if s > 0 else 'tx'}", kind="bought", color="#1c1c1c",
              material=f"{WGASKET_T:g} mm EPDM sheet, die-cut frame {hw:g} x {wz:g}, opening 12 x {2 * ch:g}")
     x1 = x0 + s * wt
-    G.box([min(x1, x1 + s * WGASKET_T), -wz / 2, za - hw / 2], [max(x1, x1 + s * WGASKET_T), wz / 2, za + hw / 2])
+    dfm.rprism(G, wrect, [x1, 0.0, 0.0], xd, yd, WGASKET_T, [2.0] * 4)
     G.box([min(x1, x1 + s * WGASKET_T) - 1, -6.0, za - ch], [max(x1, x1 + s * WGASKET_T) + 1, 6.0, za + ch], op="cut")
     B = Part(f"tls2v2_bezel_{'rx' if s > 0 else 'tx'}", kind="machined", color="#aab2bb",
-             material="1.5 mm stainless sheet, laser cut", notes=f"{2 * by - 0.4:.1f} x {2 * bz - 0.4:.1f}, R5 corners, "
+             material="1.5 mm stainless sheet, laser cut", notes=f"{2 * by - 0.4:.1f} x {2 * bz - 0.4:.1f}, R2 corners, "
                                                                f"baffle slit {L.tr['baffle_slit_mm']:g} x {2 * ch:g}, 4 x M3 clearance")
     bo = yz([(-by + 0.2, za - bz + 0.2), (by - 0.2, za - bz + 0.2), (by - 0.2, za + bz - 0.2), (-by + 0.2, za + bz - 0.2)])
-    dfm.rprism(B, bo, org, xd, yd, BEZEL_T, [5.0] * 4)
+    dfm.rprism(B, bo, org, xd, yd, BEZEL_T, [2.0] * 4)
     sw = L.tr["baffle_slit_mm"]
     B.slot(org, xd, yd, (0.0, za - ch), (0.0, za + ch), sw, BEZEL_T + 2 * EPS, op="cut")
     pts = [(y, za + k * (gz + 3.5)) for y in (-8.0, 8.0) for k in (-1, 1)]
@@ -516,12 +587,12 @@ def fold(L: Lay2, S: Shell, K: Kit, side, I):
 
 
 def cover_screws(L: Lay2, S: Shell, K: Kit, pts, dowels):
-    """M3 through a 12 mm cover boss into a tapped tray boss; 2 dowels across the split."""
+    """M3 through the cover flange into the tray flange (tapped through); 2 dowels across the split."""
     za = L.za
     for x, y in pts:
         S.boss(x, y)
         S.C.std_hole([x, y, za + FLANGE_H], [0, 0, -1], clearance="M3", depth=FLANGE_H)
-        S.T.std_hole([x, y, za], [0, 0, -1], thread="M3", depth=10.0)
+        S.T.std_hole([x, y, za], [0, 0, -1], thread="M3", depth=FLANGE_H + 1.0)
         K.screw_at([x + CLR[3] / 2, y, za + FLANGE_H], "M3", on="cover")
     for x, y in dowels:
         S.boss(x, y, screw=False)
@@ -581,9 +652,12 @@ def modules(L: Lay2):
     for el in L.L1:
         a, b = box_x(el, pc)
         S.cut(rect(a, b, -L.w75 / 2 - pc, L.w75 / 2 + pc), L.D75 / 2 + pc, seat=True)
-    S.cut(fr(rect(sf - CH_ARM, sf + CH_ARM, -10.0, ys - 6.06)), ch)
-    S.cut(rect(sf - CH_ARM, sf + CH_ARM, ys - 6.06 - EPS, ys - 0.06 + EPS), 3.0, pad=False)
-    S.cut(rect(sf - 23.0, sf + 23.0, ys - 0.06, ys + 8.0), 25.0)       # foil x +-19: clears the R4 corners
+    y_wall = ys - 0.06 - STOP_T - 0.6                  # stop pocket back wall (carrier + 0.6 gap)
+    S.cut(fr(rect(sf - CH_ARM, sf + CH_ARM, -10.0, y_wall - 2.0)), ch)      # 2 mm wall to the stop pocket
+    S.cut(rect(sf - CH_ARM, sf + CH_ARM, y_wall - 2.0 - EPS, y_wall + EPS), 3.0, pad=False)
+    # stop pocket: the foil sits on a carrier plate (STOP_T) against the arm wall; the carrier's
+    # foot is screwed down into the pocket floor (vertical holes from the parting face, issue #66)
+    S.cut(rect(sf - 23.0, sf + 23.0, y_wall, ys + 8.0), 25.0, floor=7.0)
     S.cut(rect(sf - CH_ARM, sf + CH_ARM, ys + 8.0 - EPS, yb0 + EPS), 15.5)
     l2 = [(e[0] - sf, e[1], e[2] - sf, e[3]) for e in L.L2]
     for el in l2:
@@ -601,13 +675,27 @@ def modules(L: Lay2):
     fparts, mboss = fold(L, S, K, "rx", I)
     out += fparts
     foil = Part("tls2v2_stop_foil", kind="bought", color="#b8bcc2", material="0.12 mm stainless stencil, 0.6 mm square stop, 2 x 6 mm holes")
-    foil.box([sf - 19.0, ys - 0.06, za + FOIL_Z[0]], [sf + 19.0, ys + 0.06, za + FOIL_Z[1]])
+    zf0 = -21.5                                        # foil clears the carrier foot (top za - 22)
+    foil.box([sf - 19.0, ys - 0.06, za + zf0], [sf + 19.0, ys + 0.06, za + FOIL_Z[1]])
     foil.box([sf - 0.3, ys - 1, za - 0.3], [sf + 0.3, ys + 1, za + 0.3], op="cut")
-    fp = [(sf - 13.0, za + FOIL_SCREW_Z), (sf + 13.0, za + FOIL_SCREW_Z)]
+    fp = [(sf - 13.0, za - 15.5), (sf + 13.0, za - 15.5)]
     for x, z in fp:
         foil.thru([x, ys - 1, z], [0, 1, 0], 6.0, 2.0)
     out.append((foil.name, foil, I, "optics"))
-    foil_screws(K, S.T, fp, ys - 0.06, -1, WALL + 0.5)
+    yc0, yc1 = ys - 0.06 - STOP_T, ys - 0.06
+    stc = Part("tls2v2_stop_carrier", kind="printed", color="#7b8492", material=AL, infill="PETG: 60 %",
+               orientation="on the plate face",
+               notes=f"{STOP_T:g} mm plate + foot: foil on its face (2 x M3 tapped through, large washers in the 6 mm "
+                     f"foil holes: +-{L.tr['stop_xz']:g} X/Z); foot screwed down into the pocket floor (2 x M3, vertical)")
+    stc.box([sf - 20.0, yc0, za - 25.0], [sf + 20.0, yc1, za + 19.0])
+    stc.box([sf - 20.0, yc1 - EPS, za - 25.0], [sf + 20.0, ys + 7.6, za - 22.0])
+    stc.box([sf - CH_ARM, yc0 - 1, za - 3.0], [sf + CH_ARM, yc1 + 1, za + 3.0], op="cut")     # beam window
+    foil_screws(K, stc, fp, yc1, -1, STOP_T + 1.0)
+    for x in (sf - 17.0, sf + 17.0):
+        stc.thru([x, ys + 4.6, za - 22.0 + EPS], [0, 0, -1], CLR[3], 3.0 + 2 * EPS)
+        S.T.std_hole([x, ys + 4.6, za - 25.0], [0, 0, -1], thread="M3", depth=5.5)
+        K.screw([x, ys + 4.6, za - 22.0], [0, 0, -1], "M3", 8)
+    out.append((stc.name, stc, I, "mech"))
     sc = Part("tls2v2_sensor_carrier", kind="printed", color="#7b8492", material=AL, infill="PETG: 60 %",
               orientation="on the foot",
               notes=f"upright, 4 standoffs (M2.5), foot with 2 slots: focus +-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; "
@@ -634,6 +722,7 @@ def modules(L: Lay2):
                            (sf - 22.0 - BOSS_OFF, yb0 + 15.0), (sf + 22.0 + BOSS_OFF, yb0 + 15.0), mboss[:2]],
                  [(97.0, -ywl), (sf - 22.0 - BOSS_OFF, yb1 - 6.0)])
     L.rx_bolts = [(88.0, 40.0), (88.0, 54.0)]
+    S.keepout += [(x, y, 8.0) for x, y in L.rx_bolts]
     for x, y in L.rx_bolts:          # from below through the bracket flange (12) into the tray bottom
         S.T.std_hole([x, y, L.zt0], [0, 0, 1], thread="M5", depth=10.0)
         K.screw([x, y, L.zt0 - 12.0], [0, 0, 1], "M5", 20, washer="washer")
@@ -706,6 +795,7 @@ def modules(L: Lay2):
                            (xt - 22.0 - BOSS_OFF, 70.0), (xt + 22.0 + BOSS_OFF, 70.0), mboss[:2]],
                  [(-76.0, -ywl), (xt - 22.0 - BOSS_OFF, ye - 6.0)])
     L.tx_bolts = [(-66.0, 40.0), (-66.0, 54.0)]
+    S.keepout += [(x, y, 8.0) for x, y in L.tx_bolts]
     for x, y in L.tx_bolts:          # from below through the bracket flange (12) into the tray bottom
         S.T.std_hole([x, y, L.zt0], [0, 0, 1], thread="M5", depth=10.0)
         K.screw([x, y, L.zt0 - 12.0], [0, 0, 1], "M5", 20, washer="washer")
@@ -886,22 +976,29 @@ def run(render=True):
                                         "params": {"bodies": [n], "machine": "3plus2", "tool_diameters_mm": TOOLS}}))
     fit += [c for _, c in qa]
     fit.append({"command": "file.export", "params": {"format": "step", "path": os.path.join(CAD, "step", "tls2v2_head.step")}})
-    seen = set()
+    # STL export in its own model: hole and dogbone points pick faces of any body, so the print
+    # copies must not share space with the assembly or the swept lathe; each copy is moved away
+    # after its export
+    prn, seen = [], set()
     for n, P, M, g in H:
         if P.kind == "printed" and P.name not in seen:
             seen.add(P.name)
-            cmds += emit(P, n + "_print", getattr(P, "print_matrix", None))
-            cmds.append({"command": "file.export", "params": {"format": "stl", "path": os.path.join(CAD, "stl", n + ".stl"),
-                                                              "bodies": [n + "_print"], "quality": "standard",
-                                                              "flat_faces": "compact"}})
+            prn += emit(P, n + "_print", getattr(P, "print_matrix", None))
+            prn.append({"command": "file.export", "params": {"format": "stl", "path": os.path.join(CAD, "stl", n + ".stl"),
+                                                             "bodies": [n + "_print"], "quality": "standard",
+                                                             "flat_faces": "compact"}})
+            prn.append({"command": "solid.move", "params": {"bodies": [n + "_print"],
+                                                            "matrix": [[1, 0, 0, 2000.0 * len(seen)], [0, 1, 0, 0], [0, 0, 1, 0]]}})
     cmds += [c for _, c in q]
     os.makedirs(TMP, exist_ok=True)
     sc = os.path.join(CAD, "sc", "tls2v2_head.sc")
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(3) as ex:
         fa = ex.submit(sclib.run_script, fit, os.path.join(TMP, "tls2v2_fit.json"), save=sc, results=True)
         fb = ex.submit(sclib.run_script, cmds, os.path.join(TMP, "tls2v2.json"), results=True)
+        fp_ = ex.submit(sclib.run_script, prn, os.path.join(TMP, "tls2v2_print.json"))
         resa, res = fa.result(), fb.result()
+        fp_.result()
     for r_ in (resa, res):
         if not isinstance(r_, list):
             raise SystemExit(json.dumps(r_)[:3000])
@@ -1031,11 +1128,11 @@ def write_md(L, rep, zb, zs):
     m = rep["mass_g_estimate"]
     tr = L.tr
     with open(p, "w") as f:
-        f.write("# TLS-2 v2.3 head: two sealed modules, tray + cover, strip lenses (CAD)\n\n"
+        f.write("# TLS-2 v2.4 head: two sealed modules, tray + cover, strip lenses (CAD)\n\n"
                 "Generated by `python3 cad/gen/tls2v2.py` (do not edit). Status: **modelled only**; nothing machined, "
                 "printed or fitted. Optics: TLS-2e, the 274 mm receiver of `docs/optics/short-path.md` (L1 D75 f200 + f150, "
                 "L2 gap 18), from `cad/reports/tls2_layout.json` (ray-trace predictions); strip sizes from "
-                "`docs/optics/strip-lenses.md`. Issues #32 (v2), #36 (v2.1: fewer parts, covered, fully modelled), #41 (v2.2: lighter, less stock, SolidCraft standard fasteners) and #64 (v2.3: one clean machinable outline, cutter radii, gasket).\n\n"
+                "`docs/optics/strip-lenses.md`. Issues #32 (v2), #36 (v2.1: fewer parts, covered, fully modelled), #41 (v2.2: lighter, less stock, SolidCraft standard fasteners), #64 (v2.3: one clean machinable outline, cutter radii, gasket) and #66, #68, #69 (v2.4: stop carrier drilled from the parting face, spindle-housing clearance back to v2.2, 8 mm flange and core-out).\n\n"
                 "![both modules closed on the saddle brackets](../figures/cad/tls2v2_iso.png)\n\n"
                 "![covers off: trays with glass, mirrors, carriers and screws](../figures/cad/tls2v2_iso_open.png)\n\n"
                 "![top view, covers off, chief ray (red) through both folds](../figures/cad/tls2v2_top.png)\n\n"
@@ -1051,6 +1148,9 @@ def write_md(L, rep, zb, zs):
                 f"(at least {FLANGE_W:g} mm wide) that holds the M3 cover screws in blended lugs, plus a few deeper levels "
                 f"that follow the pockets (pad heights within {LEVEL_TOL:g} mm merged). Tray bottom and cover top are flat "
                 "per level, the bracket pad is part of the full-depth level and the M5 bracket bolts come from below. "
+                f"The outside is cored out in the same setup: step pockets (Ø6 cutter, R3) under each level, up to the "
+                f"tallest pocket floor above or a {LIGHT_SKIN:g} mm skin under the parting face, with {LIGHT_WEB:g} mm webs "
+                "round the screws, bolts and ports. "
                 f"Outline corners R{R_OUT:g} (convex) / R{R_IN:g} (concave), pocket corners up to R{R_PK:g} (full round in "
                 "narrow slots), so every inside corner is a cutter radius. Glass seats keep square walls and get "
                 f"T-bone reliefs (Ø{RELIEF_D:g}, `solid.dogbone`). Where a cover screw sits under a higher cover level it "
@@ -1063,7 +1163,10 @@ def write_md(L, rep, zb, zs):
                 "slot and heatsink opening are gone, and the LED heatsink now sits inside the sealed bay.\n"
                 f"- **Window** in a recess milled from the front face: glass {L.win[0]:g} x {L.win[1]:g} x {L.win[2]:g} on a "
                 f"{WGASKET_T:g} mm EPDM gasket frame, clamped by a {BEZEL_T:g} mm laser-cut stainless bezel (4 x M3) that "
-                f"carries the {tr['baffle_slit_mm']:g} mm baffle slit. The glass can be replaced without opening the module.\n"
+                f"carries the {tr['baffle_slit_mm']:g} mm baffle slit. The glass can be replaced without opening the module. "
+                "The front block is only as wide as the bezel (the bezel step runs out through its sides); on the "
+                "headstock side the outline widens at 45 deg from the spindle-housing radius, which keeps the housing "
+                "as far away as in v2.2 at the reference-plate pose.\n"
                 f"- **Strip lenses** {L.w75:g} mm (D75) and {L.w40:g} mm (D40), full radial height, in box pockets: the "
                 f"pocket half in the tray, half in the cover, {L.pc:g} mm clearance per side; the beam channel is +-{CH_Y:g} "
                 f"mm (Z) and +-{L.ch:g} mm (radial), so each lens sits on 4 mm shoulders. Flat faces register against a "
@@ -1078,11 +1181,13 @@ def write_md(L, rep, zb, zs):
                 f"{', '.join(f'Ø{t:g}' for t in TOOLS)} (assumed); limits: inside radius >= 1.5 mm, L/D <= 5, wall >= 1.5 mm). "
                 "Same 3+2 check as issue #64 used for v2.2 (six setups +-X +-Y +-Z), and the machining plan (top and "
                 "bottom setups only; the side operations are listed below):\n\n"
-                "| Part | v2.2, 3+2 | v2.3, 3+2 | v2.3, plan (top + bottom) |\n|---|---|---|---|\n")
+                "| Part | v2.2, 3+2 | v2.3, 3+2 | v2.3, plan | v2.4, 3+2 | v2.4, plan (top + bottom) |\n|---|---|---|---|---|---|\n")
         v22 = {"tls2v2_rx_tray": 71, "tls2v2_rx_cover": 72, "tls2v2_tx_tray": 44, "tls2v2_tx_cover": 41}
+        v23 = {"tls2v2_rx_tray": (53, 29), "tls2v2_rx_cover": (11, 21), "tls2v2_tx_tray": (10, 23), "tls2v2_tx_cover": (7, 18)}
         for part, d in mc.items():
             pl = d["plan"]
-            f.write(f"| `{part}` | {v22.get(part, '?')} | {d['3p2']['total']} | {pl['total']}: "
+            a3, ap = v23.get(part, ("?", "?"))
+            f.write(f"| `{part}` | {v22.get(part, '?')} | {a3} | {ap} | {d['3p2']['total']} | {pl['total']}: "
                     + ", ".join(f"{k} {v}" for k, v in sorted(pl["by_kind"].items())) + " |\n")
         f.write("\nWhat the plan check still lists, part by part, and why it stays:\n\n"
                 "- *Undercuts and sharp corners at the front face* (|x| 60 to 70): the bezel and glass recesses and the "
@@ -1091,16 +1196,18 @@ def write_md(L, rep, zb, zs):
                 "- *Undercuts on the 45 deg faces*: the mirror pull and push screws are drilled square to the 45 deg face "
                 "(one tilted setup or a sine plate).\n"
                 "- *Undercuts at the end wall*: the M12 gland port, drilled and tapped from the end (setup along Y).\n"
-                "- *Undercuts in the receiver stop pocket*: the 2 x M3 stop-foil holes are horizontal inside an 8 mm "
-                "pocket; they need a right-angle head or a redesign of the stop mount (gap issue).\n"
+                "- *Small inside radii* (R1.25, warning) where the 8 mm arm slit meets the stop pocket: a Ø2 cutter.\n"
+                "- The receiver stop-foil holes are no longer in the tray: the foil sits on a carrier plate whose foot is "
+                "screwed down into the pocket floor (#66).\n"
                 f"- *High L/D*: the T-bone reliefs of the {L.D75:g} mm lens seats, Ø{RELIEF_D:g} to {L.D75 / 2 + L.pc:.2f} mm deep "
                 "(L/D 6.3): drilled, not milled.\n\n"
-                "The 3+2 count for v2.3 is larger than the plan count for the receiver tray because the checker counts "
+                "The 3+2 count is larger than the plan count for the receiver tray because the checker counts "
                 "the floor edges of the groove and the flange as corners along X and Y.\n\n")
         f.write("## Adjustments\n\n| What | How | Travel |\n|---|---|---|\n"
                 "| Fold mirrors (rx, tx) | backer on an integral pivot pad, pulled by 3 x M3 and pushed by 2 x M3 set "
                 "screws, all from outside with the cover on | about +-1 deg tip and tilt |\n"
-                f"| Stop | foil on the arm rib, 2 x M2.5 + DIN 9021 washers in 6 mm foil holes | +-{tr['stop_xz']:g} X/Z |\n"
+                f"| Stop | foil on a {STOP_T:g} mm carrier plate (2 x M3 + large washers in 6 mm foil holes); the carrier foot is "
+                f"screwed down into the pocket floor (2 x M3) | +-{tr['stop_xz']:g} X/Z |\n"
                 f"| Sensor | carrier foot: 2 x M4 + washers in {4.5 + 2 * tr['sensor_x']:g} mm slots | focus "
                 f"+-{tr['sensor_focus']:g}, X +-{tr['sensor_x']:g}; roll on the board holes |\n"
                 f"| Slit | foil on the carrier face as the stop; carrier foot slots | +-{tr['stop_xz']:g} X/Z, focus "
@@ -1153,16 +1260,14 @@ def write_md(L, rep, zb, zs):
                 f.write(f"- {x['a']} to {x['b']}: {x['d']}\n")
             f.write("\n")
         f.write("## Shortfalls\n\n"
-                f"- v2.3 is heavier than v2.2 (v2.2: 578 cm3, about 1.56 kg in aluminium; v2.3: {rep['printed_volume_cm3']} cm3, "
-                f"about {m['aluminium'] / 1000:.2f} kg): the smooth flange, the seal land and the merged levels add "
-                "material. Pocketing the flange from below would win some of it back at the cost of a setup.\n"
-                "- Nearest point to the spindle housing at the plate-land pose (beam plane Z -62) is down from 4.2 mm (v2.2) "
-                "to the value in the table above; the bezel and the front of the flange are kept narrow for it.\n"
+                f"- Still heavier than v2.2 (v2.2: 578 cm3, about 1.56 kg in aluminium; v2.3: 979.6 cm3; v2.4: "
+                f"{rep['printed_volume_cm3']} cm3, about {m['aluminium'] / 1000:.2f} kg): the flange, the seal land and the "
+                "merged levels add material; the stiffness study (#76) sets the walls next.\n"
+                "- The groove land is narrowest (about 1.4 mm) where the outline cleaning cuts a corner at the bay ends.\n"
                 "- Groove and cord dimensions are from a supplier table, not the standard (**unverified**); cord ends "
                 "butt onto the window gasket (a junction, not a closed ring). The IP rating is not tested.\n"
                 "- The LED heatsink is inside the sealed bay: its heat leaves through the air and the aluminium body. "
                 "LED power is not yet set (check before sealing).\n"
-                "- The stop-foil screws are horizontal in a pocket (right-angle head); see the gap issue.\n"
                 "- Silicone strips, thread-locker and the cables themselves are not modelled; the board's connector "
                 "position is assumed (gland in the bay end wall).\n"
                 "- Lens axial position is set by the pockets only (about 0.15 to 0.45 mm play before the silicone strip).\n"
