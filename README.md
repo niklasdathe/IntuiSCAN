@@ -75,7 +75,7 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
 | Averaged repeatability | 0.31 µm over 5 frames (40 ms), 0.18 µm over 25 frames (0.2 s) | pass |
 | Range 0.1–100 mm | 0.5–80 mm ≤ 0.43 µm; 0.1 mm wire +0.7 µm; TLS-2e: Ø90–98 ≤ 0.8 µm on 3 builds, Ø100 master inside the field on 30 of 30 builds (TLS-1: 25 of 30; build 1, which loses it, reads Ø90–98 11–35 µm off) | pass with TLS-2e |
 | Unknown stock in one Z traverse | stepped shaft, 0.3 mm groove, taper: 0.5–1.3 µm rms, shoulders flagged; groove ≥ 0.26 mm | pass if the centerline is mapped along Z |
-| Surface finish | matte −3.5 µm, turned Ra 1.6 −4.5 µm (edge at the mean line) | systematic offsets beyond 3 µm; per-finish correction needed |
+| Surface finish | against a micrometer: matte −2.9 µm, turned Ra 0.8 −4.6 µm, Ra 1.6 −8.7 µm (the scanner reads the mean line, not the peaks) | systematic offsets beyond 3 µm; `--surface-ra` reports them |
 | Speed | 600 r/min, 1 mm/s, 0.2 mm Z bins; at least ¾ turn per bin | speed costs Z resolution, not accuracy |
 
 The dominant error is the **one-edge datum** `D = 2·(X_edge − X_c)`: head temperature moves

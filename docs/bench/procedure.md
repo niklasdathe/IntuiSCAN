@@ -90,7 +90,7 @@ Use pins and parts **not** used in step 5, measured independently (micrometer wi
 | V3 depth | Ø10 pin at Y = −1, −0.5, 0, +0.5, +1 mm (T5) | within ±2.5 µm at ±0.5 mm |
 | V4 stepped shaft | ground stepped master, 3 diameters, Z traverse at 1 mm/s, 600 r/min (T4) | each step \|ΔD\| ≤ 3 µm, shoulders flagged, shoulder Z within 0.2 mm |
 | V5 narrow groove | 0.3 mm groove | groove floor read in at least one unflagged bin |
-| V6 surfaces (T6) | same Ø: polished steel, matte steel, turned Ra 1.6, aluminium | report offsets; simulation predicts −3.5 µm matte and −4.5 µm turned (optical edge at the mean line) |
+| V6 surfaces (T6) | same Ø: polished steel, matte steel, turned Ra 1.6, aluminium | report offsets; simulation predicts −2.9 µm matte and −8.7 µm turned against a micrometer (optical edge at the mean line) |
 | V7 contamination (T7) | dust on the receiver window before and after the flat | reading change; the runtime does not flag a speck after the flat yet (issue) |
 | V8 remount | take the pin stage off and on 5 times; take the receiver off and on once | V1 still passes after re-taking only the flat and the datum |
 

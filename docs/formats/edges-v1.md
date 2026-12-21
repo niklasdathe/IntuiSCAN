@@ -53,6 +53,7 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
 | `calibration`, `method` | string | calib-v1 `id` (`none` without one), edge method |
 | `source` | string or absent | **`sim`: made from simulated frames or with a simulated calibration, not a measurement.** `sensor`: real capture. Absent: unknown (files before issue #84) |
 | `guideway` | object or absent | the slide straightness contained in `u95_um`: `straightness_um` over `over_mm`, X datum at `datum_z_mm` |
+| `surface` | object or absent | with `profile --surface-ra UM`: `ra_um`, `contact_minus_optical_um` (add it to the diameter to compare with a micrometer) and its standard uncertainty `u_um`; **not** applied to the samples |
 | `u95_excludes` | array | known error sources that `u95_um` does **not** contain (below); absent in files before issue #83, which contain none of them |
 | `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad) |
 | `shoulders` | array | `z`, `r_before`, `r_after` (mm) |
@@ -75,6 +76,18 @@ that sample. It combines the fit noise and the calibration, and with
   away from the datum), `datum-drift` (headstock and head temperature since the datum was
   measured; keep it small with `replay --rezero` before the scan) and `surface` (turned and
   matte surfaces read smaller than a micrometer, docs/sim/report.md §4.4).
+
+**What is measured.** `r_mean` is the radius of the optical silhouette, averaged over a turn.
+On feed marks the silhouette lies at the mean line of the roughness profile, not at its
+peaks (simulation, docs/sim/report.md §4.4). That is close to an averaging size such as the
+least-squares (Gaussian) diameter, and **not** the peak-touching size that a micrometer or
+a mating part sees (ISO 14405-1 defines the size characteristics; its modifiers were not
+checked against the text, **unverified**). For a turned surface the peaks stand
+(3√3/2)·Ra = 2.6·Ra above the mean line, so a micrometer reads about 5.2·Ra larger on the
+diameter: 8.3 µm at Ra 1.6, 2.1 µm at Ra 0.4. `--surface-ra` writes that offset into the
+file. Matte steel reads about 2.6 µm smaller than polished at Ø20 after a calibration on polished pins,
+because it lacks their grazing reflection; calibrate on a matte pin to avoid it. None of
+this has been measured yet (test T6).
 
 `flags` mark unreliable regions (shoulder transition, edge leaves field,
 contamination, invalid datum). Automatic machine corrections must not use samples with

@@ -68,7 +68,7 @@ intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                  [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
 intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method ...]
                  [--dz MM] [--min-n N] [--shoulder-um UM]
-                 [--guideway UM/MM [--datum-z MM]]
+                 [--guideway UM/MM [--datum-z MM]] [--surface-ra UM]
 ```
 
 * `record` (**untested on hardware**, Unix only) starts the line sensor board (Rossel

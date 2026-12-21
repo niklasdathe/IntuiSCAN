@@ -95,6 +95,36 @@ impl Guideway {
     }
 }
 
+/// Expected difference between a contact measurement and the scan on a turned surface.
+///
+/// The scan measures the optical silhouette, which on feed marks lies at the mean line of
+/// the roughness profile (docs/sim/report.md §4.4, simulation); a micrometer touches the
+/// peaks. For the kinematic profile of turning (circular valleys, sharp peaks, close to a
+/// parabola y = h·t², |t| ≤ 1) the peaks lie 2h/3 above the mean line and
+/// Ra = 4h/(9√3), so the distance is (3√3/2)·Ra = 2.598·Ra, twice that on the diameter
+/// (closed form). It is **not** applied to `r_mean`. Real surfaces differ by side flow and
+/// tool wear: ±30 % assumed, rectangular distribution (GUM, JCGM 100:2008, 4.3.7).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct Surface {
+    /// Roughness Ra (ISO 21920-2) the caller gave, µm.
+    pub ra_um: f64,
+    /// Add this to the diameter to compare it with a micrometer, µm.
+    pub contact_minus_optical_um: f64,
+    /// Standard uncertainty of that offset, µm.
+    pub u_um: f64,
+}
+
+impl Surface {
+    pub fn turned(ra_um: f64) -> Self {
+        let d = 2.0 * 1.5 * 3f64.sqrt() * ra_um;
+        Surface {
+            ra_um,
+            contact_minus_optical_um: d,
+            u_um: 0.3 * d / 3f64.sqrt(),
+        }
+    }
+}
+
 /// Error sources that `u95_um` can leave out (`u95_excludes`).
 pub mod excludes {
     /// Straightness of the Z slide, one-edge samples (no [`super::Guideway`] given).
@@ -121,6 +151,9 @@ pub struct Profile {
     /// Slide straightness contained in `u95_um` (issue #83).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guideway: Option<Guideway>,
+    /// Offset to a contact measurement, when the roughness was given (issue #15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<Surface>,
     /// Known error sources that `u95_um` does not contain ([`excludes`]).
     #[serde(default)]
     pub u95_excludes: Vec<String>,
@@ -141,6 +174,8 @@ pub struct ProfileOptions {
     pub guideway: Option<(f64, f64)>,
     /// Z (mm) of the X datum; default: the re-zero, else the calibration.
     pub datum_z_mm: Option<f64>,
+    /// Ra (µm) of a turned surface.
+    pub surface_ra_um: Option<f64>,
 }
 
 impl Default for ProfileOptions {
@@ -152,6 +187,7 @@ impl Default for ProfileOptions {
             max_gap_rad: core::f64::consts::FRAC_PI_2,
             guideway: None,
             datum_z_mm: None,
+            surface_ra_um: None,
         }
     }
 }
@@ -276,6 +312,12 @@ pub fn build_with(
     if calib.is_none() {
         warnings.push("no calibration given: u95_um contains the statistical part only and INVALID_DATUM is set".into());
     }
+    let surface = match opts.surface_ra_um {
+        Some(ra) if !(ra.is_finite() && ra >= 0.0) => {
+            return Err(format!("surface: bad roughness Ra {ra} um"))
+        }
+        ra => ra.map(Surface::turned),
+    };
     let guideway = guideway_of(info, opts, calib, method)?;
     let source = match calib {
         // A calibration from before issue #84 does not say; the frames still do.
@@ -351,6 +393,7 @@ pub fn build_with(
         dz: opts.dz_mm,
         source,
         guideway,
+        surface,
         u95_excludes,
         samples: samples.into_iter().map(|s| s.1).collect(),
         shoulders,
@@ -643,6 +686,33 @@ mod tests {
     }
 
     #[test]
+    fn turned_surface_offset_is_the_peak_to_mean_line_distance() {
+        // Reference: closed form of the parabolic feed mark y = t² (kinematic profile of
+        // turning, Rt = f²/(8r)): Ra and the mean line integrated numerically here from
+        // their definitions (ISO 21920-2: arithmetic mean of |y − mean|).
+        let n = 200_000;
+        let y: Vec<f64> = (0..n)
+            .map(|i| ((i as f64 + 0.5) / n as f64 * 2.0 - 1.0).powi(2))
+            .collect();
+        let mean = y.iter().sum::<f64>() / n as f64;
+        let ra = y.iter().map(|v| (v - mean).abs()).sum::<f64>() / n as f64;
+        let s = Surface::turned(ra);
+        assert!((s.contact_minus_optical_um - 2.0 * (1.0 - mean)).abs() < 1e-6);
+        // The offset is reported, never applied.
+        let rows: Vec<EdgeRow> = (0..40)
+            .map(|k| row(k, 0.0, k as f64 * TAU / 40.0, 10.0))
+            .collect();
+        let o = ProfileOptions {
+            surface_ra_um: Some(1.6),
+            ..Default::default()
+        };
+        let p = build(&rows, &o, None, Method::Fit).unwrap();
+        assert!((p.samples[0].r_mean - 10.0).abs() < 1e-9);
+        assert_eq!(p.surface, Some(Surface::turned(1.6)));
+        assert!(p.u95_excludes.iter().any(|e| e == excludes::SURFACE));
+    }
+
+    #[test]
     fn simulated_origin_reaches_the_profile() {
         // Reference: CLAUDE.md "Honesty in results" (simulated results are never presented
         // as measured) and docs/formats/edges-v1.md `source` (issue #84). No outside
@@ -678,6 +748,7 @@ mod tests {
         let o = ProfileOptions {
             guideway: Some((10.0, 300.0)),
             datum_z_mm: Some(0.0),
+            surface_ra_um: Some(1.6),
             ..Default::default()
         };
         let info = EdgesInfo {
@@ -688,7 +759,13 @@ mod tests {
         rows.extend((8..16).map(|k| row(k, 0.1, 0.0, 9.0)));
         let p = build_with(&rows, &info, &o, None, Method::Fit).unwrap();
         let j: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
-        for v in [&j, &j["samples"][0], &j["shoulders"][0], &j["guideway"]] {
+        for v in [
+            &j,
+            &j["samples"][0],
+            &j["shoulders"][0],
+            &j["guideway"],
+            &j["surface"],
+        ] {
             for k in v.as_object().unwrap().keys() {
                 assert!(doc.contains(&format!("`{k}`")), "edges-v1.md lacks `{k}`");
             }

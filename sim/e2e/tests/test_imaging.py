@@ -69,12 +69,21 @@ def test_mie_energy_and_extinction_paradox():
     # Reference: Bohren & Huffman (1983) §8.4 (cylinder series; lossless => |c_n|^2 =
     # -Re c_n) and van de Hulst, Light Scattering by Small Particles §8.22 / §15.42
     # (extinction paradox: Q_ext -> 2, correction ~ (kR)^(-2/3)).
-    for kR in (50.0, 500.0, 5000.0):
+    for kR in (50.0, 500.0, 5000.0, 1e5):
         for pol in ("E", "H"):
             c = im.mie_coefficients(kR, pol)
             assert np.allclose(np.abs(c) ** 2, -c.real, atol=1e-10)
             q_ext = -(4 / 1.0) * np.real(c[0] + 2 * c[1:].sum()) / (2 * kR) / 2
             assert abs(q_ext - 1) < 2.0 * kR ** (-2 / 3)
+
+
+def test_chirp_z_amplitude_equals_direct_sum():
+    # Reference: the direct cosine series (Bohren & Huffman §8.4), which the chirp-z
+    # transform evaluates on a uniform grid (Rabiner, Schafer & Rader 1969).
+    kR, phi0, dphi, n = 5000.0, -0.011, 1.3e-5, 1700
+    c = im.mie_coefficients(kR, "H", m=im.METALS["steel"])
+    d = im.mie_T(c, phi0 + dphi * np.arange(n))
+    assert np.max(np.abs(im.mie_T_grid(c, phi0, dphi, n) - d)) < 1e-9 * np.max(np.abs(d))
 
 
 def test_mie_impedance_pec_limit():

@@ -35,14 +35,22 @@ def test_kinematic_roughness():
 
 
 def test_turned_profile_mean_line_depth():
-    # Reference: closed form of a circular cusp: mean depth below the peaks of the arc
-    # r - sqrt(r^2 - u^2), u in [-f/2, f/2]; series u^2/(2r) + u^4/(8 r^3) averaged over
-    # the feed: f^2/(24 r) + f^4/(640 r^3) (+ O(f^6/r^5)).
+    # Reference: closed form of the kinematic profile of turning (Shaw, Metal Cutting
+    # Principles 2nd ed. §20: circular valleys of the nose radius, sharp peaks, peak to
+    # valley f^2/(8 r)).  Height above the valley u^2/(2r) + u^4/(8 r^3), averaged over the
+    # feed: f^2/(24 r) + f^4/(640 r^3); the mean line lies Rt minus that below the peaks.
     f, r = 0.1, 0.4
     part = S.Part("t", D=10.0, surface="turned", feed_mm=f, nose_r_mm=r)
     z = np.linspace(0, f, 200001)[:-1]
     dep = 5.0 - part.r_profile(z)
-    assert dep.mean() == pytest.approx(f ** 2 / (24 * r) + f ** 4 / (640 * r ** 3), rel=1e-4)
+    Rt = r - np.sqrt(r ** 2 - f ** 2 / 4)
+    assert dep.min() == pytest.approx(0, abs=1e-12) and dep.max() == pytest.approx(Rt, rel=1e-9)
+    assert dep[0] < 1e-12 and dep[len(z) // 2] == pytest.approx(Rt, rel=1e-6)   # valley mid-feed
+    assert dep.mean() == pytest.approx(Rt - f ** 2 / (24 * r) - f ** 4 / (640 * r ** 3), rel=1e-4)
+    # Sharp peaks give a positive skewness Rsk (ISO 21920-2); of a parabola h t^2 over
+    # t in [-1, 1] it is (16/945)/(4/45)^1.5.
+    h = -(dep - dep.mean())
+    assert (h ** 3).mean() / (h ** 2).mean() ** 1.5 == pytest.approx((16 / 945) / (4 / 45) ** 1.5, rel=0.01)
 
 
 def test_odd_lobe_constant_width():
