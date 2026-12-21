@@ -37,7 +37,7 @@ def width_10_90(NA, W020=0.0):
 
 
 def main():
-    params = load_params()
+    params = load_params("tls1")
     base = dz._cfg_from_params(params, "bitelecentric")
     NAs = np.array([0.0015, 0.002, 0.003, 0.004, 0.005, 0.006])
     X = axis_X(params) + np.linspace(-HALF_FIELD, HALF_FIELD, 9)

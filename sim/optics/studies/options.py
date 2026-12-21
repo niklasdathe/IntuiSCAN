@@ -223,7 +223,7 @@ def comparison_plot(all_res):
 
 
 def main():
-    params = load_params()
+    params = load_params("tls1")
     all_res = {}
     for opt in OPTIONS:
         print("option", opt)

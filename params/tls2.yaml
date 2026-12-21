@@ -1,0 +1,136 @@
+# IntuiSCAN TLS-2 parameter set: the build design (owner adopted TLS-2 on 2026-12-21,
+# 274 mm layout "2e" of docs/optics/short-path.md). The ONE source of numbers for optics,
+# simulation, runtime and CAD from now on; params/tls1.yaml is kept as the TLS-1 record.
+# Every entry: value, unit, tag (measured|sourced|calculated|assumed), optional range
+# [lo, hi] for uncertain inputs, and a note/source.
+# Change a value here, bump `version`, and say why in the commit message.
+version: "1.0.0"   # 1.0.0: TLS-2e adopted (docs/optics/compact.md, short-path.md, strip-lenses.md, reference-ring.md)
+date: "2026-12-21"
+design: {value: "TLS-2e", tag: calculated, note: "sim/optics/studies/short_path.py PROPOSED"}
+
+coordinates:
+  note: "X radial (radius) from spindle axis, Z along spindle (ISO 841), Y along the unfolded optical path (object plane Y = 0), theta spindle angle. Diameter-mode machine X = 2*X."
+
+source:
+  part:               {value: "Luminus SST-10-G (starboard)", tag: sourced, note: "docs/bom/bom.md (TLS-1 A-rows, reused)"}
+  wavelength_nm:      {value: 527, unit: nm, tag: sourced, range: [515, 540], note: "SST-10-G datasheet p.4 min/typ/max"}
+  spectral_fwhm_nm:   {value: 33, unit: nm, tag: sourced, range: [30, 36], note: "SST-10-G datasheet p.4"}
+  emitter_size_mm:    {value: 1.0, unit: mm, tag: sourced, note: "1.0 mm2 emitter, datasheet p.3"}
+  radiant_flux_mW:    {value: 270, unit: mW, tag: sourced, range: [190, 350], note: "350 mA, 25 C, bins E-H, datasheet p.2"}
+  diffuser:           {value: "opal PMMA offcut or frosted film in front of the LED", tag: assumed, note: "docs/bom/tls2_bom.csv T02"}
+  aperture_x_mm:      {value: 2.43, unit: mm, tag: calculated, note: "source slit X width for the TLS-1 stop fill sigma = slit * L1 EFL / (collimator EFL * stop) = 2.43 * 90.36 / (101.8 * 0.6) = 3.6 (sim/e2e/params.sigma_ill); compact.md sec. 3 quotes 2.7 for the 2a receiver"}
+  aperture_z_mm:      {value: 2.7, unit: mm, tag: calculated, range: [1.8, 6.0], note: "Z length, as TLS-1 (not re-optimised for TLS-2)"}
+  aperture_orientation: {value: "rectangle sides along X and Z, centred on the collimator axis (X=23.5)", tag: calculated}
+  aperture_y_mm:      {value: -178.1, unit: mm, tag: calculated, note: "traced source position for the collimator below (sim/optics/out/short_path.json module.source_y); collimator-to-receiver chief-angle mismatch 2.2 mrad"}
+  aperture_tol_um:    {value: 10, unit: um, tag: assumed, note: "JLCPCB +-0.003 mm stated without definition; measure delivered foil"}
+
+collimator:
+  part:               {value: "2 x glass double-convex D75 f200, 1 mm gap", tag: sourced, note: "docs/bom/tls2_bom.csv T01 (eBay listing, EUR 15.65 each)"}
+  kind:               {value: "bcx_pair", tag: calculated}
+  element_focal_mm:   {value: 200, unit: mm, tag: sourced, range: [190, 210], note: "listing; +-5 % commodity glass assumed"}
+  focal_mm:           {value: 101.8, unit: mm, tag: calculated, note: "traced paraxial EFL of the pair at 527 nm (K9, CT 8.5, gap 1)"}
+  clear_aperture_mm:  {value: 72, unit: mm, tag: assumed}
+  center_thickness_mm: {value: 8.5, unit: mm, tag: sourced, note: "listing CT 8.5 / ET 2.5"}
+  pair_gap_mm:        {value: 1.0, unit: mm, tag: calculated}
+  y_mm:               {value: -70, unit: mm, tag: assumed, note: "first vertex on the optical path"}
+
+object:
+  diameter_range_mm:  {value: [0.1, 100], unit: mm, tag: sourced, note: "owner spec; the full D100 chuck is read as a reference (owner 2026-12-21)"}
+  required_field_X_mm: {value: [-4, 51], unit: mm, tag: sourced, note: "owner 2026-12-21: chuck edge R50 plus margin, both edges of thin pins"}
+  clearance_window_y_mm: {value: 62, unit: mm, tag: assumed, note: "windows at Y=+-62 (glass 62..64): R50 + 12 mm"}
+
+receiver:
+  architecture:       {value: "bi-telecentric 4f, aperture stop at common focus", tag: calculated, note: "docs/optics/design.md sec. 1 and 3; TLS-2: docs/optics/compact.md"}
+  L1_part:            {value: "K9 plano-convex D75 f200 (toward the object) + K9 plano-convex D75 f150, convex sides toward the object, 14 mm gap", tag: sourced, note: "docs/bom/tls2_bom.csv T07; Edmund #45-371 / #45-369 same prescriptions as fallback"}
+  L1_kind:            {value: "pcx_pair", tag: calculated}
+  L1_focal_mm:        {value: 100.0, unit: mm, tag: calculated, note: "model parameter: half the first element's focal (f200); the second element is f200 * L1_f_ratio_b"}
+  L1_f_ratio_b:       {value: 0.75, tag: calculated, note: "second element f150 / f200; reverse order traced at 2.1-2.4 % distortion and is not used"}
+  L1_efl_mm:          {value: 90.36, unit: mm, tag: calculated, note: "traced paraxial EFL of the pair at 527 nm"}
+  L1_clear_aperture_mm: {value: 72, unit: mm, tag: assumed}
+  L1_D_mm:            {value: 75, unit: mm, tag: sourced}
+  L1_tc_mm:           {value: 8.74, unit: mm, tag: sourced, note: "f200 element: Edmund #45-371 CT 8.74 (same prescription)"}
+  L1_tc_b_mm:         {value: 12.7, unit: mm, tag: assumed, note: "f150 element: Edmund #45-369 family / Thorlabs LA1002; commodity CT to measure"}
+  L1_pair_gap_mm:     {value: 14.0, unit: mm, tag: calculated, note: "docs/optics/short-path.md; sets the field coverage"}
+  L1_orient:          {value: "convex_object", tag: calculated}
+  L1_material:        {value: "K9 (BK7-equivalent)", tag: sourced, note: "PMMA / cast epoxy rejected (design.md sec. 6)"}
+  L1_y_mm:            {value: 78.39, unit: mm, tag: calculated, note: "first vertex at the pair's front focal distance: object at the front focal plane (scale insensitive to L1-L2 spacing)"}
+  L1_strip_height_mm: {value: 16, unit: mm, tag: calculated, range: [10, 16], note: "centred strip in Z is enough: traced rays use +-0.4 mm in Z (docs/optics/strip-lenses.md)"}
+  L2_part:            {value: "2 x K9 plano-convex D40 f80, convex sides facing, 18 mm gap", tag: sourced, note: "docs/bom/tls2_bom.csv T08 (eBay 389269425000); Edmund #33-382 fallback"}
+  L2_kind:            {value: "pcx_pair", tag: calculated}
+  L2_focal_mm:        {value: 40.0, unit: mm, tag: calculated, note: "model parameter: half the element focal (f80)"}
+  L2_efl_mm:          {value: 44.85, unit: mm, tag: calculated, note: "traced paraxial EFL of the pair at 527 nm"}
+  L2_clear_aperture_mm: {value: 36, unit: mm, tag: assumed}
+  L2_D_mm:            {value: 40, unit: mm, tag: sourced}
+  L2_tc_mm:           {value: 7.0, unit: mm, tag: assumed, note: "CT 5.0 gives a negative edge (sag 5.16 mm), issue #29"}
+  L2_pair_gap_mm:     {value: 18.0, unit: mm, tag: calculated, note: "gap trims m to -0.496"}
+  L2_orient:          {value: "facing", tag: calculated}
+  L2_shift_mm:        {value: -3.2, unit: mm, tag: calculated, note: "-6 * f2 / 75, as compact.make_cfg"}
+  magnification:      {value: -0.4962, tag: calculated, range: [-0.5030, -0.4962], note: "traced at the axis; range over the field (0.23 % distortion, static, calibrated)"}
+  distortion_pct:     {value: 0.23, unit: "%", tag: calculated}
+  NA_object:          {value: 0.0033, tag: calculated, note: "stop 0.6 / (2 * L1 EFL 90.36); the study traced with the nominal 0.003 key"}
+  stop_x_mm:          {value: 0.60, unit: mm, tag: calculated, note: "stencil square, 2 * 0.003 * L1_focal_mm"}
+  stop_z_mm:          {value: 0.60, unit: mm, tag: calculated}
+  stop_shift_mm:      {value: -2.4975, unit: mm, tag: calculated, note: "relative to the paraxial back focus of L1 (toward L1): minimax object-space telecentricity (designs.compute_nominal)"}
+  sensor_shift_mm:    {value: -1.6729, unit: mm, tag: calculated, note: "focus balance over the field (designs.compute_nominal)"}
+  max_chief_angle_mrad: {value: 3.2, unit: mrad, tag: calculated}
+  optical_axis_X_mm:  {value: 23.5, unit: mm, tag: calculated}
+  field_X_mm:         {value: [-5.75, 52.75], unit: mm, tag: calculated, note: "traced nominal field on 3648 px; required -4..51 met in 92 % of 60 cheap-K9 builds with nominal spacers (short-path.md)"}
+  field_mask_slot_um: {value: 90, unit: um, tag: sourced, note: "JLCPCB minimum aperture > 0.08 mm"}
+  fold_rx_y_mm:       {value: 128.4, unit: mm, tag: calculated, note: "14.6 mm behind L1 (short-path.md sec. 5); tip/tilt +-1 deg adjustable"}
+  stop_y_mm:          {value: 184.36, unit: mm, tag: calculated}
+  L2_y_mm:            {value: [213.75, 245.75], unit: mm, tag: calculated, note: "first / last vertex"}
+  sensor_y_mm:        {value: 274.34, unit: mm, tag: calculated, note: "object to sensor, unfolded"}
+  adjust:             {value: "stop X/Z +-1.5 mm, both folds tip/tilt +-1 deg, sensor focus +-2 mm, rotation +-1 deg, X +-1 mm", tag: calculated, note: "docs/optics/strip-lenses.md"}
+
+calibration:
+  set:                {value: "1 x DIN 2269 class-1 pin D10 + 1 x 50 mm gauge block, standard certificate", tag: sourced, note: "docs/bom/tls2_bom.csv T10-T14 (set B)"}
+  predicted_dD_p50_p95_um: {value: [0.78, 1.31], unit: um, tag: calculated, note: "prediction, 60 cheap-K9 builds over -4..51 (short-path.md)"}
+  running_datum:      {value: "chuck edge R50 or a reference ring on the spindle read before every scan; after ~1 h spindle warm-up", tag: calculated, note: "docs/optics/compact.md sec. 5, docs/optics/reference-ring.md"}
+
+sensor:
+  part:               {value: "Toshiba TCD1304DG", tag: sourced}
+  pixels_active:      {value: 3648, tag: sourced, note: "datasheet; 3694 elements incl. dummies"}
+  pitch_um:           {value: 8.0, unit: um, tag: sourced}
+  pixel_height_um:    {value: 200, unit: um, tag: sourced}
+  saturation_mV:      {value: 600, unit: mV, tag: sourced, note: "datasheet typ; verify"}
+  dark_noise_mV_rms:  {value: 1.0, unit: mV, tag: assumed, range: [0.5, 3.0]}
+  conversion_uV_per_e: {value: null, tag: assumed, note: "not in datasheet; estimate full well and range it"}
+  prnu_pct:           {value: 3, unit: "%", tag: assumed, range: [1, 10]}
+  adc_bits:           {value: 12, tag: assumed, note: "STM32 internal ADC on common modules; 16-bit option"}
+  master_clock_MHz:   {value: 2.0, unit: MHz, tag: assumed, range: [0.8, 4.0]}
+  frame_rate_hz:      {value: 125, unit: Hz, tag: calculated, note: "3694 px / (fM/4) + overhead"}
+
+mechanics:
+  structure_material: {value: "two modules (rx, tx) on 10 mm plates: PETG printed for prototypes, aluminium machined for the build", tag: assumed, note: "docs/cad/tls2v2.md"}
+  lens_temperature_gradient_K: {value: 0.1, unit: K, tag: assumed, range: [0.01, 1.0]}
+  ambient_drift_K_per_h: {value: 1.0, unit: K/h, tag: assumed, range: [0.2, 3]}
+  thermal_datum_um_per_K: {value: -5.5, unit: um/K, tag: calculated, note: "on D, aluminium rail; corrected with the running datum"}
+  thermal_scale_ppm_per_K: {value: 0.87, unit: ppm/K, tag: calculated}
+
+machine:
+  reference: {value: "ModuLathe v2 (virtual, linuxcnc-lathe-sim)", tag: sourced}
+  spindle_encoder_counts_per_rev: {value: 2400, tag: assumed, note: "600 ppr quadrature; nothing real exists yet"}
+  z_scale_resolution_um: {value: 1.0, unit: um, tag: assumed, note: "proposed glass/magnetic DRO scale"}
+  carriage_straightness_um_per_300mm: {value: 10, unit: um, tag: assumed, range: [3, 30]}
+  headstock_thermal_drift_um: {value: 10, unit: um, tag: assumed, range: [2, 30], note: "radial axis shift during warm-up"}
+
+# Simulation-only settings (end-to-end simulation workstream, sim/e2e; mirrored in
+# sim/e2e/params.py SIM_DEFAULTS — values here win).  Added without a version bump: no
+# existing entry changed.  See docs/sim/report.md.
+simulation:
+  n_wavelengths:      {value: 5, tag: calculated, note: "Gauss-Hermite nodes over the LED spectrum; 50 % edge converged to < 0.002 um"}
+  n_source_points:    {value: 300, tag: calculated, note: "Gauss-Legendre, split at +-NA; converged to 0.001 um at sigma 3.56"}
+  dx_um:              {value: 1.0, unit: um, tag: calculated, note: "object grid; 0.005 um from the 0.5 um result"}
+  sensor:
+    conversion_uV_per_e: {value: 5.0, unit: uV/e, tag: calculated, range: [2.9, 12.0], note: "from datasheet sensitivity + illuminant A; not in the datasheet (unverified)"}
+    qe_525nm:          {value: 0.55, tag: assumed, range: [0.4, 0.7]}
+    dsnu_mV_rms:       {value: 0.5, unit: mV, tag: assumed}
+    analog_gain:       {value: 1.0, tag: sourced, note: "Rossel STM32F401 board: unity-gain follower (docs/electronics/design.md sec. 3)"}
+    dark_level_counts: {value: 3103, tag: calculated, note: "OS DC 2.5 V / 0.806 mV"}
+  photometry:
+    led_flux_W:        {value: 0.27, unit: W, tag: sourced, range: [0.19, 0.35], note: "SST-10-G at 350 mA"}
+    diffuser_transmission: {value: 0.40, tag: assumed}
+    optics_transmission: {value: 0.80, tag: assumed}
+    window_transmission: {value: 0.92, tag: assumed}
+  timing:
+    latch_jitter_us_rms: {value: 2.0, unit: us, tag: assumed}

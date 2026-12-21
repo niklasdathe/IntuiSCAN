@@ -80,13 +80,16 @@ class Lay:
         self.zt = self.za + self.H
         self.mir = V(p["mirror_mm"])
         # lenses: surfaces as (x_vertex, R) with R signed: centre of curvature at x_vertex + R
-        R1 = 2 * 100.0 * (N_K9 - 1)                        # L1 element f200 (pair EFL 100)
-        f2e = V(p["L2"]["f_element_mm"])
+        f1e = j.get("L1", {}).get("element_focal_mm", [200.0, 200.0])
+        R1 = f1e[0] * (N_K9 - 1)                           # L1 element toward the object (f200)
+        R1b = f1e[1] * (N_K9 - 1)                          # second element (f150 in TLS-2e)
+        f2e = j.get("L2", {}).get("element_focal_mm", V(p["L2"]["f_element_mm"]))
         R2 = f2e * (N_K9 - 1)
         Rc = 2 * 2 * V(p["collimator"]["f_pair_mm"]) * (N_K9 - 1)   # biconvex f200: R = 2 f (n-1)
         self.R1, self.R2, self.Rc = R1, R2, Rc
         inf = math.inf
-        self.L1 = [(s["L1.1"], R1, s["L1.2"], inf), (s["L1.3"], R1, s["L1.4"], inf)]
+        self.L1 = [(s["L1.1"], R1, s["L1.2"], inf), (s["L1.3"], R1b, s["L1.4"], inf)]
+        self.f1e = f1e
         # L2 'facing': flat, convex(+), gap, convex(-), flat; on the rx arm (path - fold)
         self.L2 = [(s["L2.1"], inf, s["L2.2"], -R2), (s["L2.3"], R2, s["L2.4"], inf)]
         c = sorted(cl.values())                             # -88, -79.5, -78.5, -70
@@ -466,9 +469,11 @@ def beams(L: Lay):
 # -------------------------------------------------------------------------------------------
 # lathe
 # -------------------------------------------------------------------------------------------
-def lathe(L: Lay):
+def lathe(L: Lay, plate=None):
     """(name, Part, group) in world: ModuLathe v2 bounding boxes (cad/gen/lathe_envelope.json,
-    as P2), the D100 chuck, the D125 chuck (TLS-1's) and a D100 x 200 workpiece."""
+    as P2), the D100 chuck, the D125 chuck (TLS-1's) and a D100 x 200 workpiece.
+    plate = (diameter, front face Z): a reference plate on the spindle flange (Z -80.3, issue #61);
+    the D100 chuck and the work then sit on its front face."""
     import assemblies as asm
     rows = json.load(open(os.path.join(HERE, "lathe_envelope.json")))["instances"]
     out = []
@@ -476,10 +481,17 @@ def lathe(L: Lay):
         out.append((P.name, P, g))
     c = L.p["chuck100"]
     Db, Lb = V(c["body_mm"])
-    zj = V(c["jaws_front_z_mm"])
+    z0 = -80.3
+    if plate is not None:
+        Dp, zf = plate
+        pl = Part("lathe_ref_plate", kind="lathe", color="#9aa3ad", opacity=0.6, material="steel reference plate")
+        pl.cyl([0, z0, 0], [0, 1, 0], Dp, zf - z0)
+        out.append((pl.name, pl, "spindle"))
+        z0 = zf
+    zj = V(c["jaws_front_z_mm"]) + (z0 + 80.3)
     ch = Part("lathe_chuck100", kind="lathe", color="#7d838b", opacity=0.6, material="chuck D100 (assumed outline)")
-    ch.cyl([0, -80.3, 0], [0, 1, 0], Db, Lb)
-    ch.cyl([0, -80.3 + Lb - EPS, 0], [0, 1, 0], Db, zj - (-80.3 + Lb) + EPS)
+    ch.cyl([0, z0, 0], [0, 1, 0], Db, Lb)
+    ch.cyl([0, z0 + Lb - EPS, 0], [0, 1, 0], Db, zj - (z0 + Lb) + EPS)
     out.append((ch.name, ch, "spindle"))
     wp = Part("work_d100", kind="lathe", color="#c9a86a", opacity=0.5, material="workpiece D100 x 200")
     wp.cyl([0, zj, 0], [0, 1, 0], 100.0, 200.0)

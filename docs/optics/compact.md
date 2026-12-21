@@ -1,6 +1,6 @@
 # TLS-2: a smaller, cheaper head that still scans the full Ø100 chuck
 
-Status 2026-12-21 (v2: L2 = 2 × Ø40 f80, chuck datum simulated): **design study, simulated only.** Every performance number below is a
+Status 2026-12-21 (v2: L2 = 2 × Ø40 f80, chuck datum simulated; **adopted as the build design in the 29 mm shorter layout 2e of [short-path.md](short-path.md), numbers in `params/tls2.yaml`**): **design study, simulated only.** Every performance number below is a
 prediction of the ray-trace model (`sim/optics/studies/compact.py`, results in
 `sim/optics/out/compact.json`); every price is labelled verified or uncertain in
 `docs/bom/tls2_bom.csv`. Nothing was bought or built.
@@ -138,6 +138,9 @@ for 2 h. Worst |D error| from the datum alone:
   (0.1 K assumed) costs more than the growth it removes.
 - Limits: kinematic model, no image rendering; the per-scan chuck reading is taken as
   0.02 µm noise (125 frames × 0.2 µm edge noise from the MC).
+- A dedicated reference ring on the spindle, behind the chuck, works as well as the chuck
+  edge after warm-up and gets worse the further it sits from the part when cold:
+  `docs/optics/reference-ring.md`.
 
 ## 6. Calibration standards: €430 → €119
 

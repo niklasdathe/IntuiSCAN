@@ -152,21 +152,25 @@ def lens_surfaces(spec, T_C=20.0, pert=None, el="L1"):
         R = 2 * f * (nd - 1) * (1 + a_l)        # two PCX of focal 2f, convex toward object
         tc2 = tc
         g = spec.get("pair_gap", 2.0)
+        # unequal pair: the second element has focal 2f * f_ratio_b and centre thickness
+        # tc_b (docs/optics/short-path.md); the equal pair is f_ratio_b = 1
+        rb = spec.get("f_ratio_b", 1.0)
+        tcb = (spec.get("tc_b", spec["tc"]) + _p(pert, el, "dt")) * (1 + a_l)
         if spec.get("orient", "convex_object") in ("convex_object", "convex_first"):
             out.append((0.0, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap, form=form, form_rnorm=ca)))
             out.append((tc2, dict(c=0.0, material=mat.AIR, aperture=ap)))
-            out.append((g, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap)))
-            out.append((tc2, dict(c=0.0, material=mat.AIR, aperture=ap)))
+            out.append((g, dict(c=1 / (R * rb), material=mm, T_C=T_C, aperture=ap)))
+            out.append((tcb, dict(c=0.0, material=mat.AIR, aperture=ap)))
         elif spec["orient"] == "facing":      # convex sides facing each other
             out.append((0.0, dict(c=0.0, material=mm, T_C=T_C, aperture=ap, form=form, form_rnorm=ca)))
             out.append((tc2, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
-            out.append((g, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap)))
-            out.append((tc2, dict(c=0.0, material=mat.AIR, aperture=ap)))
+            out.append((g, dict(c=1 / (R * rb), material=mm, T_C=T_C, aperture=ap)))
+            out.append((tcb, dict(c=0.0, material=mat.AIR, aperture=ap)))
         else:                                  # flat first (flat toward the stop for L2)
             out.append((0.0, dict(c=0.0, material=mm, T_C=T_C, aperture=ap, form=form, form_rnorm=ca)))
             out.append((tc2, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
             out.append((g, dict(c=0.0, material=mm, T_C=T_C, aperture=ap)))
-            out.append((tc2, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
+            out.append((tcb, dict(c=-1 / (R * rb), material=mat.AIR, aperture=ap)))
     elif kind == "bcx_pair":
         # two thin-lens equiconvex singlets of focal 2f, air gap g (commodity "double
         # convex" magnifier lenses, docs/optics/compact.md); effective focal ~ f
@@ -276,6 +280,18 @@ def _cfg_from_params(params, option):
                     cfg["L1"]["orient"] = v
                 elif key == "L2_orient":
                     cfg["L2"]["orient"] = v
+        # TLS-2 keys (params/tls2.yaml): pair layout, unequal L1 pair, sensor focus
+        for key, el, field, conv in (
+                ("L2_kind", "L2", "kind", str), ("L1_pair_gap_mm", "L1", "pair_gap", float),
+                ("L2_pair_gap_mm", "L2", "pair_gap", float), ("L1_f_ratio_b", "L1", "f_ratio_b", float),
+                ("L2_f_ratio_b", "L2", "f_ratio_b", float), ("L1_tc_b_mm", "L1", "tc_b", float),
+                ("L2_tc_b_mm", "L2", "tc_b", float), ("L1_D_mm", "L1", "D", float),
+                ("L2_D_mm", "L2", "D", float)):
+            v = r(key)
+            if v is not None:
+                cfg[el][field] = conv(v)
+        if r("sensor_shift_mm") is not None:
+            cfg["sensor"]["shift"] = float(r("sensor_shift_mm"))
         mat1 = r("L1_material")
         if mat1:
             cfg["L1"]["material"] = "PMMA" if "PMMA" in str(mat1).upper().split("(")[0] else \

@@ -63,13 +63,15 @@ CAL_SETS = {
 
 
 def make_cfg(spec, struct="aluminium_6060", mount="PETG", mount_ref=40.0):
-    c = dz._cfg_from_params(load_params(), "bitelecentric")
+    c = dz._cfg_from_params(load_params("tls1"), "bitelecentric")
     k1, f1, ca1, t1 = spec["L1"]
     k2, f2, ca2, t2 = spec["L2"]
     c["X_axis"] = spec["Xa"]
     c["L1"].update(kind=k1, f=f1, CA=ca1, D=ca1 + 3, tc=t1, orient="convex_object", pair_gap=spec.get("gap1", 1.0))
     c["L2"].update(kind=k2, f=f2, CA=ca2, D=ca2 + 4, tc=t2,
                    orient="facing" if k2 == "pcx_pair" else "convex_object", pair_gap=spec.get("gap2", 1.0))
+    c["L1"].update(spec.get("L1_extra", {}))      # e.g. unequal pair: f_ratio_b, tc_b
+    c["L2"].update(spec.get("L2_extra", {}))
     c["L2"]["shift"] = -6.0 * f2 / 75.0
     c["stop_x"] = c["stop_z"] = 2 * c["NA"] * f1
     c["thermal"] = {"struct": struct, "mount": mount, "mount_ref_mm": mount_ref}

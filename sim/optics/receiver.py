@@ -45,7 +45,9 @@ def pv(params, section, key, default=None):
 def load_params(path=None):
     import os
     import yaml
-    if path is None:
+    if path is None:     # the build design (owner adopted TLS-2 on 2026-12-21)
+        path = os.path.join(os.path.dirname(__file__), "..", "..", "params", "tls2.yaml")
+    elif path == "tls1":  # the TLS-1 record, for the TLS-1 design studies
         path = os.path.join(os.path.dirname(__file__), "..", "..", "params", "tls1.yaml")
     with open(path) as fh:
         return yaml.safe_load(fh)
@@ -295,7 +297,7 @@ def build_system(params: dict, perturbation: dict | None = None, seed: int | Non
                  model: str = "trace", option: str | None = None, tolerances=None):
     """Build a receiver model.
 
-    params        the tls1.yaml dict (load_params()).
+    params        the parameter dict (load_params(); tls2.yaml by default).
     perturbation  dict of element perturbations (keys as TOLERANCES), or None.
     seed          if given and perturbation is None: draw a Monte Carlo build from
                   TOLERANCES with numpy default_rng(seed).
