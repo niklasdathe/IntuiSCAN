@@ -167,6 +167,15 @@ def lens_surfaces(spec, T_C=20.0, pert=None, el="L1"):
             out.append((tc2, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
             out.append((g, dict(c=0.0, material=mm, T_C=T_C, aperture=ap)))
             out.append((tc2, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
+    elif kind == "bcx_pair":
+        # two thin-lens equiconvex singlets of focal 2f, air gap g (commodity "double
+        # convex" magnifier lenses, docs/optics/compact.md); effective focal ~ f
+        R = 4 * f * (nd - 1) * (1 + a_l)
+        g = spec.get("pair_gap", 1.0)
+        out.append((0.0, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap, form=form, form_rnorm=ca)))
+        out.append((tc, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
+        out.append((g, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap)))
+        out.append((tc, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
     elif kind == "asphere":
         n0 = float(m.n(LAM_D))
         R = f * (n0 - 1) * (1 + a_l)

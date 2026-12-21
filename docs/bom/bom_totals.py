@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Sum docs/bom/bom.csv into the build totals quoted in docs/bom/bom.md.
+"""Sum docs/bom/bom.csv (or the CSV given as the first argument, e.g. tls2_bom.csv) into the build totals quoted in docs/bom/bom.md.
 E = initial optical experiment, B = functional bench prototype (includes E),
 L = integrated lathe prototype (includes E and B). 'opt' and 'equip' are listed apart."""
-import csv, os
+import csv, os, sys
 FX = {"EUR": 1.0}
-rows = list(csv.DictReader(open(os.path.join(os.path.dirname(__file__), "bom.csv"))))
+path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "bom.csv")
+rows = list(csv.DictReader(open(path)))
 def gross(r):
     v = float(r["unit_price"]) * float(r["qty"]) * FX[r["currency"]]
     return v * (1 + float(r["vat_pct"]) / 100) if r["price_basis"] == "net" else v
