@@ -60,12 +60,20 @@ def capture(overrides=None):
         log.setdefault(P.name, []).append((np.asarray(pts, float), float(z0), float(z1), op))
         return orig(P, pts, z0, z1, radii, op=op, **kw)
 
+    orig_y = dfm.rprism_y
+
+    def rec_y(P, pts, y0, y1, radii, op="join", **kw):
+        log.setdefault(P.name, []).append((np.asarray(pts, float), float(y0), float(y1), "xz" + op))
+        return orig_y(P, pts, y0, y1, radii, op=op, **kw)
+
     dfm.rprism_z = rec
+    dfm.rprism_y = rec_y
     try:
         L = T.Lay2()
         out = T.modules(L)
     finally:
         dfm.rprism_z = orig
+        dfm.rprism_y = orig_y
     return L, log, out
 
 
@@ -75,9 +83,10 @@ def bracket_boxes(L, s=1):
 
 
 def voxelise(log, parts, boxes, h):
-    allp = np.vstack([o[0] for p in parts for o in log[p]])
+    zl = [o for p in parts for o in log[p] if not o[3].startswith("xz")]
+    allp = np.vstack([o[0] for o in zl])
     lo = np.r_[allp.min(0) - h, -165.0]
-    hi = np.r_[allp.max(0) + h, max(max(o[2] for p in parts for o in log[p]), 0) + h]
+    hi = np.r_[allp.max(0) + h, max(max(o[2] for o in zl), 0) + h]
     for sh in boxes:
         if sh[0] == "box":
             b0, b1 = np.array(sh[1][:2]), np.array(sh[2][:2])
@@ -96,6 +105,15 @@ def voxelise(log, parts, boxes, h):
     for p in parts:
         po = np.zeros(n, bool)
         for poly, z0, z1, op in log[p]:
+            if op.startswith("xz"):        # x-z section from y0 = z0 to y1 = z1
+                XZp = np.stack(np.meshgrid(xs, zs, indexing="ij"), -1).reshape(-1, 2)
+                m = Path(poly).contains_points(XZp).reshape(n[0], n[2])
+                my = (ys >= min(z0, z1)) & (ys < max(z0, z1))
+                if op == "xzcut":
+                    po[:, my, :] &= ~m[:, None, :]
+                else:
+                    po[:, my, :] |= m[:, None, :]
+                continue
             m = Path(poly).contains_points(pts).reshape(n[0], n[1])
             zm = (zs >= min(z0, z1)) & (zs < max(z0, z1))
             if op == "cut":

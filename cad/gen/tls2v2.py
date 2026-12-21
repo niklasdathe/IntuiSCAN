@@ -194,6 +194,16 @@ LEVEL_TOL = 7.0    # pad heights within this merge into one outside level
 # face drains over the outline edge.
 COVER_LEVEL_TOL = 3.0
 COVER_CORE = False
+COVER_CLOSE = 10.0  # closing radius of the cover levels (fills notches between raised blocks)
+# Slant bed (owner 2026-12-21 20:53): the head is bolted to the saddle and tilts with the bed about
+# the spindle axis (local y). BED_TILT_DEG > 0 lifts +x, the receiver side: the receiver is
+# mounted uphill so its window faces down, away from the chips. 45 deg is assumed (the bed angle
+# is not recorded yet, issue #81). At the tilt, a step corner on the cover closed at both ends is
+# a trough: the drain pass (cad/gen/traps.py drain_fills) fills it with a 45 deg chamfer along the
+# riser foot (its face is level at a 45 deg bed and drains for any bed up to 45 deg; 3+2 setup).
+BED_TILT_DEG = 45.0
+DRAIN_FILL = True
+COVER_FILLS = None   # {mod: [(x-z section pts, y0, y1)]}: chamfer fills, set by the drain pass
 TOOLS = [2.0, 3.0, 4.0, 6.0, 8.0, 10.0]   # shop cutters for the machinability check (assumed)
 BEZEL_T, WGASKET_T = 1.5, 0.5
 FRONT_KEEP = 2.5   # spindle housing radius (Ø125, tls2.lathe) minus the front face (60): block width only there (#68)
@@ -313,6 +323,8 @@ class Shell:
         self.keep = keep           # (n, c): solids clipped to n.p <= c (module front face)
         self.tab = tab
         self.pads, self.cuts, self.bosses, self.keepout, self.seal_extra, self.ports = [], [], [], [], [], []
+        self.flipped = set()       # cover screws put in from below (under a drain chamfer)
+        self.cover_screws, self.kit = [], None
         self.front_keep = None
         self.T, self.C = Rec(), Rec()
         self.notes = (notes_t, notes_c)
@@ -407,7 +419,7 @@ class Shell:
             hs = sorted(set(q(p[idx]) for p in pads if p[idx] and q(p[idx]) > FLANGE_H + 0.5))
             for h in hs:
                 reg = o.unary_union([p for p, *hh in pads if hh[idx - 1] and q(hh[idx - 1]) >= h])
-                reg = dfm.closing(reg, 10.0).intersection(outline)
+                reg = dfm.closing(reg, 10.0 if key == "T" else COVER_CLOSE).intersection(outline)
                 if key == "C":                 # no enclosed basin on the top face
                     reg = o.unary_union([g.Polygon(pg.exterior) for pg in dfm.polys(reg)]).intersection(outline)
                 for pg in dfm.polys(reg):
@@ -418,15 +430,46 @@ class Shell:
                     z0, z1 = (za - h, za - FLANGE_H + EPS) if key == "T" else (za + FLANGE_H - EPS, za + h)
                     dfm.rprism_z(P_, pts, z0, z1, rr)
                     lev_regions[key].append((pg, h))
+        for pts, y0, y1 in (COVER_FILLS or {}).get(self.mod, []):
+            dfm.rprism_y(C, pts, y0, y1, [0.0] * len(pts))        # drain chamfer (issue #81)
         # counterbores where a cover screw sits under a higher cover level
+        # M3 cover screws through the flange band, from the cover top into the tray (tapped).
+        # Where a higher cover level or a drain chamfer (issue #81) sits over a screw, a counterbore
+        # on the top would hold coolant at the bed tilt: the screw goes in from below instead
+        # (head under the tray flange, or in a counterbore from below where the tray is deeper:
+        # both face down) into a thread in the cover, which is thicker there.
         cb = []
-        for x, y, d, h, screw in self.bosses:
-            if not screw:
+        fills = (COVER_FILLS or {}).get(self.mod, [])
+
+        def fill_top(x, y):
+            for pts_, y0, y1 in fills:
+                if y0 - 4.5 < y < y1 + 4.5:
+                    sec = g.Polygon(pts_).intersection(g.box(x - 4.5, -1e3, x + 4.5, 1e3))
+                    if not sec.is_empty:
+                        return sec.bounds[3] - za
+            return 0.0
+
+        lev_top = lambda key, x, y: max([hh for pg, hh in lev_regions[key] if pg.buffer(4.5).contains(g.Point(x, y))], default=0)
+        for x, y in self.cover_screws:
+            ft = max(fill_top(x, y), lev_top("C", x, y))
+            if ft > FLANGE_H + 0.5:            # no counterbores on the cover top: they hold coolant
+                self.flipped.add((x, y))
+                tt = lev_top("T", x, y)
+                if tt:                         # under a deeper tray level: counterbore from below (drains)
+                    T.cyl([x, y, za - FLANGE_H], [0, 0, -1], 9.0, tt - FLANGE_H + 1.0, op="cut")
+                    cb.append((x, y, -round(tt, 2)))
+                self.T.std_hole([x, y, za - FLANGE_H], [0, 0, 1], clearance="M3", depth=FLANGE_H)
+                self.C.std_hole([x, y, za], [0, 0, 1], thread="M3", depth=FLANGE_H + 1.0)
+                self.kit.screw_at([x + CLR[3] / 2, y, za - FLANGE_H], "M3", on="tray")
                 continue
-            top = max([hh for pg, hh in lev_regions["C"] if pg.buffer(4.5).contains(g.Point(x, y))], default=0)
-            if top:
+            top = max(lev_top("C", x, y), ft)
+            if top > FLANGE_H + 0.5:
                 C.cyl([x, y, za + FLANGE_H], [0, 0, 1], 9.0, top - FLANGE_H + 1.0, op="cut")
-                cb.append((x, y, top))
+                cb.append((x, y, round(top, 2)))
+            self.C.std_hole([x, y, za + FLANGE_H], [0, 0, -1], clearance="M3", depth=FLANGE_H)
+            self.T.std_hole([x, y, za], [0, 0, -1], thread="M3", depth=FLANGE_H + 1.0)
+            self.kit.screw_at([x + CLR[3] / 2, y, za + FLANGE_H], "M3", on="cover")
+        self.info["flipped_screws"] = sorted(self.flipped)
         self.info["counterbores"] = cb
         # lightening (core-out) from the outside, milled in the levels setup (issue #69): at each
         # outside level h, step pockets go up to v = the tallest pad (pocket depth + floor) above,
@@ -647,11 +690,10 @@ def fold(L: Lay2, S: Shell, K: Kit, side, I):
 def cover_screws(L: Lay2, S: Shell, K: Kit, pts, dowels):
     """M3 through the cover flange into the tray flange (tapped through); 2 dowels across the split."""
     za = L.za
+    S.kit = K
     for x, y in pts:
         S.boss(x, y)
-        S.C.std_hole([x, y, za + FLANGE_H], [0, 0, -1], clearance="M3", depth=FLANGE_H)
-        S.T.std_hole([x, y, za], [0, 0, -1], thread="M3", depth=FLANGE_H + 1.0)
-        K.screw_at([x + CLR[3] / 2, y, za + FLANGE_H], "M3", on="cover")
+        S.cover_screws.append((x, y))       # holes and seats chosen in Shell.finish (levels known)
     for x, y in dowels:
         S.boss(x, y, screw=False)
         S.C.hole([x, y, za], [0, 0, 1], 4.0, 6.5)
@@ -681,6 +723,10 @@ def foil_screws(K: Kit, P, pts, y_face, u, depth):
 # -------------------------------------------------------------------------------------------
 def modules(L: Lay2):
     """[(name, Part, M_local, group)] for both modules; L.kits holds the fastener placements."""
+    global COVER_FILLS
+    if DRAIN_FILL and COVER_FILLS is None:
+        import traps
+        L.drain_log = traps.drain_fills(sys.modules[__name__], BED_TILT_DEG)
     out = []
     I = mat()
     za, pc, ch = L.za, L.pc, L.ch
@@ -1112,6 +1158,13 @@ def report(L, R, kind, H, br, zb, zs):
     import traps
     _, plog, _ = stiffness.capture()
     rep["top_traps"] = traps.cover_traps(plog, [f"tls2v2_{m}_cover" for m in ("rx", "tx")])
+    # and with the head turned with a slant bed (issue #81), module + bracket, installed sense
+    Lp = stiffness.T.Lay2()
+    rep["slant_traps"] = dict(
+        bed_tilt_deg=BED_TILT_DEG, drain_fills=[dict(mod=m, section_xz=[[round(a, 2) for a in p] for p in pts], y=[round(y0, 2), round(y1, 2)])
+                                                 for m, v in (COVER_FILLS or {}).items() for pts, y0, y1 in v],
+        pour={m: traps.module_traps(plog, m, stiffness.T.bracket_shapes(Lp, s_), 1.0, (0.0, 30.0, 45.0, 60.0))
+              for m, s_ in (("rx", 1), ("tx", -1))})
     rep["shell"] = {m: {k: (round(v, 2) if isinstance(v, float) else v) for k, v in d.items()} for m, d in L.shell_info.items()}
     te = ss.get("thread_engagements", [])
     rep["thread_engagements"] = dict(count=len(te), min_mm=round(min((t["engagement_length_mm"] for t in te), default=0), 2),
@@ -1192,11 +1245,11 @@ def write_md(L, rep, zb, zs):
     m = rep["mass_g_estimate"]
     tr = L.tr
     with open(p, "w") as f:
-        f.write("# TLS-2 v2.6 head: two sealed modules, tray + cover, strip lenses (CAD)\n\n"
+        f.write("# TLS-2 v2.7 head: two sealed modules, tray + cover, strip lenses (CAD)\n\n"
                 "Generated by `python3 cad/gen/tls2v2.py` (do not edit). Status: **modelled only**; nothing machined, "
                 "printed or fitted. Optics: TLS-2e, the 274 mm receiver of `docs/optics/short-path.md` (L1 D75 f200 + f150, "
                 "L2 gap 18), from `cad/reports/tls2_layout.json` (ray-trace predictions); strip sizes from "
-                "`docs/optics/strip-lenses.md`. Issues #32 (v2), #36 (v2.1: fewer parts, covered, fully modelled), #41 (v2.2: lighter, less stock, SolidCraft standard fasteners), #64 (v2.3: one clean machinable outline, cutter radii, gasket), #66, #68, #69 (v2.4: stop carrier drilled from the parting face, spindle-housing clearance back to v2.2, 8 mm flange and core-out) and #76 (v2.5: 3 mm walls, 6 mm flange, stiffer saddle brackets from the FE study in `docs/cad/stiffness.md`) and #79 (v2.6: no chip or coolant traps on the cover tops).\n\n"
+                "`docs/optics/strip-lenses.md`. Issues #32 (v2), #36 (v2.1: fewer parts, covered, fully modelled), #41 (v2.2: lighter, less stock, SolidCraft standard fasteners), #64 (v2.3: one clean machinable outline, cutter radii, gasket), #66, #68, #69 (v2.4: stop carrier drilled from the parting face, spindle-housing clearance back to v2.2, 8 mm flange and core-out) and #76 (v2.5: 3 mm walls, 6 mm flange, stiffer saddle brackets from the FE study in `docs/cad/stiffness.md`) and #79 (v2.6: no chip or coolant traps on the cover tops) and #81 (v2.7: drain chamfers for the slant bed).\n\n"
                 "![both modules closed on the saddle brackets](../figures/cad/tls2v2_iso.png)\n\n"
                 "![covers off: trays with glass, mirrors, carriers and screws](../figures/cad/tls2v2_iso_open.png)\n\n"
                 "![top view, covers off, chief ray (red) through both folds](../figures/cad/tls2v2_top.png)\n\n"
@@ -1330,6 +1383,14 @@ def write_md(L, rep, zb, zs):
                     "the outline edge, issue #79): " + "; ".join(f"`{k}` {v['trap_area_mm2']:g} mm2 held, deepest "
                                                               f"{v['trap_depth_max_mm']:g} mm" for k, v in rep["top_traps"].items())
                     + " (v2.5: 2483 / 2974 mm2, up to 7 mm deep).\n\n")
+        if "slant_traps" in rep:
+            st = rep["slant_traps"]
+            f.write(f"Slant bed (issue #81): the head turns with the saddle about the spindle axis, receiver side up; "
+                    f"{st['bed_tilt_deg']:g} deg assumed (bed angle not recorded). {len(st['drain_fills'])} step corners on the covers "
+                    f"that hold water at the tilt get a drain chamfer ({st['bed_tilt_deg'] + 5:g} deg face along the riser foot, "
+                    "milled in a 3+2 setup). Pour test of module + bracket, turned by the angle: "
+                    + "; ".join(f"`{m}` " + ", ".join(f"{a} deg {v['trap_area_mm2']:g} mm2" for a, v in d.items())
+                                for m, d in st["pour"].items()) + ".\n\n")
         f.write("## Shortfalls\n\n"
                 f"- Still heavier than v2.2 (v2.2: 578 cm3, about 1.56 kg in aluminium; v2.3: 979.6 cm3; v2.4: 830.4 cm3; v2.5: "
                 f"{rep['printed_volume_cm3']} cm3, about {m['aluminium'] / 1000:.2f} kg): the flange, the seal land and the "

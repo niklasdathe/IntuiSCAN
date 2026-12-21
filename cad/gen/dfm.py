@@ -120,6 +120,11 @@ def rprism_z(P: Part, pts, z0, z1, radii, op="join"):
     return rprism(P, pts, [0, 0, z0], [1, 0, 0], [0, 1, 0], z1 - z0, radii, op=op)
 
 
+def rprism_y(P: Part, pts, y0, y1, radii, op="join"):
+    """Prism of an x-z section pts from y0 to y1 (sketch on the plane y = y1, extruded to -y)."""
+    return rprism(P, pts, [0, y1, 0], [1, 0, 0], [0, 0, 1], y1 - y0, radii, op=op)
+
+
 def offset_poly(pts, d):
     """Offset a simple CCW polygon by d (outwards > 0): each edge moved along its outward
     normal, neighbours intersected (vertex count kept; edges must not vanish)."""
