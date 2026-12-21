@@ -127,6 +127,15 @@ class Part:
         """Through hole from p0 (outside the body) along direction, over length."""
         self.cyl(p0, direction, d, length, op="cut")
 
+    def rprism_any(self, origin, xdir, ydir, pts, depth, radii, op="cut"):
+        """Filleted closed polyline on any plane (cad/gen/dfm.py), extruded along the normal."""
+        import dfm
+        dfm.rprism(self, pts, origin, xdir, ydir, depth, radii, op=op)
+
+    def dogbone_at(self, floor_pt, d=4.0):
+        """solid.dogbone on the pocket floor through floor_pt."""
+        self.raw("solid.dogbone", {"faces": [list(map(float, floor_pt))], "diameter": d, "body": "@BODY@"})
+
     # -- sketch based -------------------------------------------------------------
     def _sketch(self, origin, xdir, ydir):
         self._sk += 1

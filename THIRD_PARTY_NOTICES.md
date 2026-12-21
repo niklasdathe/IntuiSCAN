@@ -27,3 +27,9 @@ Cholesky least squares are written from the textbook definitions in
 `crates/intuiscan-core/src/math.rs`; SplitMix64 (Steele, Lea & Flood 2014) for the test
 PRNG; Hinnant's civil-from-days (public domain) for the timestamp. The Rossel TCD1304
 protocol is implemented from its public description only (no firmware code copied).
+
+## CAD generator (not shipped)
+
+The CAD scripts in `cad/gen/` run on the developer's machine only; nothing from them ships with
+the runtime. `cad/gen/dfm.py` uses Shapely (BSD-3-Clause, fetched from PyPI with
+`pip install shapely`) for 2-D outline offsets; it is imported only when a tray or cover is built.
