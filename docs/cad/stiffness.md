@@ -100,6 +100,13 @@ it carries no imaging optics, so its motion only moves the illumination.
 - **CAD checks.** 0 solid overlaps and 0 unintended beam contacts. The Z sweep is clean, with
   4.29 mm to the spindle housing (v2.4: 4.16). The least thread engagement is 4.12 mm (unchanged).
 
+## v2.6 re-check (issue #79)
+
+v2.6 changes the covers: they are no longer cored from the outside, and their top steps down with
+the pocket roofs. The model gives f1 128.1 Hz (v2.5: 128.3), an edge shift of 2.33 µm/g across the
+bed (2.32) and a structure mass of 1.452 kg (1.447). No inside ribs are needed. The results are in
+`cad/reports/stiffness/v2.6.json`.
+
 ## Shortfalls and assumptions
 
 - The rigid saddle and the bonded flange make the model too stiff. The real f1 will be lower.
