@@ -36,10 +36,13 @@ CANDIDATES = {
     # gap1: air gap of the L1 pair; 8 mm raises the pair EFL to ~104 (m -0.48) so the field
     # covers -4 ... 51 in every +-5 % focal-length build (1 mm gap: 92 %)
     "TLS-2a: L1 = 2 x PCX D75 f200": dict(L1=("pcx_pair", 100.0, 72.0, 8.74), L2=("pcx_pair", 50.0, 36.0, 4.0), Xa=23.5, gap1=8.0),
+    # 2d = 2a with the listed D40 F80 K9 PCX (eBay 389269425000) for L2: two f80 with a 30 mm
+    # gap give EFL ~49; the gap also trims the magnification (issue #23)
+    "TLS-2d: 2a with L2 = 2 x PCX D40 f80, gap 30": dict(L1=("pcx_pair", 100.0, 72.0, 8.74), L2=("pcx_pair", 40.0, 36.0, 5.0), Xa=23.5, gap1=8.0, gap2=30.0),
     "TLS-2b: L1 = 2 x biconvex D75 f200": dict(L1=("bcx_pair", 100.0, 72.0, 8.5), L2=("bcx_pair", 50.0, 36.0, 4.0), Xa=23.5, gap1=8.0),
     "TLS-2c: L1 = 2 x PCX D75 f250 (EFL 125)": dict(L1=("pcx_pair", 125.0, 72.0, 7.5), L2=("pcx_pair", 62.5, 36.0, 4.0), Xa=23.5),
 }
-CHOSEN = "TLS-2a: L1 = 2 x PCX D75 f200"
+CHOSEN = "TLS-2d: 2a with L2 = 2 x PCX D40 f80, gap 30"
 
 # Calibration reference sets for the Monte Carlo (length mm, certificate sigma um, positions).
 CAL_SETS = {
@@ -65,7 +68,7 @@ def make_cfg(spec, struct="aluminium_6060", mount="PETG", mount_ref=40.0):
     c["X_axis"] = spec["Xa"]
     c["L1"].update(kind=k1, f=f1, CA=ca1, D=ca1 + 3, tc=t1, orient="convex_object", pair_gap=spec.get("gap1", 1.0))
     c["L2"].update(kind=k2, f=f2, CA=ca2, D=ca2 + 4, tc=t2,
-                   orient="facing" if k2 == "pcx_pair" else "convex_object", pair_gap=1.0)
+                   orient="facing" if k2 == "pcx_pair" else "convex_object", pair_gap=spec.get("gap2", 1.0))
     c["L2"]["shift"] = -6.0 * f2 / 75.0
     c["stop_x"] = c["stop_z"] = 2 * c["NA"] * f1
     c["thermal"] = {"struct": struct, "mount": mount, "mount_ref_mm": mount_ref}
