@@ -18,7 +18,11 @@ python3 cad/gen/build.py all            # about 12 min: STL, 4 assemblies, check
 python3 cad/gen/build.py stl            # printable parts only (+ docs/cad/printed-parts.md)
 python3 cad/gen/build.py p1 p1c p2 mould --no-render   # assemblies + interference, no renders
 python3 cad/gen/build.py p2             # one assembly with its renders
+python3 cad/gen/tls2_layout.py          # TLS-2: trace the lens positions (needs the sim deps, ~1 min)
+python3 cad/gen/tls2.py                 # TLS-2 one-piece printed body: STEP, STL, checks, renders (~1 min)
 ```
+
+TLS-2 (the compact study design, docs/optics/compact.md) has its own generator and report: `docs/cad/tls2.md`.
 
 Needs `numpy`, `pyyaml`, `matplotlib`, `Pillow`. The lathe is read as **bounding boxes only** from the
 `linuxcnc-lathe-sim` manifest and cached in `cad/gen/lathe_envelope.json` (instance names and boxes, no third-party

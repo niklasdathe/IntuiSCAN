@@ -80,3 +80,38 @@ mould:
   edge_min_mm:     {value: 2.0, tag: assumed, note: "thinnest edge at the strip corners"}
   glass_mm:        {value: [100.0, 40.0, 4.0], tag: assumed, note: "float-glass plate for the flat side"}
   master_d_mm:     {value: 90.0, tag: assumed}
+
+# ---------------------------------------------------------------------------------------
+# TLS-2 compact head (docs/optics/compact.md, design study; issue #21). Built by
+# cad/gen/tls2.py; optical positions come from cad/reports/tls2_layout.json (traced by
+# cad/gen/tls2_layout.py from sim/optics), not from params/tls1.yaml, which stays TLS-1
+# until the owner adopts TLS-2.
+tls2:
+  L2:
+    f_element_mm:        {value: 80.0, tag: sourced, note: "K9 PCX D40 F80 (eBay item 389269425000 offers F80/F150/F200/F350, no F100)"}
+    vertex_gap_mm:       {value: 30.0, tag: calculated, note: "pair EFL 1/(2/80 - 30/6400) = 49.2 mm (thin lenses, Hecht 6.1) keeps m about -0.48"}
+    center_thickness_mm: {value: 7.0, tag: assumed, note: "listing gives no CT; sag at r 20 is 5.2 mm, so CT 7 leaves a 1.8 mm edge"}
+    clear_aperture_mm:   {value: 36.0, tag: assumed}
+    diameter_mm:         {value: 40.0, tag: sourced}
+  L1:
+    diameter_mm:         {value: 75.0, tag: sourced, note: "Edmund #45-371 D75 EFL 200 (CT 8.74, ET 1.70); K9 copies assumed the same"}
+  collimator:
+    f_pair_mm:           {value: 100.0, tag: calculated, note: "2 x biconvex f200 (eBay 173875481691), thin-lens pair EFL"}
+    center_thickness_mm: {value: 8.5, tag: sourced, note: "eBay 173875481691: CT 8.5, ET 2.5"}
+    vertex_gap_mm:       {value: 1.0, tag: assumed}
+    diameter_mm:         {value: 75.0, tag: sourced}
+  mirror_mm:             {value: [50.0, 70.0, 3.0], tag: assumed, note: "first-surface fold mirror: height (radial X, vertical) x length along the 45 deg line x thickness"}
+  fold_tx_y_mm:          {value: -116.0, tag: calculated, note: "tx fold on the unfolded path: the mirror's 70 mm length projects +-24.7 mm on the path and must clear the collimator rim at -88"}
+  fold_rx_y_mm:          {value: 148.0, tag: calculated, note: "rx fold: clear of the L1 rear rim (121.4) by 2 mm with the same mirror; compact.md's 14 mm behind L1 (Y 135) puts the mirror inside L1"}
+  wall_mm:               {value: 3.0, tag: assumed, note: "PETG wall around seats and pockets"}
+  tower_half_mm:         {value: 44.0, tag: calculated, note: "half width/height of the lens towers about the optical axis: 80 mm window pocket + 2 x 4 mm"}
+  window_face_mm:        {value: 60.0, tag: calculated, note: "inner tower face |X path| = 60: 10 mm from a D100 part; the window glass sits at 62..64 behind a 2 mm lip"}
+  bridge_z_mm:           {value: [-66.0, -54.0], tag: calculated, note: "plate under the part: 4 mm below a D100 part or chuck (bottom -50), 14 mm above the cross-slide top plate (-80)"}
+  bridge_y_mm:           {value: [-40.0, 60.0], tag: calculated, note: "head frame, beam plane = 0: front edge stays clear of the D125 spindle nose in the chuck-scan pose; rear covers the saddle bracket pads (world Z 86..110 at rest = 34..58 here)"}
+  beam_plane_rest_z_mm:  {value: 52.0, tag: calculated, note: "same rest pose as TLS-1 P2 (cad/gen lathe.beam_plane_z_mm): tower fronts 8.5 mm past the jaws (Z 3)"}
+  chuck_scan_z_mm:       {value: -32.0, tag: calculated, note: "beam plane over the D100 chuck body, 17.7 mm behind its front face (Z -14.3): tower fronts at -76 stay 4.3 mm in front of the spindle nose (-80.3)"}
+  chuck100:
+    body_mm:             {value: [100.0, 66.0], tag: assumed, note: "generic D100 3-jaw chuck body diameter x length, on the spindle nose at Z -80.3; check the owner's chuck"}
+    jaws_front_z_mm:     {value: 3.0, tag: assumed, note: "closed jaws inside D100 reaching Z 3 (as the D125 model)"}
+  petg_density_g_cm3:    {value: 1.27, tag: sourced, note: "typical PETG data sheet value"}
+  print_fill_fraction:   {value: 0.45, tag: assumed, note: "mass of a 3-wall 15 % infill print relative to solid, for the mass estimate only"}
