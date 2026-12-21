@@ -36,6 +36,7 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `noise` | object or absent | photon-transfer model `{read_var, gain}`: var(L) = read_var + gain·L, counts (EMVA 1288 R4.0 eq. 6) |
 | `artifacts` | array | copy of the artifacts-v1 entries used (`docs/formats/artifacts-v1.md`) |
 | `warnings` | array of strings | problems found while calibrating (e.g. side bias not estimable) |
+| `source` | string or absent | origin of the calibration captures: `sim` when any of them was simulated, `sensor` when all are real; absent when unknown or in files before issue #84 |
 | `thermal` | object or absent | head temperature term (below); absent in files before issue #7 |
 
 ## `maps.<method>`
@@ -51,7 +52,7 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `fit_rms_um`, `cv_rms_um` | number | residual and cross-validation RMS (µm) |
 | `chi2_red` | number | reduced χ² of the weighted fit |
 | `degree_scan` | array | `{degree, cv_rms_um, fit_rms_um}` for each degree tried |
-| `observations` | array | the averaged observations: `capture`, `artifact`, `edge` (`top`/`bottom`), `u_px`, `u_se_px`, `x_mm` (certified X), `u_x_um`, `n_frames`, `ecc_px` (first-harmonic amplitude, NaN without encoder), `temp_head_c`, `temp_lens_c`, `resid_um` |
+| `observations` | array | the averaged observations: `capture`, `artifact`, `edge` (`top`/`bottom`), `u_px`, `u_se_px`, `x_mm` (certified X), `u_x_um`, `n_frames`, `ecc_px` (first-harmonic amplitude, NaN without encoder), `temp_head_c`, `temp_lens_c`, `z_mm` (mean Z of the capture, where the centerline was measured; absent in files before issue #83), `resid_um` |
 
 The X uncertainty of the map at u is `sqrt(gᵀ·cov·g)` with g = (ũ¹..ũᵈ, −1[, −s]).
 

@@ -6,6 +6,18 @@
 frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags
 ```
 
+Lines starting with `#` may stand before the header. Two keys are defined, readers skip
+any other:
+
+```
+# source=sim
+# datum_z_mm=-10.000000
+```
+
+- `source`: `source` of the raw capture's `meta.json`: `sim` for simulated frames, `sensor`
+  for a real capture. With `replay --rezero`, `sim` when either capture was simulated.
+- `datum_z_mm`: Z of the datum pin of `replay --rezero`; absent without a re-zero.
+
 - `u_px`: edge position on the sensor in active-pixel units (0 = centre of first active pixel).
 - `x_mm`: physical radial position X (radius from the spindle axis) after calibration.
 - `sigma_um`: 1-σ statistical uncertainty of this single reading from the fit (noise only).
@@ -35,7 +47,35 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
 }
 ```
 
+| Key | Type | Meaning |
+|---|---|---|
+| `format`, `units`, `axes`, `dz` | | file format, mm, ISO 841, bin width in Z (mm) |
+| `calibration`, `method` | string | calib-v1 `id` (`none` without one), edge method |
+| `source` | string or absent | **`sim`: made from simulated frames or with a simulated calibration, not a measurement.** `sensor`: real capture. Absent: unknown (files before issue #84) |
+| `guideway` | object or absent | the slide straightness contained in `u95_um`: `straightness_um` over `over_mm`, X datum at `datum_z_mm` |
+| `u95_excludes` | array | known error sources that `u95_um` does **not** contain (below); absent in files before issue #83, which contain none of them |
+| `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad) |
+| `shoulders` | array | `z`, `r_before`, `r_after` (mm) |
+| `warnings` | array of strings | |
+
 `u95_um` is the expanded (k = 2) uncertainty estimate of `2·r_mean` (diameter) for
-that sample. `flags` mark unreliable regions (shoulder transition, edge leaves field,
+that sample. It combines the fit noise and the calibration, and with
+`profile --guideway UM/MM` also the straightness of the Z slide.
+
+- **Slide term.** The head reads X against the centerline found at `datum_z_mm` (the re-zero
+  pin, else the mean Z of the calibration captures, or `--datum-z`). At a distance d the
+  slide has moved the head by at most `t·sin(π·d/L)` (t for d ≥ L/2) if it is bowed as half
+  a sine wave of height t = `straightness_um` over L = `over_mm`. That bound is the
+  half-width of a rectangular distribution: u(X) = bound/√3 (GUM, JCGM 100:2008, 4.3.7).
+  Two-edge samples do not contain it, their centerline cancels.
+  On 3000 random slides of the simulation (sums of three sine waves) the k = 2 interval
+  covers 94 % of the errors at 10–30 mm, 96 % at 60 mm and all from 100 mm on
+  (prediction; 88–92 % up to 60 mm when the datum is at the end of the slide).
+- **`u95_excludes`** can list `guideway` (no slide term was asked for: `u95_um` is too small
+  away from the datum), `datum-drift` (headstock and head temperature since the datum was
+  measured; keep it small with `replay --rezero` before the scan) and `surface` (turned and
+  matte surfaces read smaller than a micrometer, docs/sim/report.md §4.4).
+
+`flags` mark unreliable regions (shoulder transition, edge leaves field,
 contamination, invalid datum). Automatic machine corrections must not use samples with
 any flag set, and stay disabled during prototype validation.

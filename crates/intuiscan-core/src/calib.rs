@@ -128,6 +128,9 @@ pub struct Observation {
     pub ecc_px: f64,
     pub temp_head_c: f64,
     pub temp_lens_c: f64,
+    /// Mean Z of the capture (mm): where the centerline was measured (issue #83).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_mm: Option<f64>,
     /// Residual of the frozen fit (µm).
     #[serde(default)]
     pub resid_um: f64,
@@ -187,6 +190,10 @@ pub struct Calibration {
     /// Head temperature coefficient of the centerline (issue #7); absent in older files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thermal: Option<Thermal>,
+    /// raw-v1 `source` of the calibration captures: `sim` as soon as one of them was
+    /// simulated (issue #84); absent in older files or when no capture says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 /// Head temperature coefficient of the centerline, fitted from a thermal step on a
@@ -226,6 +233,14 @@ pub struct ThermalCoef {
 pub const THERMAL_MIN_SPAN_K: f64 = 1.0;
 
 impl Calibration {
+    /// Z (mm) of the calibrated centerline: the mean over the observations of `m`.
+    /// `None` for files written before issue #83.
+    pub fn datum_z_mm(&self, m: Method) -> Option<f64> {
+        let z: Option<Vec<f64>> = self.map(m)?.observations.iter().map(|o| o.z_mm).collect();
+        let z = z.filter(|z| !z.is_empty())?;
+        Some(z.iter().sum::<f64>() / z.len() as f64)
+    }
+
     /// Centerline correction (mm) to subtract from X at head temperature `temp_c`:
     /// `k·(T − T_ref)`; 0 without a thermal term, NaN when the temperature is unknown.
     pub fn thermal_offset_mm(&self, m: Method, temp_c: f64) -> f64 {
@@ -562,6 +577,7 @@ pub fn observations(caps: &[CalCapture], m: Method, o: i8) -> Vec<Observation> {
         }
         let th_c = mean_finite(frames.iter().map(|f| f.temp_head_c));
         let tl_c = mean_finite(frames.iter().map(|f| f.temp_lens_c));
+        let z = Some(mean_finite(frames.iter().map(|f| f.z_mm))).filter(|z| z.is_finite());
         let (x_top, x_bot, ux) = if a.kind == "edge" {
             let x = a.x_mm;
             if a.side >= 0 {
@@ -593,6 +609,7 @@ pub fn observations(caps: &[CalCapture], m: Method, o: i8) -> Vec<Observation> {
                     ecc_px: ecc,
                     temp_head_c: th_c,
                     temp_lens_c: tl_c,
+                    z_mm: z,
                     resid_um: 0.0,
                 });
             }
@@ -611,6 +628,7 @@ pub fn observations(caps: &[CalCapture], m: Method, o: i8) -> Vec<Observation> {
                     ecc_px: ecc,
                     temp_head_c: th_c,
                     temp_lens_c: tl_c,
+                    z_mm: z,
                     resid_um: 0.0,
                 });
             }
@@ -990,6 +1008,7 @@ pub fn calibrate(
         artifacts: set.artifacts.clone(),
         warnings,
         thermal: None,
+        source: None,
     })
 }
 
@@ -1010,6 +1029,7 @@ mod tests {
             ecc_px: f64::NAN,
             temp_head_c: 20.0,
             temp_lens_c: 20.0,
+            z_mm: Some(-10.0),
             resid_um: 0.0,
         }
     }
@@ -1224,7 +1244,9 @@ mod tests {
             artifacts: vec![],
             warnings: vec![],
             thermal: None,
+            source: Some("sim".into()),
         };
+        assert_eq!(cal.datum_z_mm(Method::Fit), Some(-10.0));
         for u in (100..3380).step_by(50) {
             let u = u as f64;
             let (x, slope, _) = cal.apply(Method::Fit, u, 1).unwrap();

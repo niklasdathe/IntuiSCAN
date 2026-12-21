@@ -11,11 +11,15 @@
 //! 4. Shoulders/transitions: a bin is flagged when its spread not explained by the
 //!    eccentricity exceeds `shoulder_um`, or when its mean radius differs from the
 //!    adjacent bin by more than `shoulder_um`; such jumps are listed in `shoulders`.
+//! 5. `u95_um` combines the fit noise, the calibration and, for one-edge samples, the
+//!    uncorrected straightness of the Z slide ([`Guideway`]). What it leaves out is
+//!    listed in `u95_excludes`.
 
 use crate::calib::Calibration;
 use crate::edge::{flags as ef, Method};
-use crate::edges_io::EdgeRow;
+use crate::edges_io::{EdgeRow, EdgesInfo};
 use crate::harmonic::fit_first_harmonic;
+use crate::raw::{combine_sources, SOURCE_SIM};
 use serde::{Deserialize, Serialize};
 
 pub const PROFILE_FORMAT: &str = "intuiscan-profile-v1";
@@ -60,6 +64,48 @@ pub struct Shoulder {
     pub r_after: f64,
 }
 
+/// Uncorrected straightness of the Z slide, for the one-edge (centerline) samples.
+///
+/// The head reads X against the centerline found at `datum_z_mm`; at another Z the slide
+/// has moved the head by an unknown amount. Known is only the straightness deviation
+/// t (`straightness_um`) over the length L (`over_mm`): all points of the slide lie in a
+/// band t wide (ISO 230-1:2012 straightness, clause **unverified**).
+///
+/// Model: the slide is bowed as half a sine wave of height t over L. Between two points
+/// a distance d apart it then moves by at most `t·sin(π·d/L)`, reached from an end of
+/// the slide, and by at most t for d ≥ L/2 (closed form). That bound is the half-width of
+/// a rectangular distribution, so `u = bound/√3` (GUM, JCGM 100:2008, 4.3.7). A slide
+/// with shorter waves of the same height can move faster near the datum.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct Guideway {
+    pub straightness_um: f64,
+    pub over_mm: f64,
+    pub datum_z_mm: f64,
+}
+
+impl Guideway {
+    /// Largest X error (mm) at `z`.
+    pub fn bound_mm(&self, z: f64) -> f64 {
+        let d = (z - self.datum_z_mm).abs() / self.over_mm;
+        self.straightness_um * 1e-3 * (core::f64::consts::PI * d.min(0.5)).sin()
+    }
+    /// Standard uncertainty (mm) of X at `z`.
+    pub fn u_mm(&self, z: f64) -> f64 {
+        self.bound_mm(z) / 3f64.sqrt()
+    }
+}
+
+/// Error sources that `u95_um` can leave out (`u95_excludes`).
+pub mod excludes {
+    /// Straightness of the Z slide, one-edge samples (no [`super::Guideway`] given).
+    pub const GUIDEWAY: &str = "guideway";
+    /// Centerline drift since the datum was measured (headstock, head temperature).
+    pub const DATUM_DRIFT: &str = "datum-drift";
+    /// Difference between the optical silhouette and a contact measurement on turned or
+    /// matte surfaces (docs/sim/report.md §4.4).
+    pub const SURFACE: &str = "surface";
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Profile {
     pub format: String,
@@ -68,6 +114,16 @@ pub struct Profile {
     pub calibration: String,
     pub method: String,
     pub dz: f64,
+    /// `sim` when the frames or the calibration were simulated, `sensor` for a real
+    /// capture; absent when unknown (issue #84).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Slide straightness contained in `u95_um` (issue #83).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guideway: Option<Guideway>,
+    /// Known error sources that `u95_um` does not contain ([`excludes`]).
+    #[serde(default)]
+    pub u95_excludes: Vec<String>,
     pub samples: Vec<Sample>,
     pub shoulders: Vec<Shoulder>,
     #[serde(default)]
@@ -81,6 +137,10 @@ pub struct ProfileOptions {
     pub shoulder_um: f64,
     /// Maximum angular gap (rad) for the run-out fit (default π/2: ≥ ¾ revolution).
     pub max_gap_rad: f64,
+    /// Slide straightness (µm) and the length (mm) it holds over.
+    pub guideway: Option<(f64, f64)>,
+    /// Z (mm) of the X datum; default: the re-zero, else the calibration.
+    pub datum_z_mm: Option<f64>,
 }
 
 impl Default for ProfileOptions {
@@ -90,6 +150,8 @@ impl Default for ProfileOptions {
             min_n: 8,
             shoulder_um: 20.0,
             max_gap_rad: core::f64::consts::FRAC_PI_2,
+            guideway: None,
+            datum_z_mm: None,
         }
     }
 }
@@ -154,6 +216,44 @@ pub fn build(
     calib: Option<&Calibration>,
     method: Method,
 ) -> Result<Profile, String> {
+    build_with(rows, &EdgesInfo::default(), opts, calib, method)
+}
+
+fn guideway_of(
+    info: &EdgesInfo,
+    opts: &ProfileOptions,
+    calib: Option<&Calibration>,
+    method: Method,
+) -> Result<Option<Guideway>, String> {
+    let Some((t, l)) = opts.guideway else {
+        return Ok(None);
+    };
+    if !(t.is_finite() && t >= 0.0 && l.is_finite() && l > 0.0) {
+        return Err(format!("guideway: bad straightness {t} um over {l} mm"));
+    }
+    let z = opts
+        .datum_z_mm
+        .or(info.datum_z_mm)
+        .or_else(|| calib.and_then(|c| c.datum_z_mm(method)))
+        .ok_or("guideway: Z of the X datum unknown (calibration without z_mm): give --datum-z")?;
+    if !z.is_finite() {
+        return Err(format!("guideway: bad datum Z {z}"));
+    }
+    Ok(Some(Guideway {
+        straightness_um: t,
+        over_mm: l,
+        datum_z_mm: z,
+    }))
+}
+
+/// As [`build`], with what the edges file says about its capture.
+pub fn build_with(
+    rows: &[EdgeRow],
+    info: &EdgesInfo,
+    opts: &ProfileOptions,
+    calib: Option<&Calibration>,
+    method: Method,
+) -> Result<Profile, String> {
     let frames = frames_of(rows);
     if frames.is_empty() {
         return Err("no calibrated edges (x_mm all NaN?) — run replay with --calib".into());
@@ -161,6 +261,17 @@ pub fn build(
     let mut warnings = Vec::new();
     if calib.is_none() {
         warnings.push("no calibration given: u95_um contains the statistical part only and INVALID_DATUM is set".into());
+    }
+    let guideway = guideway_of(info, opts, calib, method)?;
+    let source = match calib {
+        // A calibration from before issue #84 does not say; the frames still do.
+        Some(c) if c.source.is_some() => {
+            combine_sources([info.source.as_deref(), c.source.as_deref()])
+        }
+        _ => info.source.clone(),
+    };
+    if source.as_deref() == Some(SOURCE_SIM) {
+        warnings.push("made from simulated data: not a measurement".into());
     }
     // Bin by Z.
     let mut keyed: Vec<(i64, &FrameSample)> = frames
@@ -179,9 +290,24 @@ pub fn build(
         let bin: Vec<&FrameSample> = keyed[i..j].iter().map(|x| x.1).collect();
         samples.push((
             k,
-            bin_sample(k as f64 * opts.dz_mm, &bin, opts, calib, method),
+            bin_sample(
+                k as f64 * opts.dz_mm,
+                &bin,
+                opts,
+                calib,
+                method,
+                guideway.as_ref(),
+            ),
         ));
         i = j;
+    }
+    let mut u95_excludes = vec![excludes::DATUM_DRIFT.into(), excludes::SURFACE.into()];
+    if guideway.is_none() && samples.iter().any(|s| s.1.datum == "centerline") {
+        u95_excludes.insert(0, excludes::GUIDEWAY.into());
+        warnings.push(
+            "u95_um leaves out the straightness of the Z slide: too small away from the datum"
+                .into(),
+        );
     }
     // Adjacent-bin jumps.
     let thr = opts.shoulder_um * 1e-3;
@@ -209,6 +335,9 @@ pub fn build(
         calibration: calib.map(|c| c.id.clone()).unwrap_or_else(|| "none".into()),
         method: method.as_str().into(),
         dz: opts.dz_mm,
+        source,
+        guideway,
+        u95_excludes,
         samples: samples.into_iter().map(|s| s.1).collect(),
         shoulders,
         warnings,
@@ -221,6 +350,7 @@ fn bin_sample(
     opts: &ProfileOptions,
     calib: Option<&Calibration>,
     method: Method,
+    guideway: Option<&Guideway>,
 ) -> Sample {
     let n = bin.len();
     let two_edge = bin.iter().all(|f| f.x_bot.is_some());
@@ -306,7 +436,11 @@ fn bin_sample(
         .unwrap_or(0.0);
     // Two-edge radius: the centerline cancels, the calibration term of both edges is
     // kept (treated as uncorrelated: conservative by up to √2).
-    let u_r = (se * se + u_cal * u_cal).sqrt();
+    let u_guide = match guideway {
+        Some(g) if !two_edge => g.u_mm(z),
+        _ => 0.0,
+    };
+    let u_r = (se * se + u_cal * u_cal + u_guide * u_guide).sqrt();
     let u95_um = 2.0 * 2.0 * u_r * 1e3;
     Sample {
         z,
@@ -417,5 +551,120 @@ mod tests {
         // Round trip of the JSON.
         let back = Profile::parse(&p.to_json()).unwrap();
         assert_eq!(back.samples[0].n, 40);
+        assert_eq!(p.u95_excludes, ["datum-drift", "surface"]);
+    }
+
+    #[test]
+    fn guideway_term_is_the_half_sine_bow_and_spares_two_edge_samples() {
+        // Reference: closed form of a half-sine bow of height t over L: seen from its end
+        // it moves by t·sin(πd/L), t/2 at d = L/6, t from d = L/2 on. Rectangular
+        // distribution of that half-width: u = a/√3 (GUM, JCGM 100:2008, 4.3.7).
+        let g = Guideway {
+            straightness_um: 10.0,
+            over_mm: 300.0,
+            datum_z_mm: -10.0,
+        };
+        assert_eq!(g.bound_mm(-10.0), 0.0);
+        for (z, b) in [
+            (-60.0, 5e-3),
+            (40.0, 5e-3),
+            (-160.0, 10e-3),
+            (-400.0, 10e-3),
+        ] {
+            assert!((g.bound_mm(z) - b).abs() < 1e-12, "{z}");
+        }
+        // Noise-free samples: u95 of the diameter is 2·2·u(X) = 4·5/√3 µm at z = −60.
+        let rows: Vec<EdgeRow> = (0..40)
+            .map(|k| row(k, -60.0, k as f64 * TAU / 40.0, 10.0))
+            .collect();
+        let o = ProfileOptions {
+            guideway: Some((10.0, 300.0)),
+            datum_z_mm: Some(-10.0),
+            ..Default::default()
+        };
+        let p = build(&rows, &o, None, Method::Fit).unwrap();
+        assert!((p.samples[0].u95_um - 20.0 / 3f64.sqrt()).abs() < 1e-6);
+        assert_eq!(p.guideway, Some(g));
+        assert!(!p.u95_excludes.iter().any(|e| e == excludes::GUIDEWAY));
+        // Both edges in view: X_c cancels, so does the slide.
+        let two: Vec<EdgeRow> = (0..40)
+            .flat_map(|k| {
+                let th = k as f64 * TAU / 40.0;
+                [row(k, -60.0, th, -1.0), row(k, -60.0, th, 1.0)]
+            })
+            .collect();
+        let p = build(&two, &o, None, Method::Fit).unwrap();
+        assert!(p.samples[0].u95_um < 1e-6);
+        // Without the term the profile says so; without a datum Z it is refused.
+        let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        assert_eq!(p.u95_excludes[0], excludes::GUIDEWAY);
+        let no_z = ProfileOptions {
+            datum_z_mm: None,
+            ..o
+        };
+        assert!(build(&rows, &no_z, None, Method::Fit).is_err());
+        // A re-zero recorded in the edges file supplies the Z.
+        let info = EdgesInfo {
+            datum_z_mm: Some(-60.0),
+            ..Default::default()
+        };
+        let p = build_with(&rows, &info, &no_z, None, Method::Fit).unwrap();
+        assert!(p.samples[0].u95_um < 1e-6);
+    }
+
+    #[test]
+    fn simulated_origin_reaches_the_profile() {
+        // Reference: CLAUDE.md "Honesty in results" (simulated results are never presented
+        // as measured) and docs/formats/edges-v1.md `source` (issue #84). No outside
+        // reference: regression test.
+        let rows = [row(0, 0.0, 0.0, 10.0)];
+        let of = |s: Option<&str>| {
+            let info = EdgesInfo {
+                source: s.map(String::from),
+                ..Default::default()
+            };
+            build_with(&rows, &info, &ProfileOptions::default(), None, Method::Fit).unwrap()
+        };
+        let p = of(Some("sim"));
+        assert_eq!(p.source.as_deref(), Some("sim"));
+        assert!(p.warnings.iter().any(|w| w.contains("simulated")));
+        assert_eq!(of(Some("sensor")).source.as_deref(), Some("sensor"));
+        assert!(!of(None).to_json().contains("\"source\""));
+        let c = |v: &[Option<&str>]| combine_sources(v.iter().copied());
+        assert_eq!(c(&[Some("sensor"), Some("sim")]).as_deref(), Some("sim"));
+        assert_eq!(c(&[None, Some("sim")]).as_deref(), Some("sim"));
+        assert_eq!(
+            c(&[Some("sensor"), Some("sensor")]).as_deref(),
+            Some("sensor")
+        );
+        assert_eq!(c(&[Some("sensor"), None]), None);
+        assert_eq!(c(&[]), None);
+    }
+
+    #[test]
+    fn every_profile_key_is_documented() {
+        // Reference: docs/formats/edges-v1.md (profile-v1 tables), as for calib-v1 (#17).
+        let doc = include_str!("../../../docs/formats/edges-v1.md");
+        let o = ProfileOptions {
+            guideway: Some((10.0, 300.0)),
+            datum_z_mm: Some(0.0),
+            ..Default::default()
+        };
+        let info = EdgesInfo {
+            source: Some("sim".into()),
+            ..Default::default()
+        };
+        let mut rows: Vec<EdgeRow> = (0..8).map(|k| row(k, 0.0, 0.0, 10.0)).collect();
+        rows.extend((8..16).map(|k| row(k, 0.1, 0.0, 9.0)));
+        let p = build_with(&rows, &info, &o, None, Method::Fit).unwrap();
+        let j: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
+        for v in [&j, &j["samples"][0], &j["shoulders"][0], &j["guideway"]] {
+            for k in v.as_object().unwrap().keys() {
+                assert!(doc.contains(&format!("`{k}`")), "edges-v1.md lacks `{k}`");
+            }
+        }
+        for e in [excludes::GUIDEWAY, excludes::DATUM_DRIFT, excludes::SURFACE] {
+            assert!(doc.contains(&format!("`{e}`")), "edges-v1.md lacks `{e}`");
+        }
     }
 }

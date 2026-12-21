@@ -4,6 +4,55 @@
 //! diagnostic columns follow (`sigma_px, width_px, contrast`). Readers find columns by
 //! header name, so older files without the extra columns are read as well.
 //! Non-finite numbers are written as `nan`.
+//!
+//! Lines before the header that start with `#` are `# key=value` comments ([`EdgesInfo`]):
+//! where the frames came from and the Z of the X datum. Readers that do not know them
+//! must skip them.
+
+/// Capture-wide facts carried with the edges (`# key=value` lines).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EdgesInfo {
+    /// raw-v1 `source` of the frames: `sim` or `sensor`; `None` when unknown.
+    pub source: Option<String>,
+    /// Z (mm) at which the X datum was measured on a re-zero (`replay --rezero`).
+    pub datum_z_mm: Option<f64>,
+}
+
+impl EdgesInfo {
+    fn encode(&self) -> String {
+        let mut s = String::new();
+        if let Some(v) = &self.source {
+            // One line per key: line breaks in a hand-written meta.json must not add rows.
+            s.push_str(&format!("# source={}\n", v.replace(['\r', '\n'], " ")));
+        }
+        if let Some(z) = self.datum_z_mm {
+            s.push_str(&format!("# datum_z_mm={z:.6}\n"));
+        }
+        s
+    }
+}
+
+/// Read the `# key=value` lines; unknown keys are ignored.
+pub fn parse_info(text: &str) -> Result<EdgesInfo, String> {
+    let mut info = EdgesInfo::default();
+    for l in text.lines().filter_map(|l| l.strip_prefix('#')) {
+        let Some((k, v)) = l.split_once('=') else {
+            continue;
+        };
+        let v = v.trim();
+        match k.trim() {
+            "source" if !v.is_empty() => info.source = Some(v.into()),
+            "datum_z_mm" => {
+                let z: f64 = v
+                    .parse()
+                    .map_err(|_| format!("edges csv: bad datum_z_mm {v:?}"))?;
+                info.datum_z_mm = z.is_finite().then_some(z);
+            }
+            _ => {}
+        }
+    }
+    Ok(info)
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct EdgeRow {
@@ -53,7 +102,13 @@ pub fn row_csv(r: &EdgeRow) -> String {
 }
 
 pub fn encode(rows: &[EdgeRow]) -> String {
-    let mut s = String::from(EDGES_HEADER);
+    encode_with(rows, &EdgesInfo::default())
+}
+
+/// As [`encode`], with the `# key=value` lines of `info` first.
+pub fn encode_with(rows: &[EdgeRow], info: &EdgesInfo) -> String {
+    let mut s = info.encode();
+    s.push_str(EDGES_HEADER);
     s.push('\n');
     for r in rows {
         s.push_str(&row_csv(r));
@@ -139,9 +194,19 @@ mod tests {
             contrast: -0.95,
         };
         let back = parse(&encode(std::slice::from_ref(&r))).unwrap();
-        assert_eq!(back, vec![r]);
+        assert_eq!(back, vec![r.clone()]);
+        // The `#` lines of the same document (issues #83, #84) do not disturb the rows.
+        let info = EdgesInfo {
+            source: Some("sim".into()),
+            datum_z_mm: Some(-10.0),
+        };
+        let text = encode_with(std::slice::from_ref(&r), &info);
+        assert!(text.starts_with("# source=sim\n# datum_z_mm=-10.000000\nframe,"));
+        assert_eq!(parse(&text).unwrap(), vec![r]);
+        assert_eq!(parse_info(&text).unwrap(), info);
         let v1 = "frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags\n0,0,0,nan,10.5,1.25,0.3,1,thr,0\n";
         let rows = parse(v1).unwrap();
+        assert_eq!(parse_info(v1).unwrap(), EdgesInfo::default());
         assert_eq!(rows[0].x_mm, 1.25);
         assert!(rows[0].theta_rad.is_nan());
         assert_eq!(rows[0].method, "thr");

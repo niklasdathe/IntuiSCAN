@@ -7,7 +7,7 @@
 //! intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
 //!                  [--dark DIR] [--flat DIR] [--created ISO8601]
 //! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
-//!                  [--dz MM] [--min-n N] [--shoulder-um UM]
+//!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
 //! ```
 //!
 //! Reads raw-v1 directories (`meta.json`, `frames.u16`, `aux.csv`) and nothing else:
@@ -20,7 +20,7 @@ use intuiscan_core::edges_io;
 use intuiscan_core::pipeline::{process_capture, to_rows_with, FrameEdges};
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel};
 use intuiscan_core::profile::{self, ProfileOptions};
-use intuiscan_core::raw::Capture;
+use intuiscan_core::raw::{combine_sources, Capture};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -40,6 +40,7 @@ USAGE:
                    [--thermal DATUM-DIR,DATUM-DIR[,...]]
   intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
                    [--dz MM] [--min-n N] [--shoulder-um UM]
+                   [--guideway UM/MM [--datum-z MM]]   straightness of the Z slide, e.g. 10/300
 ";
 
 struct Args {
@@ -221,6 +222,10 @@ fn cmd_replay(a: &Args) -> Res<()> {
         }
     }
     // Re-zero on a datum pin (issue #7): its two-edge mid-point gives the centerline now.
+    let mut info = edges_io::EdgesInfo {
+        source: cap.meta.source().map(String::from),
+        datum_z_mm: None,
+    };
     let rezero = match a.get("rezero") {
         None => 0.0,
         Some(d) => {
@@ -236,6 +241,10 @@ fn cmd_replay(a: &Args) -> Res<()> {
                 .ok_or(format!("--rezero {d}: no frame with two clean edges"))?;
             let th = c.thermal_offset_mm(method, t);
             let centre = a.num::<f64>("rezero-center")?.unwrap_or(0.0);
+            let z: f64 = df.iter().map(|f| f.z_mm).sum::<f64>() / df.len() as f64;
+            info.datum_z_mm = z.is_finite().then_some(z);
+            // The datum pin takes part in every X: a simulated one makes the edges simulated.
+            info.source = combine_sources([info.source.as_deref(), dc.meta.source()]);
             let off = mid - if th.is_finite() { th } else { 0.0 } - centre;
             eprintln!(
                 "replay: re-zero on {d}: mid-point {mid:.5} mm over {nf} frames, offset {:.2} um",
@@ -245,7 +254,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
         }
     };
     let rows = to_rows_with(&frames, calib.as_ref(), method, rezero);
-    std::fs::write(out, edges_io::encode(&rows)).map_err(|e| format!("{out}: {e}"))?;
+    std::fs::write(out, edges_io::encode_with(&rows, &info)).map_err(|e| format!("{out}: {e}"))?;
     let n_edges: usize = frames.iter().map(|f| f.edges.len()).sum();
     eprintln!(
         "replay: {} frames, {} edges -> {out} (method {})",
@@ -392,6 +401,10 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
         &created,
         warns,
     )?;
+    let mut sources: Vec<Option<String>> = items
+        .iter()
+        .map(|it| it.cap.meta.source().map(String::from))
+        .collect();
     if let Some(list) = a.get("thermal") {
         // Thermal step (issue #7): one datum pin at two or more head temperatures.
         let mut steps = Vec::new();
@@ -399,6 +412,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             let dir = Path::new(d);
             let (cap, w) = load(dir)?;
             warns_print(d, &w);
+            sources.push(cap.meta.source().map(String::from));
             let mut cw = Vec::new();
             let (mut corr, _) = corrector_for(dir, &cap, a.get("dark"), a.get("flat"), &mut cw)?;
             warns_print(d, &cw);
@@ -434,6 +448,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             }
         }
     }
+    cal.source = combine_sources(sources.iter().map(|s| s.as_deref()));
     std::fs::write(out, cal.to_json()).map_err(|e| format!("{out}: {e}"))?;
     eprintln!(
         "calibrate: {} captures -> {out} (id {}, methods: {})",
@@ -456,7 +471,9 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
 fn cmd_profile(a: &Args) -> Res<()> {
     let f = a.pos.first().ok_or("profile: edges.csv required")?;
     let out = a.need("out")?;
-    let rows = edges_io::parse(&std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?)?;
+    let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
+    let rows = edges_io::parse(&text)?;
+    let info = edges_io::parse_info(&text)?;
     let calib = match a.get("calib") {
         Some(p) => Some(Calibration::parse(
             &std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
@@ -473,12 +490,21 @@ fn cmd_profile(a: &Args) -> Res<()> {
     if let Some(v) = a.num("shoulder-um")? {
         o.shoulder_um = v;
     }
+    if let Some(s) = a.get("guideway") {
+        let v = s.split_once('/').and_then(|(t, l)| {
+            Some((t.trim().parse::<f64>().ok()?, l.trim().parse::<f64>().ok()?))
+        });
+        o.guideway = Some(v.ok_or(format!(
+            "--guideway: {s:?} is not UM/MM (straightness over length, e.g. 10/300)"
+        ))?);
+    }
+    o.datum_z_mm = a.num("datum-z")?;
     let method = a.method()?.unwrap_or_else(|| {
         rows.first()
             .and_then(|r| Method::parse(&r.method))
             .unwrap_or(Method::Fit)
     });
-    let p = profile::build(&rows, &o, calib.as_ref(), method)?;
+    let p = profile::build_with(&rows, &info, &o, calib.as_ref(), method)?;
     std::fs::write(out, p.to_json()).map_err(|e| format!("{out}: {e}"))?;
     eprintln!(
         "profile: {} samples, {} shoulders -> {out}",
