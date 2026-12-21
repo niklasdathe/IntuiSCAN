@@ -6,12 +6,13 @@
  "machinability": {
   "tls2v2_rx_tray": {
    "plan": {
-    "total": 34,
+    "total": 36,
     "by_kind": {
      "sharp_internal_corner (error)": 3,
-     "high_ld_ratio (warning)": 18,
+     "high_ld_ratio (warning)": 19,
      "small_internal_radius (warning)": 4,
-     "undercut (error)": 9
+     "undercut (error)": 9,
+     "thin_wall (warning)": 1
     },
     "shadows_checked": true,
     "required_tools_mm": [
@@ -30,38 +31,38 @@
      ],
      [
       1.5,
-      1,
-      2.7
+      2,
+      3.2
      ],
      [
       2.0,
       1,
-      2.4
+      3.0
      ],
      [
       2.25,
-      5,
-      2.7
+      1,
+      0.7
      ],
      [
       2.5,
-      8,
+      3,
       8.2
      ],
      [
       2.75,
-      4,
+      9,
       1.7
      ],
      [
       3.0,
-      25,
-      6.3
+      29,
+      6.8
      ],
      [
       3.25,
-      3,
-      1.8
+      1,
+      6.3
      ],
      [
       3.5,
@@ -70,23 +71,23 @@
      ],
      [
       3.75,
-      16,
+      11,
       4.2
      ],
      [
       4.0,
-      55,
+      58,
       5.1
      ],
      [
       5.0,
       1,
-      0.8
+      0.6
      ],
      [
       6.0,
       4,
-      0.7
+      0.5
      ],
      [
       7.57,
@@ -100,7 +101,7 @@
       "at": [
        62.4,
        37.9,
-       19.5
+       20.5
       ],
       "measured": 0.0,
       "ratio": null
@@ -128,22 +129,22 @@
      {
       "kind": "high_ld_ratio",
       "at": [
-       94.3,
-       66.0,
+       94.1,
+       64.4,
        -20.5
       ],
-      "measured": 41.00000000000001,
-      "ratio": 5.12500000000003
+      "measured": 41.000000000000014,
+      "ratio": 5.124999999999985
      },
      {
       "kind": "high_ld_ratio",
       "at": [
-       99.4,
-       67.6,
-       -20.5
+       99.8,
+       66.7,
+       20.5
       ],
-      "measured": 41.0,
-      "ratio": 5.12500000000006
+      "measured": 41.00000000000002,
+      "ratio": 5.124999999999982
      },
      {
       "kind": "high_ld_ratio",
@@ -152,58 +153,78 @@
        80.0,
        -20.5
       ],
-      "measured": 41.0,
-      "ratio": 5.124999999999999
+      "measured": 41.00000000000001,
+      "ratio": 5.124999999999975
      },
      {
       "kind": "high_ld_ratio",
       "at": [
-       106.2,
-       94.4,
-       -20.5
-      ],
-      "measured": 41.000000000000014,
-      "ratio": 5.124999999999962
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       97.7,
-       95.1,
-       -20.5
-      ],
-      "measured": 41.000000000000014,
-      "ratio": 5.125000000000027
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       83.7,
-       83.6,
+       108.0,
+       94.3,
        20.5
       ],
-      "measured": 41.0,
-      "ratio": 8.199999999999974
+      "measured": 41.00000000000002,
+      "ratio": 5.857142857142755
      },
      {
       "kind": "high_ld_ratio",
       "at": [
+       98.6,
+       101.4,
+       -20.5
+      ],
+      "measured": 41.0,
+      "ratio": 6.833333333333263
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       95.3,
+       101.6,
+       -20.5
+      ],
+      "measured": 41.0,
+      "ratio": 8.200000000000143
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       93.8,
+       99.0,
+       20.5
+      ],
+      "measured": 41.00000000000002,
+      "ratio": 6.3076923076924345
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       83.8,
        83.1,
-       79.9,
        -20.5
       ],
       "measured": 41.00000000000001,
-      "ratio": 5.125000000000036
+      "ratio": 8.2
      },
      {
       "kind": "high_ld_ratio",
       "at": [
-       91.1,
-       67.3,
+       83.0,
+       80.1,
+       20.5
+      ],
+      "measured": 41.00000000000001,
+      "ratio": 6.83333333333335
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       90.8,
+       66.2,
        20.5
       ],
       "measured": 41.000000000000014,
-      "ratio": 5.857142857143075
+      "ratio": 5.124999999999926
      },
      {
       "kind": "small_internal_radius",
@@ -224,16 +245,6 @@
       ],
       "measured": 1.25,
       "ratio": null
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       116.8,
-       48.0,
-       -8.0
-      ],
-      "measured": 37.65000000000001,
-      "ratio": 6.27499999999993
      },
      {
       "kind": "high_ld_ratio",
@@ -349,7 +360,7 @@
       "kind": "undercut",
       "at": [
        124.1,
-       242.9,
+       241.9,
        2.5
       ],
       "measured": null,
@@ -408,7 +419,7 @@
      {
       "kind": "undercut",
       "at": [
-       135.8,
+       135.9,
        30.9,
        9.9
       ],
@@ -434,94 +445,27 @@
       ],
       "measured": null,
       "ratio": null
+     },
+     {
+      "kind": "thin_wall",
+      "at": [
+       111.4,
+       111.4,
+       -7.7
+      ],
+      "measured": 1.4999999999999938,
+      "ratio": null
      }
     ]
    },
    "3p2": {
-    "total": 72,
+    "total": 75,
     "by_kind": {
-     "sharp_internal_corner (error)": 46,
-     "high_ld_ratio (warning)": 18,
+     "sharp_internal_corner (error)": 47,
+     "high_ld_ratio (warning)": 19,
      "small_internal_radius (warning)": 4,
-     "undercut (error)": 4
-    },
-    "shadows_checked": false,
-    "required_tools_mm": [
-     2.0,
-     4.0,
-     6.0,
-     8.0,
-     10.0
-    ],
-    "radii": [
-     [
-      1.25,
-      4,
-      1.2
-     ],
-     [
-      2.0,
-      1,
-      2.4
-     ],
-     [
-      2.25,
-      5,
-      2.7
-     ],
-     [
-      2.5,
-      8,
-      8.2
-     ],
-     [
-      2.75,
-      1,
-      1.7
-     ],
-     [
-      3.0,
-      25,
-      6.3
-     ],
-     [
-      3.25,
-      3,
-      1.8
-     ],
-     [
-      3.5,
-      4,
-      5.9
-     ],
-     [
-      3.75,
-      16,
-      4.2
-     ],
-     [
-      4.0,
-      40,
-      5.1
-     ],
-     [
-      7.57,
-      21,
-      0.1
-     ]
-    ],
-    "issues": null
-   }
-  },
-  "tls2v2_rx_cover": {
-   "plan": {
-    "total": 24,
-    "by_kind": {
-     "sharp_internal_corner (error)": 3,
-     "high_ld_ratio (warning)": 10,
-     "small_internal_radius (warning)": 4,
-     "undercut (error)": 5,
-     "thin_wall (warning)": 2
+     "undercut (error)": 4,
+     "thin_wall (warning)": 1
     },
     "shadows_checked": true,
     "required_tools_mm": [
@@ -541,57 +485,145 @@
      [
       1.5,
       1,
-      2.7
+      3.2
+     ],
+     [
+      2.0,
+      1,
+      3.0
      ],
      [
       2.25,
-      3,
-      1.1
+      1,
+      0.7
      ],
      [
       2.5,
-      7,
-      1.0
+      3,
+      8.2
      ],
      [
       2.75,
-      3,
-      1.5
+      6,
+      1.7
      ],
      [
       3.0,
-      26,
-      6.3
+      29,
+      6.8
      ],
      [
       3.25,
       1,
-      0.8
+      6.3
      ],
      [
       3.5,
-      3,
-      0.7
+      4,
+      5.9
      ],
      [
       3.75,
-      17,
+      11,
       4.2
      ],
      [
       4.0,
-      53,
+      43,
+      5.1
+     ],
+     [
+      7.57,
+      21,
+      0.1
+     ]
+    ],
+    "issues": null
+   }
+  },
+  "tls2v2_rx_cover": {
+   "plan": {
+    "total": 20,
+    "by_kind": {
+     "sharp_internal_corner (error)": 3,
+     "high_ld_ratio (warning)": 8,
+     "small_internal_radius (warning)": 4,
+     "undercut (error)": 5
+    },
+    "shadows_checked": true,
+    "required_tools_mm": [
+     2.0,
+     3.0,
+     4.0,
+     6.0,
+     8.0,
+     10.0
+    ],
+    "radii": [
+     [
+      1.25,
+      4,
+      1.2
+     ],
+     [
+      1.5,
+      1,
+      2.0
+     ],
+     [
+      2.0,
+      1,
+      0.8
+     ],
+     [
+      2.25,
+      1,
+      0.7
+     ],
+     [
+      2.5,
+      2,
+      0.6
+     ],
+     [
+      2.75,
+      9,
+      1.1
+     ],
+     [
+      3.0,
+      27,
+      6.3
+     ],
+     [
+      3.25,
+      2,
+      1.0
+     ],
+     [
+      3.5,
+      3,
+      0.9
+     ],
+     [
+      3.75,
+      12,
+      4.2
+     ],
+     [
+      4.0,
+      56,
       4.9
      ],
      [
       5.0,
       1,
-      0.8
+      0.6
      ],
      [
       6.0,
       4,
-      0.7
+      0.5
      ]
     ],
     "issues": [
@@ -620,50 +652,10 @@
       "at": [
        62.4,
        37.9,
-       27.5
+       26.5
       ],
       "measured": 0.0,
       "ratio": null
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       75.5,
-       56.0,
-       55.0
-      ],
-      "measured": 37.65000000000002,
-      "ratio": 6.274999999999996
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       75.5,
-       48.0,
-       55.0
-      ],
-      "measured": 37.65000000000002,
-      "ratio": 6.274999999999996
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       90.1,
-       48.0,
-       55.0
-      ],
-      "measured": 37.65000000000002,
-      "ratio": 6.274999999999996
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       98.2,
-       56.0,
-       55.0
-      ],
-      "measured": 37.65000000000003,
-      "ratio": 6.275000000000063
      },
      {
       "kind": "high_ld_ratio",
@@ -678,22 +670,62 @@
      {
       "kind": "high_ld_ratio",
       "at": [
-       116.8,
+       90.1,
        48.0,
        55.0
       ],
-      "measured": 37.65000000000003,
-      "ratio": 6.274999999999933
+      "measured": 37.65000000000002,
+      "ratio": 6.274999999999996
      },
      {
       "kind": "high_ld_ratio",
       "at": [
-       116.7,
+       75.5,
+       48.0,
+       55.0
+      ],
+      "measured": 37.65000000000002,
+      "ratio": 6.274999999999996
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       75.5,
+       56.0,
+       55.0
+      ],
+      "measured": 37.65000000000002,
+      "ratio": 6.274999999999996
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       88.7,
+       59.8,
+       61.1
+      ],
+      "measured": 37.650000000000006,
+      "ratio": 6.274999999999993
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       90.0,
        55.8,
        55.0
       ],
+      "measured": 37.65000000000002,
+      "ratio": 6.274999999999996
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       98.2,
+       56.0,
+       55.0
+      ],
       "measured": 37.65000000000003,
-      "ratio": 6.274999999999932
+      "ratio": 6.275000000000063
      },
      {
       "kind": "high_ld_ratio",
@@ -746,26 +778,6 @@
       "ratio": null
      },
      {
-      "kind": "high_ld_ratio",
-      "at": [
-       90.0,
-       55.8,
-       55.0
-      ],
-      "measured": 37.65000000000002,
-      "ratio": 6.274999999999996
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       88.7,
-       59.8,
-       61.1
-      ],
-      "measured": 37.650000000000006,
-      "ratio": 6.274999999999993
-     },
-     {
       "kind": "undercut",
       "at": [
        67.5,
@@ -814,38 +826,17 @@
       ],
       "measured": null,
       "ratio": null
-     },
-     {
-      "kind": "thin_wall",
-      "at": [
-       97.8,
-       31.8,
-       30.8
-      ],
-      "measured": 1.4999999999999964,
-      "ratio": null
-     },
-     {
-      "kind": "thin_wall",
-      "at": [
-       96.7,
-       231.3,
-       30.8
-      ],
-      "measured": 1.4999999999999964,
-      "ratio": null
      }
     ]
    },
    "3p2": {
-    "total": 17,
+    "total": 13,
     "by_kind": {
-     "high_ld_ratio (warning)": 10,
+     "high_ld_ratio (warning)": 8,
      "small_internal_radius (warning)": 4,
-     "undercut (error)": 1,
-     "thin_wall (warning)": 2
+     "undercut (error)": 1
     },
-    "shadows_checked": false,
+    "shadows_checked": true,
     "required_tools_mm": [
      2.0,
      4.0,
@@ -860,38 +851,48 @@
       1.2
      ],
      [
-      2.25,
-      3,
-      1.1
-     ],
-     [
-      2.5,
-      7,
-      1.0
-     ],
-     [
-      3.0,
-      26,
-      6.3
-     ],
-     [
-      3.25,
+      2.0,
       1,
       0.8
      ],
      [
-      3.5,
-      3,
+      2.25,
+      1,
       0.7
      ],
      [
+      2.5,
+      2,
+      0.6
+     ],
+     [
+      2.75,
+      6,
+      0.5
+     ],
+     [
+      3.0,
+      27,
+      6.3
+     ],
+     [
+      3.25,
+      2,
+      1.0
+     ],
+     [
+      3.5,
+      3,
+      0.9
+     ],
+     [
       3.75,
-      17,
+      12,
       4.2
      ],
      [
       4.0,
-      37,
+      40,
       4.9
      ]
     ],
@@ -900,10 +901,10 @@
   },
   "tls2v2_tx_tray": {
    "plan": {
-    "total": 24,
+    "total": 25,
     "by_kind": {
      "sharp_internal_corner (error)": 3,
-     "high_ld_ratio (warning)": 12,
+     "high_ld_ratio (warning)": 13,
      "undercut (error)": 9
     },
     "shadows_checked": true,
@@ -919,31 +920,31 @@
      [
       1.75,
       1,
-      2.3
+      1.7
      ],
      [
       2.0,
       1,
-      1.5
+      10.3
      ],
      [
       2.25,
-      2,
+      5,
       9.1
      ],
      [
       2.5,
-      1,
-      1.6
+      2,
+      1.2
      ],
      [
       2.75,
-      4,
-      7.5
+      3,
+      1.1
      ],
      [
       3.0,
-      6,
+      9,
       6.3
      ],
      [
@@ -953,8 +954,8 @@
      ],
      [
       3.5,
-      4,
-      5.9
+      2,
+      1.0
      ],
      [
       3.75,
@@ -963,18 +964,18 @@
      ],
      [
       4.0,
-      25,
+      29,
       5.1
      ],
      [
       5.0,
       2,
-      0.8
+      0.6
      ],
      [
       6.0,
       2,
-      0.7
+      0.5
      ],
      [
       7.57,
@@ -1016,22 +1017,22 @@
      {
       "kind": "high_ld_ratio",
       "at": [
-       -79.5,
-       78.7,
-       20.5
+       -79.7,
+       78.9,
+       -20.5
       ],
       "measured": 41.0,
-      "ratio": 5.857142857142811
+      "ratio": 5.12500000000005
      },
      {
       "kind": "high_ld_ratio",
       "at": [
        -77.2,
        76.9,
-       20.5
+       -20.5
       ],
-      "measured": 41.0,
-      "ratio": 6.307692307692281
+      "measured": 41.00000000000001,
+      "ratio": 6.307692307692123
      },
      {
       "kind": "high_ld_ratio",
@@ -1046,32 +1047,42 @@
      {
       "kind": "high_ld_ratio",
       "at": [
-       -63.8,
-       82.5,
+       -63.7,
+       82.6,
        -20.5
       ],
       "measured": 41.0,
-      "ratio": 5.12500000000004
+      "ratio": 5.12500000000006
      },
      {
       "kind": "high_ld_ratio",
       "at": [
        -76.0,
-       92.8,
+       93.6,
        -20.5
       ],
       "measured": 41.0,
-      "ratio": 5.125000000000009
+      "ratio": 5.125000000000017
      },
      {
       "kind": "high_ld_ratio",
       "at": [
-       -83.4,
-       91.7,
+       -84.6,
+       93.8,
        -20.5
       ],
       "measured": 41.0,
-      "ratio": 7.45454545454548
+      "ratio": 9.1111111111111
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       -85.8,
+       91.4,
+       20.5
+      ],
+      "measured": 41.000000000000014,
+      "ratio": 10.249999999999948
      },
      {
       "kind": "high_ld_ratio",
@@ -1197,7 +1208,7 @@
       "kind": "undercut",
       "at": [
        -123.1,
-       44.6,
+       44.5,
        9.9
       ],
       "measured": null,
@@ -1226,13 +1237,13 @@
     ]
    },
    "3p2": {
-    "total": 23,
+    "total": 24,
     "by_kind": {
      "sharp_internal_corner (error)": 7,
-     "high_ld_ratio (warning)": 12,
+     "high_ld_ratio (warning)": 13,
      "undercut (error)": 4
     },
-    "shadows_checked": true,
+    "shadows_checked": false,
     "required_tools_mm": [
      2.0,
      4.0,
@@ -1244,21 +1255,26 @@
      [
       2.0,
       1,
-      1.5
+      10.3
      ],
      [
       2.25,
-      2,
+      5,
       9.1
      ],
      [
+      2.5,
+      1,
+      0.6
+     ],
+     [
       2.75,
-      2,
-      7.5
+      1,
+      1.1
      ],
      [
       3.0,
-      6,
+      9,
       6.3
      ],
      [
@@ -1268,8 +1284,8 @@
      ],
      [
       3.5,
-      4,
-      5.9
+      2,
+      1.0
      ],
      [
       3.75,
@@ -1278,7 +1294,7 @@
      ],
      [
       4.0,
-      19,
+      23,
       5.1
      ],
      [
@@ -1310,57 +1326,57 @@
      [
       1.75,
       1,
-      2.3
+      1.7
+     ],
+     [
+      2.0,
+      1,
+      0.8
      ],
      [
       2.25,
       2,
-      1.2
+      0.7
      ],
      [
       2.5,
-      1,
-      1.6
+      2,
+      1.2
      ],
      [
       2.75,
-      3,
-      1.5
+      2,
+      1.1
      ],
      [
       3.0,
-      6,
+      8,
       6.3
      ],
      [
       3.25,
       1,
-      0.8
-     ],
-     [
-      3.5,
-      1,
-      0.7
+      0.5
      ],
      [
       3.75,
-      4,
+      5,
       4.2
      ],
      [
       4.0,
-      25,
+      29,
       3.9
      ],
      [
       5.0,
       2,
-      0.8
+      0.6
      ],
      [
       6.0,
       2,
-      0.7
+      0.5
      ]
     ],
     "issues": [
@@ -1389,7 +1405,7 @@
       "at": [
        -61.5,
        69.2,
-       27.5
+       26.5
       ],
       "measured": 0.0,
       "ratio": null
@@ -1398,7 +1414,7 @@
       "kind": "sharp_internal_corner",
       "at": [
        -74.0,
-       65.2,
+       64.7,
        61.8
       ],
       "measured": 0.0,
@@ -1408,8 +1424,8 @@
       "kind": "sharp_internal_corner",
       "at": [
        -74.0,
-       38.9,
-       48.6
+       39.4,
+       47.6
       ],
       "measured": 0.0,
       "ratio": null
@@ -1532,7 +1548,7 @@
      "high_ld_ratio (warning)": 6,
      "undercut (error)": 1
     },
-    "shadows_checked": false,
+    "shadows_checked": true,
     "required_tools_mm": [
      4.0,
      6.0,
@@ -1541,38 +1557,38 @@
     ],
     "radii": [
      [
-      2.25,
-      2,
-      1.2
+      2.0,
+      1,
+      0.8
      ],
      [
-      2.75,
+      2.25,
+      2,
+      0.7
+     ],
+     [
+      2.5,
       1,
-      0.9
+      0.6
      ],
      [
       3.0,
-      6,
+      8,
       6.3
      ],
      [
       3.25,
       1,
-      0.8
-     ],
-     [
-      3.5,
-      1,
-      0.7
+      0.5
      ],
      [
       3.75,
-      4,
+      5,
       4.2
      ],
      [
       4.0,
-      20,
+      24,
       3.9
      ]
     ],
@@ -1584,16 +1600,10 @@
   "rx": {
    "outline_mm2": 16066.33,
    "outline_min_r": 1.5,
-   "counterbores": [
-    [
-     155.97716446627535,
-     -7.778174593052022,
-     34.5
-    ]
-   ],
+   "counterbores": [],
    "lightening_cm3": {
-    "T": 31.8,
-    "C": 12.7
+    "T": 31.1,
+    "C": 9.7
    },
    "ports": [
     [
@@ -1618,8 +1628,8 @@
     ]
    ],
    "lightening_cm3": {
-    "T": 13.2,
-    "C": 16.4
+    "T": 14.4,
+    "C": 15.8
    },
    "ports": [
     [
@@ -1665,10 +1675,10 @@
     "family": "dowel_pin",
     "length": 12.0,
     "occurrences": [
-     680,
-     684,
-     889,
-     893
+     689,
+     693,
+     898,
+     902
     ],
     "size": "4",
     "thread": "cosmetic"
@@ -1678,10 +1688,10 @@
     "family": "set_screw",
     "length": 12.0,
     "occurrences": [
-     465,
-     479,
-     752,
-     766
+     474,
+     488,
+     761,
+     775
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1691,10 +1701,10 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     522,
-     530,
-     538,
-     546
+     531,
+     539,
+     547,
+     555
     ],
     "size": "M2.5",
     "thread": "cosmetic"
@@ -1704,18 +1714,18 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     423,
-     430,
-     437,
-     444,
-     490,
-     501,
-     710,
-     717,
-     724,
-     731,
-     777,
-     788
+     432,
+     439,
+     446,
+     453,
+     499,
+     510,
+     719,
+     726,
+     733,
+     740,
+     786,
+     797
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1725,45 +1735,54 @@
     "family": "socket_head_cap_screw",
     "length": 8.0,
     "occurrences": [
-     508,
-     515
+     517,
+     524
     ],
     "size": "M3",
     "thread": "cosmetic"
    },
    {
-    "count": 28,
+    "count": 22,
+    "family": "socket_head_cap_screw",
+    "length": 12.0,
+    "occurrences": [
+     585,
+     593,
+     601,
+     609,
+     617,
+     625,
+     633,
+     641,
+     649,
+     657,
+     665,
+     673,
+     681,
+     826,
+     834,
+     842,
+     850,
+     858,
+     866,
+     874,
+     882,
+     890
+    ],
+    "size": "M3",
+    "thread": "cosmetic"
+   },
+   {
+    "count": 6,
     "family": "socket_head_cap_screw",
     "length": 16.0,
     "occurrences": [
-     451,
-     458,
-     472,
-     576,
-     584,
-     592,
-     600,
-     608,
-     616,
-     624,
-     632,
-     640,
-     648,
-     656,
-     664,
-     672,
-     738,
-     745,
-     759,
-     817,
-     825,
-     833,
-     841,
-     849,
-     857,
-     865,
-     873,
-     881
+     460,
+     467,
+     481,
+     747,
+     754,
+     768
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -1773,10 +1792,10 @@
     "family": "socket_head_cap_screw",
     "length": 12.0,
     "occurrences": [
-     558,
-     569,
-     799,
-     810
+     567,
+     578,
+     808,
+     819
     ],
     "size": "M4",
     "thread": "cosmetic"
@@ -1786,17 +1805,17 @@
     "family": "socket_head_cap_screw",
     "length": 20.0,
     "occurrences": [
-     692,
-     703,
-     901,
-     912
+     701,
+     712,
+     910,
+     921
     ],
     "size": "M5",
     "thread": "cosmetic"
    }
   ],
   "total_fasteners": 62,
-  "unique_skus": 8
+  "unique_skus": 9
  },
  "holes": [
   {
@@ -1818,7 +1837,7 @@
    "depth": 7.0,
    "through": false,
    "thread": "M3",
-   "quantity": 2
+   "quantity": 9
   },
   {
    "diameter": 6.0,
@@ -1864,17 +1883,10 @@
   },
   {
    "diameter": 2.5,
-   "depth": 8.0,
+   "depth": 6.0,
    "through": true,
    "thread": "M3",
    "quantity": 15
-  },
-  {
-   "diameter": 2.5,
-   "depth": 9.0,
-   "through": false,
-   "thread": "M3",
-   "quantity": 7
   },
   {
    "diameter": 4.2,
@@ -1885,10 +1897,17 @@
   },
   {
    "diameter": 4.0,
-   "depth": 6.5,
-   "through": false,
+   "depth": 6.0,
+   "through": true,
    "thread": null,
    "quantity": 8
+  },
+  {
+   "diameter": 6.0,
+   "depth": 37.65,
+   "through": false,
+   "thread": null,
+   "quantity": 3
   },
   {
    "diameter": 3.3,
@@ -1899,49 +1918,49 @@
   },
   {
    "diameter": 10.5,
-   "depth": 4.0,
+   "depth": 3.0,
    "through": true,
    "thread": "M12x1.5",
    "quantity": 2
   },
   {
-   "diameter": 2.5,
-   "depth": 9.737588,
-   "through": true,
-   "thread": "M3",
-   "quantity": 2
-  },
-  {
    "diameter": 3.4,
-   "depth": 9.742002,
-   "through": true,
-   "thread": null,
-   "quantity": 2
-  },
-  {
-   "diameter": 3.4,
-   "depth": 9.908753,
+   "depth": 9.752998,
    "through": true,
    "thread": null,
    "quantity": 2
   },
   {
    "diameter": 2.5,
-   "depth": 9.904339,
+   "depth": 9.748606,
    "through": true,
    "thread": "M3",
    "quantity": 2
   },
   {
    "diameter": 3.4,
-   "depth": 8.0,
+   "depth": 9.918951,
+   "through": true,
+   "thread": null,
+   "quantity": 2
+  },
+  {
+   "diameter": 2.5,
+   "depth": 9.914559,
+   "through": true,
+   "thread": "M3",
+   "quantity": 2
+  },
+  {
+   "diameter": 3.4,
+   "depth": 6.0,
    "through": true,
    "thread": null,
    "quantity": 22
   },
   {
    "diameter": 3.4,
-   "depth": 9.825377,
+   "depth": 9.835975,
    "through": true,
    "thread": null,
    "quantity": 2
@@ -2135,14 +2154,9 @@
  ],
  "near_sweep": [
   {
-   "a": "tls2v2_rx_tray",
-   "b": "lathe_Spindle125_50_45_Z-62",
-   "d": 4.16
-  },
-  {
    "a": "tls2v2_tx_tray",
    "b": "lathe_Spindle125_50_45_Z-62",
-   "d": 4.25
+   "d": 4.29
   },
   {
    "a": "tls2v2_bezel_rx",
@@ -2153,6 +2167,11 @@
    "a": "tls2v2_bezel_tx",
    "b": "lathe_Spindle125_50_45_Z-62",
    "d": 4.35
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "lathe_Spindle125_50_45_Z-62",
+   "d": 4.52
   },
   {
    "a": "tls2v2_tx_cover",
@@ -2343,7 +2362,7 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "receiver tray: pockets from the parting face; outside follows the pockets (2nd setup from the bottom); 45 deg face: mirror screws; bolts to the saddle bracket through the low tab (2 x M5)",
-   "volume_cm3": 255.7,
+   "volume_cm3": 228.7,
    "size_mm": [
     226.6,
     107.4,
@@ -2354,7 +2373,7 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "receiver cover: mirror image of the tray pockets; 13 x M3 on bosses + 2 dowels",
-   "volume_cm3": 198.2,
+   "volume_cm3": 167.1,
    "size_mm": [
     226.6,
     107.4,
@@ -2519,7 +2538,7 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "illuminator tray: as the receiver tray; LED heatsink inside the sealed bay, cable gland in the end wall",
-   "volume_cm3": 181.6,
+   "volume_cm3": 164.6,
    "size_mm": [
     158.0,
     80.0,
@@ -2530,7 +2549,7 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "illuminator cover: mirror image of the tray pockets; 9 x M3 on bosses + 2 dowels",
-   "volume_cm3": 119.8,
+   "volume_cm3": 100.5,
    "size_mm": [
     158.0,
     80.0,
@@ -2561,31 +2580,31 @@
   },
   "tls2v2_bracket_pos": {
    "kind": "machined",
-   "material": "aluminium 5083 plate 10 mm + 8 mm spacer",
-   "notes": "TLS-1 saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below)",
-   "volume_cm3": 61.3,
+   "material": "aluminium 6082, milled from one block",
+   "notes": "saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below); 30-50 mm tapered post with two windows and a diagonal (issue #76)",
+   "volume_cm3": 135.5,
    "size_mm": [
     139.5,
     75.0,
-    32.0
+    70.0
    ]
   },
   "tls2v2_bracket_neg": {
    "kind": "machined",
-   "material": "aluminium 5083 plate 10 mm + 8 mm spacer",
-   "notes": "TLS-1 saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below)",
-   "volume_cm3": 66.5,
+   "material": "aluminium 6082, milled from one block",
+   "notes": "saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below); 20 mm post (issue #76)",
+   "volume_cm3": 99.4,
    "size_mm": [
     139.5,
     75.0,
-    50.0
+    58.0
    ]
   }
  },
- "printed_volume_cm3": 830.4,
+ "printed_volume_cm3": 736.0,
  "mass_g_estimate": {
-  "petg_print": 475,
-  "aluminium": 2242,
+  "petg_print": 421,
+  "aluminium": 1987,
   "note": "printed/machined parts only; PETG 1.27 g/cm3 x 0.45 fill (assumed), aluminium 2.70 g/cm3"
  },
  "parts_over_print_bed": [],
@@ -2609,7 +2628,8 @@
   "dowel_pin 4 x 12": 4,
   "set_screw M3 x 12": 4,
   "socket_head_cap_screw M2.5 x 6": 4,
-  "socket_head_cap_screw M3 x 16": 28,
+  "socket_head_cap_screw M3 x 12": 22,
+  "socket_head_cap_screw M3 x 16": 6,
   "socket_head_cap_screw M3 x 6": 12,
   "socket_head_cap_screw M3 x 8": 2,
   "socket_head_cap_screw M4 x 12": 4,
@@ -2655,10 +2675,10 @@
     "stock_mm": [
      146,
      81,
-     35
+     80
     ],
-    "kg": 1.11,
-    "eur": 13.4
+    "kg": 2.55,
+    "eur": 30.5
    },
    {
     "part": "tls2v2_col_spacer",
@@ -2761,8 +2781,8 @@
     "eur": 20.6
    }
   ],
-  "kg": 14.03,
-  "eur": 169,
+  "kg": 15.47,
+  "eur": 186,
   "note": "6082 plate at EUR 12/kg cut to size (assumption, not a quote); machining not included"
  }
 }
