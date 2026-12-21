@@ -129,8 +129,8 @@ tls2v2:
   mirror_mm:             {value: [56.0, 25.0, 3.0], tag: calculated, note: "height (radial) x length along the 45 deg line x thickness; tx cone at its fold needs 49 mm of height for the +-31 mm field, a 16 mm strip beam 22.6 mm along the line"}
   fold_rx_y_mm:          {value: 136.0, tag: calculated, note: "mirror end 2.8 mm behind the L1 holder (x 124.35)"}
   fold_tx_y_mm:          {value: -102.0, tag: calculated, note: "mirror end 2.2 mm behind the collimator holder (x -91)"}
-  tray_bottom_z_mm:      {value: -22.0, tag: calculated, note: "v2.1: tray underside; lens pockets end at -14.2, so 7.8 mm floor"}
-  cover_top_z_mm:        {value: 67.5, tag: calculated, note: "v2.1: cover top; 6 mm roof over the D75 strips"}
+  tray_bottom_z_mm:      {value: -20.5, tag: calculated, note: "v2.2 (tray 44 mm, cover 42 mm: both from 45 mm plate): bay floors (6 mm, tapped M4 through) and the bracket tab underside; elsewhere the tray ends 3 mm under each pocket"}
+  cover_top_z_mm:        {value: 64.7, tag: calculated, note: "v2.2: highest cover face (3 mm roof over the D75 strips); the cover steps down over shallower pockets"}
   channel_half_mm:       {value: 31.5, tag: calculated, note: "beam channel half height: field +-30.25 + 1.25"}
   pocket_clear_mm:       {value: 0.15, tag: assumed, note: "pocket clearance around glass per side; 0.5 mm silicone strip takes up the Z play"}
   travel_mm:
@@ -139,5 +139,7 @@ tls2v2:
     sensor_x:            {value: 1.5, tag: calculated, note: "optics asks +-1 mm across the arm; also gives +-1.5 deg roll on the 69 mm hole pitch"}
     baffle_slit_mm:      {value: 3.0, tag: calculated, note: "Z width of the slot baffle in front of each window (optics: rays use +-0.4 mm in Z)"}
     source_focus:        {value: 5.0, tag: assumed}
+  al_plate_eur_per_kg:   {value: 12.0, tag: assumed, note: "6082 plate cut to size, Germany, incl. VAT: placeholder for the stock comparison, not a quote"}
+  ring_scan_z_mm:        {value: -88.0, tag: assumed, note: "beam plane on the spindle reference ring (issue #47): ring directly behind the D100 chuck body (back face Z -80.3 assumed), 8 mm wide, centre Z -88"}
   sweep_z_max_mm:        {value: 240.0, tag: assumed, note: "v2.1 interference sweep: beam plane from the chuck-scan pose to Z 240 in 40 mm steps (head rides on the carriage); D100 x 200 work ends at Z 203"}
   chuck_scan_z_mm:       {value: -40.0, tag: calculated, note: "beam plane 25.7 mm behind the D100 chuck body front (Z -14.3); module fronts at Z -67, 13 mm before the spindle nose"}
