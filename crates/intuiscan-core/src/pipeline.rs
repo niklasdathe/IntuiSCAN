@@ -1,7 +1,7 @@
 //! Capture → per-frame edges, and edges → edges-v1 rows (with or without calibration).
 
 use crate::calib::Calibration;
-use crate::edge::{detect, esf_samples, flags, DetectOptions, Edge, Method, Template};
+use crate::edge::{detect, esf_samples, flags, DetectOptions, Edge, EsfSample, Method, Template};
 use crate::edges_io::EdgeRow;
 use crate::preprocess::Corrector;
 use crate::raw::{aux_flags, Capture};
@@ -27,7 +27,7 @@ pub fn process_capture(
     corr: &Corrector,
     opts: &DetectOptions,
     template: Option<&Template>,
-    mut esf: Option<&mut Vec<(f64, f64)>>,
+    mut esf: Option<&mut Vec<EsfSample>>,
 ) -> Vec<FrameEdges> {
     let mut out = Vec::with_capacity(cap.frames.len());
     for (i, f) in cap.frames.iter().enumerate() {

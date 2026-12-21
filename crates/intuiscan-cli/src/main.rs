@@ -356,25 +356,10 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
         );
         per.push(m);
     }
-    // Template from the pooled ESF samples, if they cover enough phases.
+    // Template from the pooled ESF samples (if they cover enough phases), rescaled to
+    // one width with a per-position width table (issue #42).
     let o = detect_opts(noise, Method::Fit, max_edges);
-    let sigma = {
-        let w: Vec<f64> = per
-            .iter()
-            .flat_map(|m| {
-                m[&Method::Fit]
-                    .iter()
-                    .flat_map(|f| f.edges.iter().map(|e| e.width_px))
-            })
-            .filter(|v| v.is_finite())
-            .collect();
-        if w.is_empty() {
-            f64::NAN
-        } else {
-            intuiscan_core::math::median(&w)
-        }
-    };
-    let template = Template::from_samples(&esf, o.window(), 0.1, sigma, esf.len());
+    let template = Template::build(&esf, o.window(), 0.1);
     if let Some(t) = &template {
         for (it, m) in items.iter().zip(per.iter_mut()) {
             let ot = detect_opts(noise, Method::Tpl, max_edges);

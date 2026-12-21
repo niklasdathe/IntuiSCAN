@@ -23,7 +23,8 @@
 //!    Kay, Fundamentals of Statistical Signal Processing Vol. 1, §3.9 for the bound).
 
 use crate::math::{
-    levenberg_marquardt, lstsq, median, norm_cdf, norm_cdf_integral, norm_pdf, LmOptions,
+    cholesky_solve, levenberg_marquardt, lstsq, median, norm_cdf, norm_cdf_integral, norm_pdf,
+    LmOptions,
 };
 use crate::preprocess::{Corrected, NoiseModel};
 use serde::{Deserialize, Serialize};
@@ -98,6 +99,34 @@ pub struct Template {
     pub sigma_px: f64,
     /// Number of edge samples that went into it.
     pub n_edges: usize,
+    /// Field-dependent ESF width (issue #42): erf widths `width_px[i]` (px) measured on
+    /// the calibration edges at `width_u_px[i]` (ascending). The template is stored for
+    /// width `sigma_px`; at field position u it is used stretched to the interpolated
+    /// width, `E(d · sigma_px / w(u))`. Empty: one width over the whole field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub width_u_px: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub width_px: Vec<f64>,
+}
+
+/// Knot spacing of the template P-spline (px). Assumed: a fifth of the narrowest ESF σ
+/// seen in the simulation (2.1 px) is far finer than the ESF's own detail.
+pub const TEMPLATE_KNOT_PX: f64 = 0.5;
+/// Second-difference penalty of the template P-spline, per sample per coefficient.
+/// Assumed; chosen on sim/e2e/study_tpl.py (issue #42).
+pub const TEMPLATE_LAMBDA: f64 = 1e-3;
+/// Calibration edges closer than this in u (px) are one field position of the width
+/// table (one capture's edge wanders by its run-out, < 1 px).
+pub const WIDTH_CLUSTER_PX: f64 = 5.0;
+
+/// One normalised ESF sample for template building: pixel at `d = k − u` from an edge at
+/// `u` (px) whose erf fit gave width `width` (px) and level/contrast `t = (t_k − c)/a`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EsfSample {
+    pub u: f64,
+    pub d: f64,
+    pub t: f64,
+    pub width: f64,
 }
 
 impl Template {
@@ -128,64 +157,183 @@ impl Template {
         (v, dv)
     }
 
-    /// Build a template from normalised samples `(d, t̂)` with `d = u − u₀` from erf
-    /// fits and `t̂ = (t − c)/a` (ISO 12233:2017 slanted-edge style oversampled ESF:
-    /// bin the projected samples at `step` px, average per bin).
-    pub fn from_samples(
-        samples: &[(f64, f64)],
-        half_px: f64,
-        step: f64,
-        sigma_px: f64,
-        n_edges: usize,
-    ) -> Option<Self> {
-        let nb = (2.0 * half_px / step).round() as usize + 1;
-        let d0 = -half_px;
-        let mut sum = vec![0.0; nb];
-        let mut cnt = vec![0usize; nb];
-        for &(d, t) in samples {
-            let k = ((d - d0) / step).round();
-            if k >= 0.0 && (k as usize) < nb {
-                sum[k as usize] += t;
-                cnt[k as usize] += 1;
-            }
+    /// Width scale at field position `u`: `sigma_px / w(u)` (1 without a width table).
+    pub fn scale_at(&self, u: f64) -> f64 {
+        let (us, ws) = (&self.width_u_px, &self.width_px);
+        if us.is_empty() || us.len() != ws.len() || !self.sigma_px.is_finite() {
+            return 1.0;
         }
-        let filled = cnt.iter().filter(|&&c| c > 0).count();
-        if filled < nb / 3 {
+        let w = if u <= us[0] {
+            ws[0]
+        } else if u >= us[us.len() - 1] {
+            ws[ws.len() - 1]
+        } else {
+            let r = us.partition_point(|&x| x <= u);
+            let f = (u - us[r - 1]) / (us[r] - us[r - 1]);
+            ws[r - 1] + f * (ws[r] - ws[r - 1])
+        };
+        if w > 0.0 {
+            self.sigma_px / w
+        } else {
+            1.0
+        }
+    }
+
+    /// Build a template from the ESF samples of clean erf-fitted calibration edges
+    /// (issue #42):
+    ///
+    /// * each sample's offset is rescaled to the median width, `d · σ̃ / w_edge`, so that
+    ///   edges from field positions with different blur (field curvature, 2.1–2.6 px in
+    ///   the TLS-1 simulation) add up to one shape instead of a blurred average; the
+    ///   per-position widths go into the width table (see [`Template::scale_at`]);
+    /// * the shape is a penalised cubic B-spline least-squares fit (P-spline: Eilers &
+    ///   Marx, "Flexible smoothing with B-splines and penalties", Statistical Science
+    ///   11(2), 1996, §2–3) with knots every [`TEMPLATE_KNOT_PX`] and a second-difference
+    ///   penalty, sampled every `step` px on `[−half, +half]`. Plain binning, as in the
+    ///   oversampled ESF of ISO 12233:2017 §6, inherits the uneven subpixel-phase cover
+    ///   of a calibration set (one capture covers ~0.15 px of phase) as a ripple in `E`
+    ///   that the fit then locks to.
+    ///
+    /// `None` when a knot span of the central ±3 σ̃ holds fewer than 4 samples (too few
+    /// phases to define the slope).
+    pub fn build(samples: &[EsfSample], half_px: f64, step: f64) -> Option<Self> {
+        let widths: Vec<f64> = samples
+            .iter()
+            .map(|s| s.width)
+            .filter(|w| w.is_finite() && *w > 0.0)
+            .collect();
+        if widths.is_empty() {
             return None;
         }
-        let mut esf: Vec<f64> = (0..nb)
-            .map(|k| {
-                if cnt[k] > 0 {
-                    sum[k] / cnt[k] as f64
-                } else {
-                    f64::NAN
-                }
-            })
+        let sigma = median(&widths);
+        // Width table: cluster edges by u.
+        let mut eu: Vec<(f64, f64)> = samples
+            .iter()
+            .filter(|s| s.width.is_finite() && s.width > 0.0)
+            .map(|s| (s.u, s.width))
             .collect();
-        // Fill empty bins by linear interpolation between filled neighbours.
-        let known: Vec<usize> = (0..nb).filter(|&k| cnt[k] > 0).collect();
-        for k in 0..nb {
-            if cnt[k] == 0 {
-                let r = known.partition_point(|&j| j < k);
-                esf[k] = if r == 0 {
-                    esf[known[0]]
-                } else if r == known.len() {
-                    esf[known[r - 1]]
-                } else {
-                    let (a, b) = (known[r - 1], known[r]);
-                    let f = (k - a) as f64 / (b - a) as f64;
-                    esf[a] + f * (esf[b] - esf[a])
-                };
+        eu.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        eu.dedup(); // one entry per edge (all its samples share u and width)
+        let (mut wu, mut ww) = (Vec::new(), Vec::new());
+        let mut i = 0;
+        while i < eu.len() {
+            let mut j = i + 1;
+            while j < eu.len() && eu[j].0 - eu[j - 1].0 < WIDTH_CLUSTER_PX {
+                j += 1;
+            }
+            let us: Vec<f64> = eu[i..j].iter().map(|x| x.0).collect();
+            let ws: Vec<f64> = eu[i..j].iter().map(|x| x.1).collect();
+            wu.push(median(&us));
+            ww.push(median(&ws));
+            i = j;
+        }
+        let norm: Vec<(f64, f64)> = samples
+            .iter()
+            .filter(|s| s.width.is_finite() && s.width > 0.0)
+            .map(|s| (s.d * sigma / s.width, s.t))
+            .collect();
+        let mut t = pspline_esf(
+            &norm,
+            half_px,
+            step,
+            TEMPLATE_KNOT_PX,
+            TEMPLATE_LAMBDA,
+            sigma,
+        )?;
+        t.n_edges = eu.len();
+        if wu.len() >= 2 {
+            t.width_u_px = wu;
+            t.width_px = ww;
+        }
+        Some(t)
+    }
+}
+
+/// P-spline fit of normalised samples `(d, t̂)`, see [`Template::build`].
+fn pspline_esf(
+    samples: &[(f64, f64)],
+    half_px: f64,
+    step: f64,
+    knot_px: f64,
+    lambda: f64,
+    sigma_px: f64,
+) -> Option<Template> {
+    let nseg = (2.0 * half_px / knot_px).round().max(1.0) as usize;
+    let h = 2.0 * half_px / nseg as f64;
+    let nc = nseg + 3;
+    let d0 = -half_px;
+    let basis = |d: f64| -> (usize, [f64; 4]) {
+        let x = ((d - d0) / h).clamp(0.0, nseg as f64 - 1e-12);
+        let i = x.floor() as usize;
+        let t = x - i as f64;
+        let t2 = t * t;
+        let t3 = t2 * t;
+        (
+            i,
+            [
+                (1.0 - t).powi(3) / 6.0,
+                (3.0 * t3 - 6.0 * t2 + 4.0) / 6.0,
+                (-3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0) / 6.0,
+                t3 / 6.0,
+            ],
+        )
+    };
+    let mut a = vec![0.0; nc * nc];
+    let mut b = vec![0.0; nc];
+    let mut per_span = vec![0usize; nseg];
+    let mut n = 0usize;
+    for &(d, tv) in samples {
+        if !(d >= -half_px && d <= half_px) || !tv.is_finite() {
+            continue;
+        }
+        let (i, w) = basis(d);
+        per_span[i] += 1;
+        n += 1;
+        for r in 0..4 {
+            b[i + r] += w[r] * tv;
+            for c in 0..4 {
+                a[(i + r) * nc + i + c] += w[r] * w[c];
             }
         }
-        Some(Template {
-            step_px: step,
-            d0_px: d0,
-            esf,
-            sigma_px,
-            n_edges,
-        })
     }
+    let s3 = if sigma_px.is_finite() {
+        3.0 * sigma_px
+    } else {
+        3.0
+    };
+    let central = (0..nseg).filter(|&i| {
+        let c = d0 + (i as f64 + 0.5) * h;
+        c.abs() <= s3
+    });
+    if n == 0 || central.clone().count() == 0 || central.into_iter().any(|i| per_span[i] < 4) {
+        return None;
+    }
+    let lam = lambda * n as f64 / nc as f64;
+    for j in 0..nc - 2 {
+        let dcoef = [1.0, -2.0, 1.0];
+        for r in 0..3 {
+            for c in 0..3 {
+                a[(j + r) * nc + j + c] += lam * dcoef[r] * dcoef[c];
+            }
+        }
+    }
+    let coef = cholesky_solve(&a, &b, nc)?;
+    let nb = (2.0 * half_px / step).round() as usize + 1;
+    let esf = (0..nb)
+        .map(|k| {
+            let (i, w) = basis(d0 + k as f64 * step);
+            (0..4).map(|r| w[r] * coef[i + r]).sum()
+        })
+        .collect();
+    Some(Template {
+        step_px: step,
+        d0_px: d0,
+        esf,
+        sigma_px,
+        n_edges: 0,
+        width_u_px: Vec::new(),
+        width_px: Vec::new(),
+    })
 }
 
 /// Options of the edge detector.
@@ -709,9 +857,10 @@ fn fit_single(
         Method::Tpl => {
             let tp = template.expect("template checked by caller");
             let p0 = [e.u, left, a0];
+            let k = tp.scale_at(e.u);
             let f = fit_window(t, lo..hi, &p0, weights, noise, &[0], |p, u, g| {
-                let (ev, de) = tp.eval(u - p[0]);
-                g[0] = -p[2] * de;
+                let (ev, de) = tp.eval((u - p[0]) * k);
+                g[0] = -p[2] * de * k;
                 g[1] = 1.0;
                 g[2] = ev;
                 p[1] + p[2] * ev
@@ -726,7 +875,7 @@ fn fit_single(
                 polarity: if f.p[2] >= 0.0 { 1 } else { -1 },
                 method,
                 flags: fl,
-                width_px: tp.sigma_px,
+                width_px: tp.sigma_px / k,
                 contrast: f.p[2],
                 level: f.p[1],
                 chi2_red: f.chi2_red,
@@ -810,11 +959,12 @@ fn fit_pair(
         Method::Tpl => {
             let tp = template.expect("template checked by caller");
             let p0 = [u1, u2, outside, a0];
+            let k = tp.scale_at(0.5 * (u1 + u2));
             let f = fit_window(t, lo..hi, &p0, weights, noise, &[0, 1], |p, u, g| {
-                let (e1v, d1) = tp.eval(u - p[0]);
-                let (e2v, d2) = tp.eval(u - p[1]);
-                g[0] = -p[3] * d1;
-                g[1] = p[3] * d2;
+                let (e1v, d1) = tp.eval((u - p[0]) * k);
+                let (e2v, d2) = tp.eval((u - p[1]) * k);
+                g[0] = -p[3] * d1 * k;
+                g[1] = p[3] * d2 * k;
                 g[2] = 1.0;
                 g[3] = e1v - e2v;
                 p[2] + p[3] * (e1v - e2v)
@@ -824,7 +974,7 @@ fn fit_pair(
                 &f.var_u,
                 f.chi2_red,
                 f.converged,
-                tp.sigma_px,
+                tp.sigma_px / k,
                 f.p[3],
                 f.p[2],
                 method,
@@ -960,9 +1110,9 @@ fn threshold(
     }
 }
 
-/// Collect normalised ESF samples `(u − u₀, (t − c)/a)` around a fitted erf edge for
-/// template building.
-pub fn esf_samples(t: &[f64], e: &Edge, half: f64, out: &mut Vec<(f64, f64)>) {
+/// Collect normalised ESF samples `(k − u₀, (t_k − c)/a)` around a fitted erf edge for
+/// template building ([`Template::build`]).
+pub fn esf_samples(t: &[f64], e: &Edge, half: f64, out: &mut Vec<EsfSample>) {
     let lo = (e.u_px - half).ceil().max(0.0) as usize;
     let hi = ((e.u_px + half).floor() as usize + 1).min(t.len());
     if e.contrast.abs() < 1e-9 {
@@ -970,7 +1120,12 @@ pub fn esf_samples(t: &[f64], e: &Edge, half: f64, out: &mut Vec<(f64, f64)>) {
     }
     for (k, &tv) in t.iter().enumerate().take(hi).skip(lo) {
         let d = k as f64 - e.u_px;
-        out.push((d, (tv - e.level) / e.contrast));
+        out.push(EsfSample {
+            u: e.u_px,
+            d,
+            t: (tv - e.level) / e.contrast,
+            width: e.width_px,
+        });
     }
 }
 
@@ -1262,6 +1417,8 @@ mod tests {
             esf,
             sigma_px: s,
             n_edges: 1,
+            width_u_px: Vec::new(),
+            width_px: Vec::new(),
         };
         let opts = DetectOptions {
             method: Method::Tpl,
@@ -1273,6 +1430,65 @@ mod tests {
             let es = detect(&corrected(t, None), &opts, Some(&tp), &[]);
             assert_eq!(es.len(), 1);
             assert_eq!(es[0].method, Method::Tpl);
+            assert!((es[0].u_px - u0).abs() < 0.005, "{}", es[0].u_px - u0);
+        }
+    }
+
+    #[test]
+    fn template_build_from_sparse_phases_and_varying_width() {
+        // Reference: closed form — pixel-integrated erf edges (`closed_form_edge`) at 10
+        // field positions whose σ runs linearly from 2.1 to 2.6 px (the range of the TLS-1
+        // trace, docs/sim/report.md item 9). Like a calibration capture, each position
+        // covers only ±0.07 px of subpixel phase (pin run-out over one revolution, 125
+        // frames). Issue #42: the template must match the erf ESF of the median σ to
+        // ≤ 0.003 (stretching a pixel-integrated ESF changes its variance by
+        // (1/12)(1 − σ̃²/σ²) ≤ 0.02 px², ≤ 0.001 in E), and a `tpl` fit of fresh edges
+        // between the calibration positions, at any phase, must land within 0.005 px.
+        let sig = |u: f64| 2.1 + 0.5 * (u - 100.0) / 3400.0;
+        let mut samples = Vec::new();
+        for i in 0..10 {
+            let base = 100.0 + 377.0 * i as f64 + (0.618 * i as f64).fract();
+            for f in 0..125 {
+                let u0 = base + 0.07 * (f as f64 * core::f64::consts::TAU / 125.0).sin();
+                let s = sig(base);
+                let t = closed_form_edge(3700, u0, s, 0.1, 0.8);
+                let e = Edge {
+                    u_px: u0,
+                    sigma_px: 0.0,
+                    polarity: 1,
+                    method: Method::Fit,
+                    flags: 0,
+                    width_px: s,
+                    contrast: 0.8,
+                    level: 0.1,
+                    chi2_red: 1.0,
+                    paired: false,
+                };
+                esf_samples(&t, &e, 12.0, &mut samples);
+            }
+        }
+        let tp = Template::build(&samples, 12.0, 0.1).expect("template");
+        assert_eq!(tp.width_px.len(), 10);
+        let sm = tp.sigma_px;
+        for k in 0..=240 {
+            let d = -12.0 + 0.1 * k as f64;
+            let want = erf_esf(d, 0.0, sm, true).0;
+            assert!(
+                (tp.eval(d).0 - want).abs() < 3e-3,
+                "d {d}: {} vs {want}",
+                tp.eval(d).0
+            );
+        }
+        let opts = DetectOptions {
+            method: Method::Tpl,
+            ..Default::default()
+        };
+        for k in 0..10 {
+            let u0 = 1990.0 + k as f64 / 10.0;
+            assert!((tp.sigma_px / tp.scale_at(u0) - sig(u0)).abs() < 0.01);
+            let t = closed_form_edge(3700, u0, sig(u0), 0.1, 0.8);
+            let es = detect(&corrected(t, None), &opts, Some(&tp), &[]);
+            assert_eq!(es.len(), 1);
             assert!((es[0].u_px - u0).abs() < 0.005, "{}", es[0].u_px - u0);
         }
     }
