@@ -89,7 +89,7 @@ mould:
 tls2:
   L2:
     f_element_mm:        {value: 80.0, tag: sourced, note: "K9 PCX D40 F80 (eBay item 389269425000 offers F80/F150/F200/F350, no F100)"}
-    vertex_gap_mm:       {value: 30.0, tag: calculated, note: "pair EFL 1/(2/80 - 30/6400) = 49.2 mm (thin lenses, Hecht 6.1) keeps m about -0.48"}
+    vertex_gap_mm:       {value: 18.0, tag: calculated, note: "TLS-2e (docs/optics/short-path.md): 18 mm nominal; spacers 12/14/16 recover the builds that miss the field (sim/optics/studies/short_path_spacer.py)"}
     center_thickness_mm: {value: 7.0, tag: assumed, note: "listing gives no CT; sag at r 20 is 5.2 mm, so CT 7 leaves a 1.8 mm edge"}
     clear_aperture_mm:   {value: 36.0, tag: assumed}
     diameter_mm:         {value: 40.0, tag: sourced}
@@ -127,7 +127,7 @@ tls2v2:
   strip_w40_mm:          {value: 12.0, tag: assumed, note: "L2 strips cut from D40"}
   window_mm:             {value: [76.0, 20.0, 2.0], tag: assumed, note: "radial height x Z width x thickness"}
   mirror_mm:             {value: [56.0, 25.0, 3.0], tag: calculated, note: "height (radial) x length along the 45 deg line x thickness; tx cone at its fold needs 49 mm of height for the +-31 mm field, a 16 mm strip beam 22.6 mm along the line"}
-  fold_rx_y_mm:          {value: 136.0, tag: calculated, note: "mirror end 2.8 mm behind the L1 holder (x 124.35)"}
+  fold_rx_y_mm:          {value: 128.4, tag: calculated, note: "TLS-2e: 14.6 mm behind the L1 rear vertex (113.8), as in v2.1 (docs/optics/short-path.md sec. 5)"}
   fold_tx_y_mm:          {value: -102.0, tag: calculated, note: "mirror end 2.2 mm behind the collimator holder (x -91)"}
   tray_bottom_z_mm:      {value: -20.5, tag: calculated, note: "v2.2 (tray 44 mm, cover 42 mm: both from 45 mm plate): bay floors (6 mm, tapped M4 through) and the bracket tab underside; elsewhere the tray ends 3 mm under each pocket"}
   cover_top_z_mm:        {value: 64.7, tag: calculated, note: "v2.2: highest cover face (3 mm roof over the D75 strips); the cover steps down over shallower pockets"}
@@ -140,6 +140,6 @@ tls2v2:
     baffle_slit_mm:      {value: 3.0, tag: calculated, note: "Z width of the slot baffle in front of each window (optics: rays use +-0.4 mm in Z)"}
     source_focus:        {value: 5.0, tag: assumed}
   al_plate_eur_per_kg:   {value: 12.0, tag: assumed, note: "6082 plate cut to size, Germany, incl. VAT: placeholder for the stock comparison, not a quote"}
-  ring_scan_z_mm:        {value: -88.0, tag: assumed, note: "beam plane on the spindle reference ring (issue #47): ring directly behind the D100 chuck body (back face Z -80.3 assumed), 8 mm wide, centre Z -88"}
+  ring_scan_z_mm:        {value: -20.0, tag: sourced, note: "datum band turned on the chuck rim, Z -24..-16 (docs/optics/reference-ring.md, issue #53: the head cannot reach behind the chuck)"}
   sweep_z_max_mm:        {value: 240.0, tag: assumed, note: "v2.1 interference sweep: beam plane from the chuck-scan pose to Z 240 in 40 mm steps (head rides on the carriage); D100 x 200 work ends at Z 203"}
   chuck_scan_z_mm:       {value: -40.0, tag: calculated, note: "beam plane 25.7 mm behind the D100 chuck body front (Z -14.3); module fronts at Z -67, 13 mm before the spindle nose"}

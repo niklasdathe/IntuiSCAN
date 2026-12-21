@@ -201,18 +201,18 @@
    "quantity": 22
   },
   {
-   "diameter": 4.0,
-   "depth": 6.5,
-   "through": false,
-   "thread": null,
-   "quantity": 8
-  },
-  {
    "diameter": 5.5,
    "depth": 10.0,
    "through": true,
    "thread": null,
    "quantity": 4
+  },
+  {
+   "diameter": 4.0,
+   "depth": 6.5,
+   "through": false,
+   "thread": null,
+   "quantity": 8
   },
   {
    "diameter": 2.5,
@@ -309,7 +309,7 @@
   {
    "body": "tls2v2_L1_b",
    "beam": "beam_chief",
-   "volume_mm3": 4.4,
+   "volume_mm3": 6.4,
    "intended": true
   },
   {
@@ -339,7 +339,7 @@
   {
    "body": "tls2v2_col_a",
    "beam": "beam_tx_line",
-   "volume_mm3": 1053.7,
+   "volume_mm3": 1053.6,
    "intended": true
   },
   {
@@ -376,7 +376,7 @@
  "head_vs_lathe_rest": [],
  "beam_vs_lathe_rest": [],
  "sweep_beam_plane_Z": [
-  -88.0,
+  -20.0,
   -40.0,
   0.0,
   40.0,
@@ -386,28 +386,7 @@
   200.0,
   240.0
  ],
- "head_vs_lathe_sweep": [
-  {
-   "a": "tls2v2_window_rx",
-   "b": "lathe_Spindle125_50_45_Z-88",
-   "volume_mm3": 93.18
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "lathe_Spindle125_50_45_Z-88",
-   "volume_mm3": 1019.99
-  },
-  {
-   "a": "tls2v2_window_tx",
-   "b": "lathe_Spindle125_50_45_Z-88",
-   "volume_mm3": 93.18
-  },
-  {
-   "a": "tls2v2_tx_tray",
-   "b": "lathe_Spindle125_50_45_Z-88",
-   "volume_mm3": 1019.99
-  }
- ],
+ "head_vs_lathe_sweep": [],
  "near_rest": [
   {
    "a": "tls2v2_bracket_pos",
@@ -472,43 +451,8 @@
  ],
  "near_sweep": [
   {
-   "a": "tls2v2_rx_cover",
-   "b": "lathe_Spindle125_50_45_Z-88",
-   "d": 1.94
-  },
-  {
-   "a": "tls2v2_tx_cover",
-   "b": "lathe_Spindle125_50_45_Z-88",
-   "d": 1.94
-  },
-  {
    "a": "tls2v2_rx_tray",
-   "b": "lathe_Head_Z-88",
-   "d": 7.1
-  },
-  {
-   "a": "tls2v2_rx_cover",
-   "b": "lathe_Head_Z-88",
-   "d": 7.1
-  },
-  {
-   "a": "tls2v2_tx_tray",
-   "b": "lathe_Head_Z-88",
-   "d": 7.1
-  },
-  {
-   "a": "tls2v2_tx_cover",
-   "b": "lathe_Head_Z-88",
-   "d": 7.1
-  },
-  {
-   "a": "tls2v2_col_b",
-   "b": "lathe_Spindle125_50_45_Z-88",
-   "d": 8.5
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "lathe_chuck100_Z-88",
+   "b": "lathe_chuck100_Z-20",
    "d": 10.0
   },
   {
@@ -523,12 +467,47 @@
   },
   {
    "a": "tls2v2_tx_tray",
-   "b": "lathe_chuck100_Z-88",
+   "b": "lathe_chuck100_Z-20",
    "d": 10.0
   },
   {
    "a": "tls2v2_tx_tray",
    "b": "lathe_chuck100_Z-40",
+   "d": 10.0
+  },
+  {
+   "a": "tls2v2_tx_tray",
+   "b": "lathe_chuck100_Z+0",
+   "d": 10.0
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+0",
+   "d": 10.0
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+40",
+   "d": 10.0
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+80",
+   "d": 10.0
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+120",
+   "d": 10.0
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+160",
+   "d": 10.0
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+200",
    "d": 10.0
   }
  ],
@@ -547,12 +526,12 @@
   "tls2v2_L1_b": {
    "kind": "bought",
    "material": "K9 PCX D75 f200, centred strip 75 x 16 cut on a wet diamond saw, edges matte black",
-   "notes": "R 103.4 mm (thin lens, n_d 1.5168)",
-   "volume_cm3": 7.6,
+   "notes": "R 77.5 mm (thin lens, n_d 1.5168)",
+   "volume_cm3": 11.3,
    "size_mm": [
     75.0,
     16.0,
-    8.7
+    12.7
    ]
   },
   "tls2v2_L2_a": {
@@ -647,10 +626,10 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "receiver tray: pockets from the parting face; outside follows the pockets (2nd setup from the bottom); 45 deg face: mirror screws; bolts to the saddle bracket through the low tab (2 x M5)",
-   "volume_cm3": 187.3,
+   "volume_cm3": 175.4,
    "size_mm": [
-    240.4,
-    110.5,
+    219.2,
+    102.7,
     44.0
    ]
   },
@@ -658,10 +637,10 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "receiver cover: mirror image of the tray pockets; 13 x M3 on bosses + 2 dowels",
-   "volume_cm3": 151.6,
+   "volume_cm3": 143.7,
    "size_mm": [
-    240.4,
-    110.5,
+    219.2,
+    102.7,
     42.0
    ]
   },
@@ -733,7 +712,7 @@
   },
   "tls2v2_slit_foil": {
    "kind": "bought",
-   "material": "0.12 mm stainless stencil, slit 2.71 (radial) x 2.7 mm, 2 x 6 mm holes",
+   "material": "0.12 mm stainless stencil, slit 2.61 (radial) x 2.7 mm, 2 x 6 mm holes",
    "notes": "",
    "volume_cm3": 0.2,
    "size_mm": [
@@ -768,9 +747,9 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "illuminator tray: as the receiver tray; heatsink opening in the end wall",
-   "volume_cm3": 113.5,
+   "volume_cm3": 113.4,
    "size_mm": [
-    130.7,
+    128.6,
     76.2,
     44.0
    ]
@@ -781,7 +760,7 @@
    "notes": "illuminator cover: mirror image of the tray pockets; 9 x M3 on bosses + 2 dowels",
    "volume_cm3": 80.2,
    "size_mm": [
-    130.7,
+    128.6,
     76.2,
     41.2
    ]
@@ -809,10 +788,10 @@
    ]
   }
  },
- "printed_volume_cm3": 598.3,
+ "printed_volume_cm3": 578.4,
  "mass_g_estimate": {
-  "petg_print": 342,
-  "aluminium": 1615,
+  "petg_print": 331,
+  "aluminium": 1562,
   "note": "printed/machined parts only; PETG 1.27 g/cm3 x 0.45 fill (assumed), aluminium 2.70 g/cm3"
  },
  "parts_over_print_bed": [],
@@ -886,22 +865,22 @@
    {
     "part": "tls2v2_rx_cover",
     "stock_mm": [
-     246,
-     116,
+     225,
+     109,
      45
     ],
-    "kg": 3.49,
-    "eur": 41.9
+    "kg": 2.97,
+    "eur": 35.7
    },
    {
     "part": "tls2v2_rx_tray",
     "stock_mm": [
-     246,
-     116,
+     225,
+     109,
      45
     ],
-    "kg": 3.49,
-    "eur": 41.9
+    "kg": 2.97,
+    "eur": 35.7
    },
    {
     "part": "tls2v2_sensor_carrier",
@@ -926,26 +905,26 @@
    {
     "part": "tls2v2_tx_cover",
     "stock_mm": [
-     137,
+     135,
      82,
      45
     ],
-    "kg": 1.37,
-    "eur": 16.4
+    "kg": 1.34,
+    "eur": 16.1
    },
    {
     "part": "tls2v2_tx_tray",
     "stock_mm": [
-     137,
+     135,
      82,
      45
     ],
-    "kg": 1.37,
-    "eur": 16.4
+    "kg": 1.34,
+    "eur": 16.1
    }
   ],
-  "kg": 13.7,
-  "eur": 165,
+  "kg": 12.6,
+  "eur": 152,
   "note": "6082 plate at EUR 12/kg cut to size (assumption, not a quote); machining not included"
  }
 }

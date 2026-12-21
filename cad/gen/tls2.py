@@ -80,13 +80,16 @@ class Lay:
         self.zt = self.za + self.H
         self.mir = V(p["mirror_mm"])
         # lenses: surfaces as (x_vertex, R) with R signed: centre of curvature at x_vertex + R
-        R1 = 2 * 100.0 * (N_K9 - 1)                        # L1 element f200 (pair EFL 100)
-        f2e = V(p["L2"]["f_element_mm"])
+        f1e = j.get("L1", {}).get("element_focal_mm", [200.0, 200.0])
+        R1 = f1e[0] * (N_K9 - 1)                           # L1 element toward the object (f200)
+        R1b = f1e[1] * (N_K9 - 1)                          # second element (f150 in TLS-2e)
+        f2e = j.get("L2", {}).get("element_focal_mm", V(p["L2"]["f_element_mm"]))
         R2 = f2e * (N_K9 - 1)
         Rc = 2 * 2 * V(p["collimator"]["f_pair_mm"]) * (N_K9 - 1)   # biconvex f200: R = 2 f (n-1)
         self.R1, self.R2, self.Rc = R1, R2, Rc
         inf = math.inf
-        self.L1 = [(s["L1.1"], R1, s["L1.2"], inf), (s["L1.3"], R1, s["L1.4"], inf)]
+        self.L1 = [(s["L1.1"], R1, s["L1.2"], inf), (s["L1.3"], R1b, s["L1.4"], inf)]
+        self.f1e = f1e
         # L2 'facing': flat, convex(+), gap, convex(-), flat; on the rx arm (path - fold)
         self.L2 = [(s["L2.1"], inf, s["L2.2"], -R2), (s["L2.3"], R2, s["L2.4"], inf)]
         c = sorted(cl.values())                             # -88, -79.5, -78.5, -70

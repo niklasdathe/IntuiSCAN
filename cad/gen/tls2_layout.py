@@ -3,12 +3,12 @@
 
 python3 cad/gen/tls2_layout.py      (writes cad/reports/tls2_layout.json)
 
-TLS-2 is the compact study design (docs/optics/compact.md, candidate 2a) with the receiver
-L2 taken from `cad_params.yaml` `tls2.L2` (2 x D40 f80 K9 PCX, 30 mm vertex gap: the lens
-the sibling optics work moves to, because no D40 f100 PCX listing was found). The stop and
-sensor positions are re-optimised for that L2 by `designs.compute_nominal` (minimax
-telecentric stop, best-focus sensor), exactly as `studies/compact.make_cfg` does for the
-study candidates. The transmitter (2 x biconvex D75 f200, 1 mm gap) source distance is
+TLS-2e (owner's go-ahead 2026-12-21): the shorter receiver of docs/optics/short-path.md,
+candidate 2e: L1 = D75 f200 (toward the object) + D75 f150, 14 mm vertex gap; L2 = 2 x D40
+f80 K9 PCX, 18 mm vertex gap; object to sensor 274 mm. The configuration is
+`studies/short_path.CANDIDATES[PROPOSED]` built by `studies/compact.make_cfg`, which places
+the stop and sensor with `designs.compute_nominal` (minimax telecentric stop, best-focus
+sensor). The transmitter (2 x biconvex D75 f200, 1 mm gap) source distance is
 matched to this receiver by `studies/compact.transmitter_metrics`.
 
 Positions are along the unfolded optical path Y (mm), object plane Y = 0. The CAD reads the
@@ -37,15 +37,11 @@ def trace():
     from sim.optics import transmitter as txm
     from sim.optics.studies import compact as cp
 
+    from sim.optics.studies import short_path as sp
+
     cad = yaml.safe_load(open(os.path.join(ROOT, "cad", "gen", "cad_params.yaml")))["tls2"]
-    l2 = cad["L2"]
-    spec = dict(cp.CANDIDATES[cp.CHOSEN])
-    # pcx_pair: f is the pair EFL in the thin-lens limit; one element has focal 2f
-    spec["L2"] = ("pcx_pair", _v(l2["f_element_mm"]) / 2, _v(l2["clear_aperture_mm"]), _v(l2["center_thickness_mm"]))
+    spec = sp.CANDIDATES[sp.PROPOSED]
     c = cp.make_cfg(spec)
-    c["L2"]["pair_gap"] = _v(l2["vertex_gap_mm"])
-    c["stop"]["shift"] = c["sensor"]["shift"] = None
-    c["stop"]["shift"], c["sensor"]["shift"] = dz.compute_nominal(c, n=15)
     S = dz.TracedReceiver(None, cfg=c)
     rx = [dict(name=s.name, y=float(s.origin[1])) for s in S.sys.surfaces]
     met = cp.nominal_metrics(c)
@@ -61,8 +57,11 @@ def trace():
     tx = [dict(name=s.name, y=-abs(float(s.origin[1]))) for s in T.sys.surfaces if s.name.startswith("CL.")]
     out = dict(
         note="prediction of the ray-trace model (sim/optics); Y along the unfolded path, object plane 0",
-        L2=dict(element_focal_mm=_v(l2["f_element_mm"]), vertex_gap_mm=_v(l2["vertex_gap_mm"]),
-                center_thickness_mm=_v(l2["center_thickness_mm"])),
+        design=sp.PROPOSED,
+        L1=dict(element_focal_mm=[2 * c["L1"]["f"], 2 * c["L1"]["f"] * c["L1"].get("f_ratio_b", 1.0)],
+                vertex_gap_mm=c["L1"]["pair_gap"], center_thickness_mm=[c["L1"]["tc"], c["L1"].get("tc_b", c["L1"]["tc"])]),
+        L2=dict(element_focal_mm=2 * c["L2"]["f"], vertex_gap_mm=c["L2"]["pair_gap"],
+                center_thickness_mm=c["L2"]["tc"]),
         receiver=rx, collimator=tx, source_y=-txr["source_to_object_mm"],
         source_aperture_x_mm=txr["source_aperture_x_mm"], tx_mismatch_mrad=txr["mismatch_mrad"],
         X_axis=c["X_axis"], NA=c["NA"], stop_mm=c["stop_x"],
