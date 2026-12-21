@@ -47,3 +47,17 @@ def test_chosen_layout_covers_d100_chuck():
     c = cp.make_cfg(cp.CANDIDATES[cp.CHOSEN])
     lo, hi = cp.nominal_metrics(c)["field_mm"]
     assert lo <= cp.REQUIRED_FIELD[0] and hi >= cp.REQUIRED_FIELD[1]
+
+
+def test_fold_tilt_moves_focus_by_twice_the_angle():
+    # Reference: law of reflection: a mirror tilted by d deviates the reflected beam by 2 d,
+    # so the focus at the stop, a distance L behind the fold, moves by 2 d L (closed form).
+    # Re-centring the stop by exactly that amount must restore the telecentricity.
+    import copy
+    from sim.optics.studies import strip_fold as sf
+    c = sf.chosen_cfg()
+    rows, L = sf.fold_tilt(c, None, tilts_mrad=(1.0,))
+    inplane = [r for r in rows if r["axis"] == "tilt in the fold plane"][0]
+    assert inplane["focus_shift_at_stop_mm"] == pytest.approx(2 * 1e-3 * L)
+    assert inplane["depth_error_um_per_mm"] > 1.0
+    assert inplane["chief_change_after_stop_recentre_mrad"] < 0.02
