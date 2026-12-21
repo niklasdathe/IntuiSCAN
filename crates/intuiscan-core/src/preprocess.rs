@@ -114,6 +114,12 @@ pub struct Corrector {
     pub noise: Option<NoiseModel>,
     /// Per-pixel contamination mask derived from the flat (see [`Corrector::new`]).
     pub contamination: Vec<bool>,
+    /// Isolated pixels dark in the flat (defects).
+    pub dead: Vec<bool>,
+    /// Pixels of an opaque object fixed in the field (dark in the flat) and its margin.
+    pub opaque: Vec<bool>,
+    /// Smooth bright envelope of the flat (counts, dark subtracted).
+    pub envelope: Vec<f64>,
 }
 
 /// One corrected frame.
@@ -129,34 +135,196 @@ pub struct Corrected {
     pub scale: Vec<f64>,
 }
 
-/// Relative deviation of the flat from its 31-pixel running median above which a pixel
-/// is marked as possibly contaminated (dust, scratch, stain on window or lens).
-/// Assumed value; no outside reference (regression parameter, see docs/runtime).
-pub const CONTAMINATION_REL: f64 = 0.05;
+/// Robust outlier factor of the flat-field contamination test: a pixel is suspect when
+/// its 5-pixel mean residual from the flat's smooth envelope exceeds
+/// `CONTAMINATION_K · 1.4826 · MAD` of all residuals (Hampel identifier; Hampel 1974,
+/// JASA 69:383; the factor 1.4826 makes the MAD a consistent σ estimate for Gaussian
+/// data, Rousseeuw & Croux 1993, JASA 88:1273). 5 is an assumed value: for Gaussian
+/// PRNU the per-pixel false-alarm probability is 5.7e-7.
+pub const CONTAMINATION_K: f64 = 5.0;
+/// Smallest relative deviation ever flagged (0.5 %), so that a very uniform flat does not
+/// flag its own temporal noise. Assumed value; no outside reference.
+pub const CONTAMINATION_FLOOR: f64 = 0.005;
+/// Box length (px) of the residual mean in the contamination test. A speck on a window
+/// or lens is out of focus and spans many pixels, PRNU is pixel-to-pixel: averaging over
+/// 5 px lowers white PRNU by √5 and keeps a ≥ 10 px dip. Assumed value.
+pub const CONTAMINATION_BOX: usize = 5;
+/// A flat pixel below this fraction of the envelope is "dark in the flat": a dead pixel
+/// (run < `DARK_RUN_MIN`) or an opaque object fixed in the field such as a reference
+/// blade (longer run). Assumed value.
+pub const DARK_FLAT_REL: f64 = 0.5;
+/// Shortest run of dark flat pixels treated as an opaque object instead of defects.
+pub const DARK_RUN_MIN: usize = 3;
+/// Pixels next to an opaque object in the flat whose own flat value is not used (the
+/// object's edge is inside this margin), px. Assumed: ≥ 3 ESF widths at σ = 2.6 px.
+pub const DARK_MARGIN: usize = 8;
+/// Half-length (px) of the running median that gives the smooth bright envelope of a
+/// line (vignetting, LED profile): wide compared with an edge or a speck, short compared
+/// with the vignetting. Assumed value.
+pub const ENVELOPE_HALF: usize = 50;
+
+/// Smooth bright envelope of a light line `l`: running median (half-length
+/// [`ENVELOPE_HALF`]) of the pixels above `rel` × the envelope's first estimate (90th
+/// percentile), evaluated every 8 px and linearly interpolated; pixels with no bright
+/// neighbours (in a shadow) are bridged linearly between the nearest bright samples.
+/// Two passes, so that the slopes of an edge do not pull the envelope down.
+pub fn bright_envelope(l: &[f64], rel: f64) -> Vec<f64> {
+    let n = l.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let q = quantile(l, 0.90).max(1e-6);
+    let mut env = vec![q; n];
+    let step = 8usize;
+    for pass in 0..2 {
+        let lim: Vec<f64> = env
+            .iter()
+            .map(|e| if pass == 0 { 0.5 * q } else { rel * e })
+            .collect();
+        // Knot = (median position, median value) of the bright pixels of each window, so
+        // that a window cut by a field end or a shadow does not bias the envelope by the
+        // local slope.
+        let mut knots: Vec<(f64, f64)> = Vec::new();
+        let mut buf = Vec::with_capacity(2 * ENVELOPE_HALF + 1);
+        let mut pos = Vec::with_capacity(2 * ENVELOPE_HALF + 1);
+        let mut i = 0;
+        while i < n {
+            let lo = i.saturating_sub(ENVELOPE_HALF);
+            let hi = (i + ENVELOPE_HALF + 1).min(n);
+            buf.clear();
+            pos.clear();
+            for k in (lo..hi).filter(|&k| l[k] > lim[k]) {
+                buf.push(l[k]);
+                pos.push(k as f64);
+            }
+            if buf.len() * 4 >= hi - lo {
+                let x = median(&pos);
+                if knots.last().is_none_or(|p| x > p.0) {
+                    knots.push((x, median(&buf)));
+                }
+            }
+            i += step;
+        }
+        if knots.is_empty() {
+            return vec![q; n];
+        }
+        let seg = |k: usize, x: f64| {
+            let (x0, y0) = knots[k];
+            let (x1, y1) = knots[k + 1];
+            y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+        };
+        let m = knots.len();
+        let mut k = 0;
+        for (i, e) in env.iter_mut().enumerate() {
+            let x = i as f64;
+            while k + 2 < m && knots[k + 1].0 < x {
+                k += 1;
+            }
+            // Linear between knots; the end segments are extended (field ends).
+            *e = if m == 1 { knots[0].1 } else { seg(k, x) }.max(1e-6);
+        }
+    }
+    env
+}
+
+/// What the flat says about each pixel (see [`Corrector::new`]).
+#[derive(Debug, Clone, Default)]
+struct FlatAnalysis {
+    contamination: Vec<bool>,
+    /// Isolated dark (dead) pixels: their t is interpolated from the neighbours.
+    dead: Vec<bool>,
+    /// Pixels in or next to an opaque object in the flat: scaled by the envelope.
+    opaque: Vec<bool>,
+    envelope: Vec<f64>,
+}
+
+fn analyse_flat(g: &[f64]) -> FlatAnalysis {
+    let n = g.len();
+    let env = bright_envelope(g, 0.85);
+    let dark: Vec<bool> = (0..n).map(|i| g[i] < DARK_FLAT_REL * env[i]).collect();
+    let mut dead = vec![false; n];
+    let mut opaque = vec![false; n];
+    let mut i = 0;
+    while i < n {
+        if dark[i] {
+            let s = i;
+            while i < n && dark[i] {
+                i += 1;
+            }
+            if i - s >= DARK_RUN_MIN {
+                let lo = s.saturating_sub(DARK_MARGIN);
+                let hi = (i + DARK_MARGIN).min(n);
+                opaque[lo..hi].iter_mut().for_each(|o| *o = true);
+            } else {
+                dead[s..i].iter_mut().for_each(|d| *d = true);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    let ok = |k: usize| !dead[k] && !opaque[k];
+    let r: Vec<f64> = (0..n)
+        .map(|k| if ok(k) { (g[k] - env[k]) / env[k] } else { 0.0 })
+        .collect();
+    let h = CONTAMINATION_BOX / 2;
+    let rb: Vec<Option<f64>> = (0..n)
+        .map(|k| {
+            let lo = k.saturating_sub(h);
+            let hi = (k + h + 1).min(n);
+            let v: Vec<f64> = (lo..hi).filter(|&j| ok(j)).map(|j| r[j]).collect();
+            (v.len() == hi - lo).then(|| v.iter().sum::<f64>() / v.len() as f64)
+        })
+        .collect();
+    let vals: Vec<f64> = rb.iter().flatten().copied().collect();
+    let med = median(&vals);
+    let dev: Vec<f64> = vals.iter().map(|v| (v - med).abs()).collect();
+    let sigma = 1.4826 * median(&dev);
+    let thr = (CONTAMINATION_K * sigma).max(CONTAMINATION_FLOOR);
+    let mut contamination = vec![false; n];
+    for (k, v) in rb.iter().enumerate() {
+        if let Some(v) = v {
+            if (v - med).abs() > thr {
+                let lo = k.saturating_sub(h);
+                let hi = (k + h + 1).min(n);
+                contamination[lo..hi].iter_mut().for_each(|c| *c = true);
+            }
+        }
+    }
+    FlatAnalysis {
+        contamination,
+        dead,
+        opaque,
+        envelope: env,
+    }
+}
 
 impl Corrector {
+    /// Build the corrector. With a flat, the flat is analysed once:
+    ///
+    /// * contamination (edges-v1 bit 6): 5-px mean of the flat's relative residual from
+    ///   its smooth envelope beyond [`CONTAMINATION_K`] robust σ (Hampel identifier), so
+    ///   the test scales with the actual PRNU instead of a fixed percentage (issue #3);
+    /// * dead pixels (dark in the flat, run < [`DARK_RUN_MIN`]): t interpolated;
+    /// * opaque objects fixed in the field (dark run ≥ [`DARK_RUN_MIN`], e.g. a
+    ///   reference blade) and [`DARK_MARGIN`] px around them: scaled by the envelope, so
+    ///   the object reads t ≈ 0 and its edge is a normal edge (issue #8).
     pub fn new(dark: Option<Vec<f64>>, flat: Option<Vec<f64>>, noise: Option<NoiseModel>) -> Self {
-        let contamination = match &flat {
+        let fa = match &flat {
             Some(f) => {
                 let d = dark.clone().unwrap_or_else(|| vec![0.0; f.len()]);
                 let g: Vec<f64> = f.iter().zip(&d).map(|(a, b)| a - b).collect();
-                let w = 15usize;
-                (0..g.len())
-                    .map(|i| {
-                        let lo = i.saturating_sub(w);
-                        let hi = (i + w + 1).min(g.len());
-                        let m = median(&g[lo..hi]);
-                        m > 0.0 && ((g[i] - m) / m).abs() > CONTAMINATION_REL
-                    })
-                    .collect()
+                analyse_flat(&g)
             }
-            None => Vec::new(),
+            None => FlatAnalysis::default(),
         };
         Corrector {
             dark,
             flat,
             noise,
-            contamination,
+            contamination: fa.contamination,
+            dead: fa.dead,
+            opaque: fa.opaque,
+            envelope: fa.envelope,
         }
     }
 
@@ -184,15 +352,33 @@ impl Corrector {
                 let d = self.dark.as_deref();
                 f.iter()
                     .enumerate()
-                    .map(|(i, &fv)| (fv - d.map_or(0.0, |d| d[i])).max(1e-6))
+                    .map(|(i, &fv)| {
+                        if self.opaque.get(i).copied().unwrap_or(false) {
+                            self.envelope[i]
+                        } else {
+                            (fv - d.map_or(0.0, |d| d[i])).max(1e-6)
+                        }
+                    })
                     .collect()
             }
-            None => {
-                let b = quantile(&l, 0.90).max(1e-6);
-                vec![b; n]
-            }
+            // No flat: normalise by the frame's smooth bright envelope, which follows
+            // vignetting and the LED profile (a constant level found false dips at the
+            // vignetted field ends, issue #8).
+            None => bright_envelope(&l, 0.85),
         };
-        let t: Vec<f64> = l.iter().zip(&scale).map(|(a, s)| a / s).collect();
+        let mut t: Vec<f64> = l.iter().zip(&scale).map(|(a, s)| a / s).collect();
+        for i in 0..n.min(self.dead.len()) {
+            if self.dead[i] {
+                let a = (0..i).rev().find(|&k| !self.dead[k]);
+                let b = (i + 1..n).find(|&k| !self.dead[k]);
+                t[i] = match (a, b) {
+                    (Some(a), Some(b)) => t[a] + (t[b] - t[a]) * (i - a) as f64 / (b - a) as f64,
+                    (Some(a), None) => t[a],
+                    (None, Some(b)) => t[b],
+                    (None, None) => t[i],
+                };
+            }
+        }
         let var = self.noise.map(|nm| {
             l.iter()
                 .zip(&scale)
@@ -281,5 +467,109 @@ mod tests {
         // Rounding to integer counts adds 1/12 count² (uniform quantisation).
         assert!((nm.read_var - (4.0 + 1.0 / 12.0)).abs() < 0.3, "{nm:?}");
         assert!((nm.gain - k).abs() < 0.02, "{nm:?}");
+    }
+
+    /// Light line of an ideal edge (dark below u0, bright above) through a Gaussian line
+    /// spread σ: t = Φ((u − u0)/σ) (closed form).
+    fn step(u: f64, u0: f64, sig: f64) -> f64 {
+        0.5 * (1.0 + crate::math::erf((u - u0) / (sig * core::f64::consts::SQRT_2)))
+    }
+
+    fn vignette(n: usize, i: usize) -> f64 {
+        let x = 2.0 * i as f64 / (n - 1) as f64 - 1.0;
+        1.0 - 0.4 * x * x
+    }
+
+    #[test]
+    fn prnu_3pct_flat_flags_only_a_window_speck() {
+        // Reference: Hampel identifier with the MAD scaled by 1.4826 (Rousseeuw & Croux
+        // 1993, JASA 88:1273): for Gaussian PRNU of 3 % rms (params/tls1.yaml
+        // sensor.prnu_pct, issue #3) the probability of a 5σ false alarm is 5.7e-7 per
+        // pixel, so no pixel may be flagged. A 50 µm opaque speck on the receiver window
+        // (Y = 62 mm, NA 0.003, 0.1 mm slot) blocks fz = 50/(100 + 2·0.003·62000) = 10.6 %
+        // of the beam over its blur disc 2·NA·Y = 0.372 mm = 23 px at 16 µm per pixel
+        // (geometric optics, sim/e2e/study_imaging.py windows_contamination); it must
+        // be flagged over that span.
+        let n = 3648;
+        let mut rng = SplitMix64(11);
+        let open = 2000.0;
+        let prnu: Vec<f64> = (0..n).map(|_| 1.0 + 0.03 * rng.normal()).collect();
+        let clean: Vec<f64> = (0..n).map(|i| open * vignette(n, i) * prnu[i]).collect();
+        let c = Corrector::new(None, Some(clean.clone()), None);
+        assert_eq!(c.contamination.iter().filter(|&&b| b).count(), 0);
+        let fz = 50.0 / (100.0 + 2.0 * 0.003 * 62_000.0);
+        let (s0, s1) = (2000usize, 2023usize);
+        let speck: Vec<f64> = clean
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                if (s0..s1).contains(&i) {
+                    v * (1.0 - fz)
+                } else {
+                    *v
+                }
+            })
+            .collect();
+        let c = Corrector::new(None, Some(speck), None);
+        let hit: Vec<usize> = (0..n).filter(|&i| c.contamination[i]).collect();
+        assert!(!hit.is_empty());
+        assert!(hit.iter().all(|&i| i + 4 >= s0 && i < s1 + 4), "{hit:?}");
+        assert!(hit.len() >= (s1 - s0) / 2, "{}", hit.len());
+    }
+
+    #[test]
+    fn blade_and_dead_pixel_in_the_flat_are_masked() {
+        // Reference: closed-form erf edge (Gaussian line spread). A reference blade
+        // fixed in the field is dark in the flat (issue #8): its edge at u = 300.0 must be
+        // found like any edge, a dead pixel must not create edges, and a part edge at
+        // u = 2000.3 must still be found; nothing else.
+        let meta = Meta::tcd1304("sim");
+        let n = meta.active_count;
+        let open = 2000.0;
+        let sig = 2.0;
+        let ob = 3600.0;
+        let blade = |i: usize| step(i as f64, 300.0, sig);
+        let dead = 1234usize;
+        let resp = |i: usize| if i == dead { 0.0 } else { vignette(n, i) };
+        let flat_l: Vec<f64> = (0..n).map(|i| open * resp(i) * blade(i)).collect();
+        let meas_l: Vec<f64> = (0..n)
+            .map(|i| open * resp(i) * blade(i) * (1.0 - step(i as f64, 2000.3, sig)))
+            .collect();
+        let flat = frame_from_light(&meta, ob, &flat_l);
+        let meas = frame_from_light(&meta, ob, &meas_l);
+        let c = Corrector::new(None, Some(mean_light(&meta, &[flat])), None);
+        assert!(c.dead[dead] && c.dead.iter().filter(|&&d| d).count() == 1);
+        assert!(c.opaque[0] && c.opaque[300] && !c.opaque[400]);
+        let out = c.apply(&meta, &meas);
+        let opts = crate::edge::DetectOptions {
+            max_edges: 3,
+            ..Default::default()
+        };
+        let e = crate::edge::detect(&out, &opts, None, &c.contamination);
+        let u: Vec<f64> = e.iter().map(|e| e.u_px).collect();
+        assert_eq!(e.len(), 2, "{u:?}");
+        // Quantisation to integer counts limits the agreement to a few 0.01 px.
+        assert!(
+            (u[0] - 300.0).abs() < 0.05 && (u[1] - 2000.3).abs() < 0.05,
+            "{u:?}"
+        );
+        assert!(e.iter().all(|e| e.flags == 0), "{e:?}");
+    }
+
+    #[test]
+    fn vignetted_uniform_frame_without_flat_has_no_edges() {
+        // Reference: a uniform object field has no edges (definition). Vignetting of
+        // 40 % at the field ends (stronger than the simulated build, issue #8) must not
+        // produce edges when no flat is given.
+        let meta = Meta::tcd1304("sim");
+        let n = meta.active_count;
+        let mut rng = SplitMix64(5);
+        let l: Vec<f64> = (0..n)
+            .map(|i| 2000.0 * vignette(n, i) * (1.0 + 0.03 * rng.normal()))
+            .collect();
+        let c = Corrector::new(None, None, None);
+        let out = c.apply(&meta, &frame_from_light(&meta, 3600.0, &l));
+        let e = crate::edge::detect(&out, &Default::default(), None, &c.contamination);
+        assert!(e.is_empty(), "{} edges", e.len());
     }
 }
