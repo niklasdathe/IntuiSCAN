@@ -107,6 +107,15 @@ the pocket roofs. The model gives f1 128.1 Hz (v2.5: 128.3), an edge shift of 2.
 bed (2.32) and a structure mass of 1.452 kg (1.447). No inside ribs are needed. The results are in
 `cad/reports/stiffness/v2.6.json`.
 
+## v2.7 re-check (issue #81)
+
+v2.7 adds drain chamfers for the slant bed and moves five cover screws to go in from below. The
+model gives f1 126.7 Hz, 2.40 µm/g across the bed and a structure mass of 1.482 kg. The results are
+in `cad/reports/stiffness/v2.7.json`.
+
+The head tilts with the bed, but the loads stay in the head frame. Steady gravity at any angle
+calibrates out, and the 1 g results along x, y and z combine linearly for any direction.
+
 ## Shortfalls and assumptions
 
 - The rigid saddle and the bonded flange make the model too stiff. The real f1 will be lower.

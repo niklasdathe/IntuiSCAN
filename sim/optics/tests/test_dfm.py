@@ -83,3 +83,25 @@ def test_pour_test_box_with_pocket():
     step = occ.copy()
     step[1:8, 1:21, 6:11] = False             # a step across the whole part
     assert traps.top_traps(step, 1.0)[0] == 0.0
+
+
+def test_pour_test_tilted_step_corner():
+    # Reference: closed form. A step corner (tread 30 mm wide, riser at its low end, both ends
+    # closed by walls) turned 45 deg about the trough axis holds a right isosceles triangle of
+    # water with legs equal to the tread width: 30^2/2 = 450 mm2 of section per mm of length.
+    # A chamfer steeper than the tilt in the corner leaves it dry.
+    import traps
+    nx, ny, nz = 44, 24, 46
+    occ = np.zeros((nx, ny, nz), bool)
+    occ[2:42, 2:22, 2:7] = True                # tread, top at z = 7
+    occ[2:12, 2:22, 2:44] = True               # riser block at the low-x end, taller than the
+    occ[2:42, 2:4, 2:44] = True                # water line (else it spills over the riser top)
+    occ[2:42, 20:22, 2:44] = True              # end walls
+    vol = traps.wet_local(occ, 45.0, 1.0)[:, 4:20].sum()
+    assert vol / 16 == pytest.approx(450.0, rel=0.12)
+    ch = occ.copy()
+    t = np.tan(np.radians(50.0))
+    for i in range(12, 42):
+        top = 7 + int((42 - (i + 0.5)) * t)
+        ch[i, 4:20, 7:min(top, 44)] = True     # 50 deg chamfer from the lip up to the riser
+    assert traps.wet_local(ch, 45.0, 1.0).sum() == 0
