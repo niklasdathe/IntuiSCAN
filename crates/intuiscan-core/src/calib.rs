@@ -25,7 +25,8 @@
 //!   the smallest d whose CV RMS is within 5 % (+0.01 µm) of the minimum. A held-out
 //!   edge outside the u range of its training edges is not scored: the map is never
 //!   applied there (OUTSIDE_CALIBRATION), and such extrapolation errors chose the
-//!   degree by noise (issue #42).
+//!   degree by noise (issue #42). The degree is then capped at the smallest one whose
+//!   χ²_red is within the 95 % quantile of χ²_ν/ν (issue #60).
 
 use crate::edge::{Edge, Method, Template};
 use crate::harmonic::fit_first_harmonic;
@@ -731,6 +732,8 @@ pub fn fit_map(
     let all: Vec<&Observation> = obs.iter().collect();
     let sig_all = sigmas(&all, nominal_slope);
     let mut scan = Vec::new();
+    // χ²_red of the full fit and its degrees of freedom, per degree.
+    let mut gof: Vec<(f64, f64)> = Vec::new();
     for d in 1..=MAX_DEGREE {
         let np = d + 1 + with_bias as usize;
         if all.len() < np + 1 {
@@ -796,6 +799,8 @@ pub fn fit_map(
         } else {
             f64::INFINITY
         };
+        let nu = (all.len() - np) as f64;
+        gof.push((full.rss_w / nu, nu));
         scan.push(DegreeScore {
             degree: d,
             cv_rms_um: cv,
@@ -821,6 +826,17 @@ pub fn fit_map(
         warnings.push(format!("{label}: cross-validation impossible (< 3 captures or degenerate folds); degree 1 used"));
         1
     };
+    // Goodness-of-fit cap (issue #60): no higher degree than the smallest one whose
+    // weighted residuals are consistent with the observation σ, χ²_red ≤ the 95 %
+    // quantile of χ²_ν/ν (Bevington & Robinson, Data Reduction and Error Analysis 3rd
+    // ed., §11.1). Leave-one-out CV cannot see the gap next to the last capture (that
+    // fold extrapolates and is not scored), where an extra degree that the data do not
+    // need swings by µm.
+    let degree = gof
+        .iter()
+        .zip(&scan)
+        .find(|((c, nu), _)| *c <= chi2_q95(*nu))
+        .map_or(degree, |(_, s)| s.degree.min(degree));
     // Final fit; re-weight with the fitted slope.
     let mut s = solve(&all, &sig_all, degree, u_ref, u_half, with_bias)?;
     let slope = (s.coeffs[0] / u_half).abs().max(1e-6);
@@ -864,6 +880,13 @@ pub fn fit_map(
             .collect(),
         observations: obs,
     })
+}
+
+/// 95 % quantile of χ²_ν/ν by the Wilson–Hilferty cube-root approximation (Wilson &
+/// Hilferty, PNAS 17, 1931; Abramowitz & Stegun 26.4.17), z₀.₉₅ = 1.6449.
+pub fn chi2_q95(nu: f64) -> f64 {
+    let a = 2.0 / (9.0 * nu.max(1.0));
+    (1.0 - a + 1.644_853_627 * a.sqrt()).powi(3)
 }
 
 /// FNV-1a 64-bit hash (Fowler–Noll–Vo), for a content-derived calibration id.
@@ -978,6 +1001,78 @@ mod tests {
         let k = 0.016;
         let kappa = 2e-3; // 0.2 % → 58 µm at the field edge
         25.0 + k * u_half * x * (1.0 + kappa * x * x) - side * 0.0015
+    }
+
+    #[test]
+    fn degree_capped_where_residuals_match_the_noise() {
+        // Reference: closed form — the degree-5 distortion of
+        // `degree_choice_scores_interpolation_only`, at the 11 calibration edges of set A
+        // on simulated build 1 (its Ø100 master is outside the field, so Ø80 is the last
+        // capture and the 674-px gap after Ø60 is never a scored CV fold), with normal
+        // noise of the stated observation σ (u_x 0.25 µm). χ²_red of the degree-5 fit then
+        // follows χ²_ν/ν, so by its 95 % quantile the map must stay at degree 5 in ≥ 90 %
+        // of 200 draws, and the 90th percentile of |ΔD| at Ø75 (u = 2759, between Ø60 and
+        // Ø80) must be within 20 % of that of an oracle fit at the true degree (issue #60;
+        // without the cap: 181 of 200 at degree 5, p90 2.2 µm against the oracle's 1.5).
+        let (u_ref, u_half) = (1823.5, 1824.0);
+        let f = |u: f64| {
+            let x = (u - u_ref) / u_half;
+            -23.47 + 0.016 * u_half * x * (1.0 + 0.01 * x * x + 0.003 * x.powi(4))
+        };
+        let pts: [(&str, &str, f64); 11] = [
+            ("pin1", "top", 262.86),
+            ("pin1", "bottom", 189.56),
+            ("pin3", "top", 334.94),
+            ("pin3", "bottom", 115.89),
+            ("pin6", "top", 441.80),
+            ("pin10", "top", 582.32),
+            ("pin16", "top", 789.62),
+            ("pin25", "top", 1094.86),
+            ("pin40", "top", 1594.55),
+            ("pin60", "top", 2256.23),
+            ("pin80", "top", 2929.76),
+        ];
+        let x75 = (2759.0 - u_ref) / u_half;
+        // Top edge: X = Σ a_k ũ^k − X_c − b (Calibration::apply, orientation +1).
+        let d_err = |coeffs: &[f64], x_c: f64, b: f64| {
+            let xh: f64 = coeffs
+                .iter()
+                .enumerate()
+                .map(|(i, a)| a * x75.powi(i as i32 + 1))
+                .sum();
+            2.0 * (xh - x_c - b - f(2759.0)) * 1e3
+        };
+        let mut rng = crate::math::SplitMix64(7);
+        let (mut at5, mut ae, mut ae_oracle) = (0, Vec::new(), Vec::new());
+        for _ in 0..200 {
+            let v: Vec<Observation> = pts
+                .iter()
+                .map(|(c, e, u)| {
+                    let mut o = obs(c, e, *u, f(*u) + 2.5e-4 * rng.normal());
+                    o.u_x_um = 0.25;
+                    o
+                })
+                .collect();
+            // Oracle: the true degree, same weights as fit_map's first pass.
+            let refs: Vec<&Observation> = v.iter().collect();
+            let sig = vec![
+                (0.25e-3f64.powi(2) + (0.016e-3f64).powi(2) + SIGMA_FLOOR_MM.powi(2))
+                    .sqrt();
+                refs.len()
+            ];
+            let o5 = solve(&refs, &sig, 5, u_ref, u_half, true).unwrap();
+            ae_oracle.push(d_err(&o5.coeffs, o5.x_c, o5.bias).abs());
+            let mut w = Vec::new();
+            let m = fit_map(v, u_ref, u_half, &mut w, "tpl").unwrap();
+            at5 += (m.degree == 5) as usize;
+            ae.push(d_err(&m.coeffs, m.x_c_mm, m.side_bias_mm).abs());
+        }
+        let (q, q_o) = (
+            crate::math::quantile(&ae, 0.9),
+            crate::math::quantile(&ae_oracle, 0.9),
+        );
+        assert!(at5 >= 180, "{at5} of 200 at degree 5");
+        assert!(q <= 1.2 * q_o, "Ø75 |ΔD| p90 {q} µm vs oracle {q_o} µm");
     }
 
     #[test]
