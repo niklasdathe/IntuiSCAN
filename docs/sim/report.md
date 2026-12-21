@@ -363,8 +363,8 @@ measured 0, 30 and 60 min after calibration (machine warm 4 h; head follows ambi
 
 | Config | pass \|ΔD\| ≤ 3 µm | rms | p95 \|ΔD\| | build-to-build std (t = 0) | within-build drift rms (60 min) |
 |---|---|---|---|---|---|
-| A, fit | 48 % | 4.1 µm | 6.9 µm | 0.71 µm | 6.5 µm |
-| A, tpl | 44 % | 4.1 µm | 7.0 µm | 0.82 µm (3.8 before #42) | 6.4 µm |
+| A, fit | 48 % | 4.1 µm | 6.9 µm | 0.76 µm | 6.5 µm |
+| A, tpl | 46 % | 4.1 µm | 7.0 µm | 0.81 µm (3.8 before #42) | 6.4 µm |
 | B (dense), fit | 47 % | 4.1 µm | 7.0 µm | 0.68 µm | 6.5 µm |
 | B (dense), tpl | 44 % | 4.1 µm | 7.0 µm | 0.70 µm (1.5 before #42) | 6.4 µm |
 | **C = B + centre tempco, fit** | **100 %** | **0.32 µm** | **0.67 µm** | 0.28 µm | 0.37 µm |
@@ -391,10 +391,16 @@ dE/dd that made the fit lock to phases and fail to converge (it is now a P-splin
 (3) one template for ESF widths of 2.1–2.6 px across the field (samples are now
 rescaled to the median width and a per-position width table stretches the template
 in use). A focused 11-build study with calibration-condition tests
-(`study_tpl.py`, `tpl_builds.png`) gives 3.17 → 0.73 µm for `tpl` and 0.48 µm for
-`fit`; the rest of the `tpl` excess is two builds at Ø75, in the widest gap of set A
-(issue #60). Until that is fixed `fit` stays the default; `tpl` remains preferable for
-sub-resolution features (§7) and is equal or better for repeatability.
+(`study_tpl.py`, `tpl_builds.png`) gave 3.17 → 0.73 µm for `tpl` (0.48 µm `fit`), the
+rest being two builds at Ø75, in the gap after the Ø60 master. **Issue #60:** where the
+widest gap between calibration edges is next to an end edge, CV cannot score it, and a
+degree-6 map swung by up to 3.8 µm there; the degree is now capped at the smallest one
+whose χ²_red is consistent with the observation σ. Focused study: `tpl` 0.73 → 0.48 µm
+(max 3.8 → 1.2 µm), `fit` 0.48 → 0.51 µm (max 1.5 → 1.35 µm); this table: A 0.81 / 0.76
+µm, B and C unchanged (the cap does not apply to the dense set; applying it everywhere
+held B at degree 5 and raised C's p95 to 1.0–1.2 µm, so it was narrowed). `tpl` and
+`fit` are now on a par; `fit` stays the default, `tpl` is preferable for sub-resolution
+features (§7).
 
 **Static repeatability** (std of independent, unaveraged, stationary diameter
 readings; 100 consecutive frames, spindle stopped, warm machine and head, 20 °C, auto
@@ -502,7 +508,7 @@ To be filed as GitHub issues (each with the figure named):
    compare the open-beam pixels of each measurement frame with the flat.
 7. **Runtime — `tpl` template robustness** (fixed, issue #42): build-to-build spread was
    3.8 µm (A) vs 0.7 µm for `fit`, repeatability up to 2.4 µm on one build; now 0.82 µm
-   and ≤ 0.50 µm (§9). Left: Ø75 between the Ø60 and Ø80 masters of set A (issue #60).
+   and ≤ 0.50 µm (§9). The Ø75 gap of set A that remained is fixed too (issue #60).
 8. **Runtime/CLI — no `--max-edges` option**: a fixed reference blade in the field
    (proposed) adds an edge and trips bit 4 on small pins; the flat must also mask pixels
    that are dark in the flat.

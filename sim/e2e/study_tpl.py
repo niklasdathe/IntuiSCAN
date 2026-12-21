@@ -8,6 +8,8 @@ Captures are written once and cached under /tmp/e2e/tpl/b<s>; the calibration an
 edges come from the ACTUAL Rust CLI (target/release/intuiscan), and optionally from a
 second, baseline CLI binary (`--baseline-cli`, e.g. built from an older commit) on the
 same captures.  Scoring reads truth.json; the estimator does not.  Predictions only.
+The builds are TLS-1 (`params/tls1.yaml`, the design the results of issues #42 and #60
+were found on; `--params` selects another set, cached separately).
 
     python -m sim.e2e.study_tpl --n 8 [--baseline-cli /path/to/old/intuiscan]
 """
@@ -27,10 +29,11 @@ from .figstyle import C, OUT, TEXT2, plt, save
 from .study_mc import TESTS
 
 ROOT = Path("/tmp/e2e/tpl")
+TLS1 = P.REPO / "params" / "tls1.yaml"
 
 
-def write_build(p, seed):
-    root = ROOT / f"b{seed}"
+def write_build(p, seed, tag="tls1"):
+    root = ROOT / (f"b{seed}" if tag == "tls1" else f"{tag}_b{seed}")
     if (root / "done").exists():
         return root
     rng = np.random.default_rng(5000 + seed)
@@ -87,26 +90,29 @@ def main(argv=None):
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--cli", default=str(PL.CLI))
     ap.add_argument("--baseline-cli", default=None)
+    ap.add_argument("--params", default=str(TLS1))
     ap.add_argument("--plot-only", action="store_true")
     a = ap.parse_args(argv)
     if a.plot_only:
         return plot(json.loads((OUT / "tpl.json").read_text()))
-    p = P.load()
+    p = P.load(a.params)
+    tag = Path(a.params).stem
     builds = []
     for seed in range(1, a.n + 1):
-        root = write_build(p, seed)
+        root = write_build(p, seed, tag)
         b = {"seed": seed, "after": score(root, a.cli, "after")}
         if a.baseline_cli:
             b["before"] = score(root, a.baseline_cli, "before")
         builds.append(b)
         print(f"[tpl] build {seed}: tpl {np.round(b['after']['tpl']['err_um'], 2)}", flush=True)
-    d = {"tests_mm": TESTS, "cal_A": K.CAL_D, "builds": builds,
+    d = {"params": Path(a.params).name, "tests_mm": TESTS, "cal_A": K.CAL_D, "builds": builds,
          "summary": {t: summarise(builds, t) for t in ("before", "after") if t in builds[0]}}
-    (OUT / "tpl.json").write_text(json.dumps(d, indent=1))
-    plot(d)
+    suffix = "" if tag == "tls1" else f"_{tag}"
+    (OUT / f"tpl{suffix}.json").write_text(json.dumps(d, indent=1))
+    plot(d, suffix)
 
 
-def plot(d):
+def plot(d, suffix=""):
     builds = d["builds"]
     tags = [t for t in ("before", "after") if t in builds[0]]
     fig, ax = plt.subplots(1, 3, figsize=(13.0, 3.8), gridspec_kw={"width_ratios": [1.25, 1, 1]})
@@ -122,7 +128,7 @@ def plot(d):
         ax[0].text(0.02, 0.97 - 0.07 * i, f"{lab}: build-to-build std {sd:.2f} µm", transform=ax[0].transAxes,
                    color=col, va="top", fontsize=8)
     ax[0].set_xticks(range(len(d["tests_mm"])), [f"Ø{D:g}" for D in d["tests_mm"]])
-    ax[0].set(title=f"unseen sizes, t = 0, {len(builds)} builds (cal set A)", ylabel="ΔD (µm)")
+    ax[0].set(title=f"unseen sizes, t = 0, {len(builds)} {d.get('params', 'tls1.yaml')} builds (cal set A)", ylabel="ΔD (µm)")
     ax[0].axhline(0, color=TEXT2, lw=0.8)
     ax[0].legend(loc="lower left", fontsize=8)
     # (b) template of build 1: before (binned) vs after (P-spline), derivative
@@ -143,7 +149,7 @@ def plot(d):
         ax[2].axhline(tp["sigma_px"], color=TEXT2, lw=0.8, ls="--")
         ax[2].text(tp["width_u_px"][0], tp["sigma_px"] + 0.005, "template width", color=TEXT2, fontsize=8)
     ax[2].set(title="build 1 width table (erf σ per calibration edge)", xlabel="u (px)", ylabel="σ (px)")
-    save(fig, "tpl_builds.png")
+    save(fig, f"tpl_builds{suffix}.png")
 
 
 if __name__ == "__main__":
