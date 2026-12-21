@@ -10,7 +10,26 @@ otherwise.
 
 ![Bench prototype P1 with the optical path](docs/figures/cad/p1_iso.png)
 
-## Recommended build: TLS-1
+## Build design: TLS-2e (adopted 2026-12-21)
+
+The owner adopted TLS-2 as the scanner to build, in the 274 mm layout "2e" of
+`docs/optics/short-path.md`. Its numbers are in **`params/tls2.yaml` (v1.0.0), the one
+parameter set from now on**; `params/tls1.yaml` stays as the TLS-1 record and the TLS-1
+studies load it explicitly.
+
+| | TLS-2e (predictions, ray-trace model) |
+|---|---|
+| L1 | K9 PCX Ø75 f200 + Ø75 f150, 14 mm gap (EFL 90.4) |
+| L2 | 2 × K9 PCX Ø40 f80, facing, 18 mm gap (EFL 44.8) |
+| Collimator | 2 × glass biconvex Ø75 f200 (EFL 101.8), source slit 2.43 mm |
+| Magnification / distortion | −0.496 / 0.23 % |
+| Object → sensor (unfolded) | 274 mm |
+| Field | X −5.75 … 52.75 mm (required −4 … 51: 92 % of 60 cheap-K9 builds with nominal spacers) |
+| Calibrated D error, set B | p50 / p95 0.78 / 1.31 µm |
+| Running datum | reference band on the chuck rim at Z −20, read before and after every scan, after ~1 h warm-up (`docs/optics/reference-ring.md`) |
+| Cost | bench €471, lathe €529 (TLS-2d BOM; the f150 element is priced like the f200, unverified) |
+
+## Previous design: TLS-1 (record)
 
 ```
 LED (527 nm) → ground glass → stencil source 3.2 × 2.7 mm → collimator Ø75 f150 → | part, Y = 0 | →
@@ -56,7 +75,7 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
 The dominant error is the **one-edge datum** `D = 2·(X_edge − X_c)`: head temperature moves
 the centerline by about −3.2 µm/K. Details in `docs/sim/report.md` §8–9.
 
-## Proposed cost-down: TLS-2 (design study, 2026-12-21)
+## TLS-2 design study (2026-12-21, led to TLS-2e)
 
 Same principle, same sensor, still the full Ø100 chuck in the field. L1 becomes a pair of
 Ø75 f200 lenses (EFL 103) and L2 a pair of Ø40 f80 lenses with a 30 mm gap: object to
@@ -104,7 +123,8 @@ This uses no receiver optics, so it costs nothing that a failed result would was
 
 | Path | Content |
 |---|---|
-| `params/tls1.yaml` | the one parameter set (v0.2.0) for optics, simulation, runtime and CAD |
+| `params/tls2.yaml` | the one parameter set (v1.0.0, TLS-2e) for optics, simulation, runtime and CAD |
+| `params/tls1.yaml` | the TLS-1 record (v0.2.0), loaded by the TLS-1 studies |
 | `docs/spec/baseline.md` | task, coordinates, datum problem, interfaces |
 | `docs/optics/design.md` | ray tracing, options, prescription (ISO 10110 style), thermal, tolerances |
 | `docs/sim/report.md` | end-to-end simulation, validations, Monte Carlo, datum, speed, target table |

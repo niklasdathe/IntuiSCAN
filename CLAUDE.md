@@ -24,7 +24,8 @@ results are never presented as measured. Shortfalls against the targets are stat
 
 ## Working agreements
 
-- One parameter set: `params/tls1.yaml` drives optics, simulation, runtime and CAD.
+- One parameter set: `params/tls2.yaml` (TLS-2e, adopted 2026-12-21) drives optics, simulation,
+  runtime and CAD. `params/tls1.yaml` is the TLS-1 record.
 - Pure Rust for the runtime (acquisition, edge estimator, calibration); Python is used
   for simulation and analysis only.
 - No GPL code copied; licensed standards are for checking values only (never commit

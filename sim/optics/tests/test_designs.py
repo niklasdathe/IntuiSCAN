@@ -63,7 +63,7 @@ def test_nontelecentric_perspective_closed_form():
     # Reference: pinhole perspective (chief ray through the stop centre) plus the lateral
     # ray displacement in a plane-parallel plate, Hecht 5th ed. sec. 5.2.3:
     # tan(theta) = h / (d - t + t tan(theta_g)/tan(theta)), sin(theta) = n sin(theta_g).
-    c = dz._cfg_from_params(load_params(), "nontelecentric")
+    c = dz._cfg_from_params(load_params("tls1"), "nontelecentric")
     S = dz.TracedReceiver(None, cfg=c)
     h = 20.0
     o = S.map(np.array([S.Xa + h]), np.array([0.0]), transmission=False)
@@ -80,7 +80,7 @@ def test_transmitter_mirror_symmetry():
     # (Born & Wolf 7th ed. sec. 3.1, Fermat): an identical collimator at the mirrored
     # position with the source where the receiver stop is gives alpha_T(X) = -theta_R(X).
     from sim.optics import transmitter as txm
-    params = load_params()
+    params = load_params("tls1")
     S = dz.TracedReceiver(params)
     cfg = txm.tx_cfg(params, "lens")
     cfg["collimator"].update(y=S.cfg["L1"]["y"], tc=S.cfg["L1"]["tc"])
@@ -96,7 +96,7 @@ def test_pmma_4f_scale_drift_closed_form():
     # Reference: m = -f2/f1 for an afocal 4f relay with the object at the front focus
     # (Goodman sec. 5.2) and the thin-lens thermal coefficient df/(f dT) = alpha -
     # (dn/dT)/(n-1) (Jamieson, Opt. Eng. 20, 156 (1981)) -> dm/(m dT) = k_K9 - k_PMMA.
-    params = load_params()
+    params = load_params("tls1")
     p = copy.deepcopy(params)
     p["receiver"]["L1_material"]["value"] = "PMMA"
     p["receiver"]["L1_y_mm"]["value"] = 150.0

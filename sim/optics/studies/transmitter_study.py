@@ -48,7 +48,7 @@ def pupil_fill(S, T, X, nst=21, led=(0.0, 0.0)):
 
 
 def main():
-    params = load_params()
+    params = load_params("tls1")
     S = dz.TracedReceiver(params)
     NA = S.NA
     XA = axis_X(params)

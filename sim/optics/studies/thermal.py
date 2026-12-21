@@ -65,7 +65,7 @@ def drift(c, dT=1.0, grad=0.0):
 
 
 def main():
-    params = load_params()
+    params = load_params("tls1")
     lam = 0.527
     res = {"materials": {}, "variants": {}}
     # thin-lens focal coefficients with ranges (closed form df/f = alpha - (dn/dT)/(n-1))

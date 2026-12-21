@@ -74,11 +74,27 @@ Same drift models and ranges as the chuck-edge study (`compact.md` §5): 300 run
 | Protection | a sheet-metal or printed cover with a slot that the beam passes through | chips, coolant, fingerprints change the edge |
 | Calibration | `R_ring(θ)` recorded once with the certified Ø10 pin between centres (`compact.md` §6) | the ring's absolute size need not be known in advance |
 
-Head reach: the beam plane must reach the ring Z. The window frames straddle the chuck at
-Y = ±62 mm, so they clear a Ø100 chuck (R50) with 12 mm to spare, but not open jaws that
-stick out or a Ø125 chuck. The carriage must also travel far enough toward the headstock;
-that depends on the lathe (issue #25 bed size, #26 chuck clash). If it cannot, the next
-best place is a ring on the front flange of the chuck back plate, just behind the jaws.
+Head reach (checked in CAD, issue #53): a ring behind the chuck cannot be reached. At the
+beam plane it needs (Z −88), both TLS-2 module window ends hit the Ø125 spindle housing
+(about 1020 mm³ overlap per tray). The head reaches Z −80 … −14, which is over the chuck body.
+
+**Placement chosen: a reference band turned on the chuck body's own rim, centred at
+Z −20 (band Z −24 … −16), radius about 49.8 after turning in place.** It is the closest
+surface to the part that the head can reach, so it is also the best one thermally: in the
+sweep above, 0–10 mm from the chuck edge gives p95 1.1 µm after warm-up and 11–13 µm from
+cold, the lowest row. The radius stays inside the field (top 52.75 mm in TLS-2e).
+
+What changes against the rules in the table:
+
+| Item | Ring behind the chuck (not reachable) | **Band on the chuck rim (chosen)** |
+|---|---|---|
+| Diameter | Ø80–96 | **Ø99.6 (chuck OD skimmed 0.2 mm in place)** |
+| Mount | spindle nose / back plate | **the chuck body itself** |
+| Chuck change | table survives | **record `R_ring(θ)` again after every chuck change (one revolution, 1 s, plus the Ø10 pin check)** |
+| Cover | slotted cover | **none possible on a rotating chuck: wipe before reading, flag jumps > 2 µm** |
+
+If the chuck front is not at Z −14 on the real lathe, keep the band within 10 mm of the
+chuck's front face and inside the head's reach.
 
 ## 4. Scan sequence
 
@@ -93,5 +109,6 @@ best place is a ring on the front flange of the chuck back plate, just behind th
 
 - The axis tilt and spindle-nose warm-up ranges are assumptions; the bench test should
   measure them with a rod and a thermometer at the spindle nose.
-- No CAD of the ring and its cover yet (body thread).
+- The band is on the chuck, so chips and coolant can reach it; the 2 µm jump check is the
+  only guard (a cover is impossible on a rotating chuck).
 - The θ-table subtraction is not yet in the Rust runtime (`crates/`).

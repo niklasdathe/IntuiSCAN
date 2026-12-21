@@ -1,6 +1,6 @@
 # TLS-2: a smaller, cheaper head that still scans the full Ø100 chuck
 
-Status 2026-12-21 (v2: L2 = 2 × Ø40 f80, chuck datum simulated; a 29 mm shorter receiver, 2e, is proposed in [short-path.md](short-path.md)): **design study, simulated only.** Every performance number below is a
+Status 2026-12-21 (v2: L2 = 2 × Ø40 f80, chuck datum simulated; **adopted as the build design in the 29 mm shorter layout 2e of [short-path.md](short-path.md), numbers in `params/tls2.yaml`**): **design study, simulated only.** Every performance number below is a
 prediction of the ray-trace model (`sim/optics/studies/compact.py`, results in
 `sim/optics/out/compact.json`); every price is labelled verified or uncertain in
 `docs/bom/tls2_bom.csv`. Nothing was bought or built.
