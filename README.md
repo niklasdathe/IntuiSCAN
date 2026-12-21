@@ -73,7 +73,7 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
 | Absolute diameter error ≤ 3 µm | 0.32 µm rms, p95 0.67 µm **with** a measured head temperature coefficient; 48 % pass (rms 4.1 µm) over 1 h **without** it | pass only with thermal compensation or re-zero on a datum pin every 15 min |
 | Static repeatability ≤ 0.5 µm, single frame | one edge Ø20: 0.50 µm median (3 of 5 builds); two edges: 0.31 µm | marginal; depends on the TCD1304 full well, which is not published |
 | Averaged repeatability | 0.31 µm over 5 frames (40 ms), 0.18 µm over 25 frames (0.2 s) | pass |
-| Range 0.1–100 mm | 0.5–80 mm ≤ 0.43 µm; 0.1 mm wire +0.7 µm; 90 mm 8–10 µm; 100 mm not calibratable | **shortfall above ≈ 86 mm**; needs 1–2 mm more field at the top |
+| Range 0.1–100 mm | 0.5–80 mm ≤ 0.43 µm; 0.1 mm wire +0.7 µm; TLS-2e: Ø90–98 ≤ 0.8 µm on 3 builds, Ø100 master inside the field on 30 of 30 builds (TLS-1: 25 of 30, 8–35 µm beyond Ø86 on the others) | pass with TLS-2e |
 | Unknown stock in one Z traverse | stepped shaft, 0.3 mm groove, taper: 0.5–1.3 µm rms, shoulders flagged; groove ≥ 0.26 mm | pass if the centerline is mapped along Z |
 | Surface finish | matte −3.5 µm, turned Ra 1.6 −4.5 µm (edge at the mean line) | systematic offsets beyond 3 µm; per-finish correction needed |
 | Speed | 600 r/min, 1 mm/s, 0.2 mm Z bins; at least ¾ turn per bin | speed costs Z resolution, not accuracy |

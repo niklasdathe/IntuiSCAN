@@ -473,7 +473,7 @@ use 0.25 mm/s at Δz = 0.1 mm (400 s per 100 mm) or stop-and-rotate at the featu
 |---|---|---|---|---|---|
 | Absolute D error ≤ 3 µm, bench, polished steel, calibrated range | 0.32 µm rms, p95 0.67 µm, 100 % of 90 readings **with** the centre tempco (C); **48 % pass, rms 4.1 µm without** thermal compensation over 1 h | §9, mc.json (5 builds) | ±20 % on pass fractions (5 builds); thermal model linear, ideal temperature sensor; L1 mid-spatial error not included (+0.6 µm rms radius per 5 nm rms, §6) | T1 thermal step test of the head; T3 L1 field scan | pass only with thermal compensation or re-zero every 15 min; **shortfall without** |
 | Static repeatability ≤ 0.5 µm (single frame, stationary) | one edge Ø20: 0.50 µm median, 0.66 max (3/5 builds pass); two edges Ø4.5: 0.31 µm (5/5) | §9, §5 | depends on the unmeasured full well (54 k–210 k e⁻); vibration and async error motion assumed | T2 photon-transfer measurement of the TCD1304 (EMVA 1288); vibration on the real lathe | **marginal / shortfall** for low-full-well sensors; averaging 5 frames (40 ms) → 0.31 µm |
-| Diameter range 0.1–100 mm | 0.1 mm wire +0.7 µm (`tpl`), −6 µm (`fit`); 0.5–80 mm ≤ 0.43 µm (`fit`); 90 mm −8…+10 µm; 100 mm not calibratable on build 1 | §7 | field end is build-dependent | — | **shortfall above ≈ 86 mm**: the Ø100 master's edge falls within 8 px of the field end; needs field ≥ X 52 mm or a master inside the field (params proposal) |
+| Diameter range 0.1–100 mm | 0.1 mm wire +0.7 µm (`tpl`), −6 µm (`fit`); 0.5–80 mm ≤ 0.43 µm (`fit`); 90 mm −8…+10 µm; 100 mm not calibratable on build 1 | §7 | field end is build-dependent | — | TLS-1: **shortfall above ≈ 86 mm** on builds whose field ends near X 50. **TLS-2e: pass**, Ø90–98 ≤ 0.8 µm (3 builds), Ø100 master kept on 30 of 30 builds (issue #5, `study_field_end.py`) |
 | Recover an unknown stock envelope in one Z traverse, no CAD | stepped shaft, 0.3 mm groove, 2° taper: 0.5–1.3 µm rms on unflagged bins, shoulders flagged, no unflagged bin > 3 µm | §10 | Z-incoherent silhouette approximation; straightness must be mapped (else up to 20 µm) | T4 traverse on a stepped master | pass on the bench model **if X_c(z) is mapped** |
 | Unseen depths | ±0.5 mm: ±1.7–2.5 µm one-edge; ±2 mm: ±7 µm | §7 | telecentricity of the traced build | T5 depth sweep | head-to-axis Y must stay within ±0.4 mm of the calibration |
 | Unseen temperatures | −6.4 µm/K one edge; < 1 µm at +3 K two edges | §7, §8 | thermal model of the optics workstream | T1 | needs compensation |
@@ -501,6 +501,9 @@ To be filed as GitHub issues (each with the figure named):
    8 px of the field end (bit 3) are dropped; the Ø100 master (X = 50) is lost on
    builds whose field ends at X ≈ 50, leaving the calibrated range at D ≤ 86 mm and
    D = 90 mm wrong by 8–10 µm (flag bit 5 is set but the profile still uses it).
+   Solved by the TLS-2e field (issue #5, `field_end.png`, `out/field_end.json`): the Ø100
+   edge lies 41 px or more inside the field on 30 toleranced builds (median 175 px),
+   against 25 of 30 builds beyond the 8 px limit for TLS-1. The runtime rule stays.
 5. **Runtime — no thermal compensation in calib-v1.** Temperatures are recorded but not
    used; one-edge D drifts −6.4 µm/K. Add the centre temperature coefficient (§9, C)
    and/or a scheduled re-zero on a datum pin.
