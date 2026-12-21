@@ -447,9 +447,13 @@ where
     let r = res.unwrap();
     let dof = (m as f64 - np as f64).max(1.0);
     let chi2_red = r.chi2 / dof;
-    // Absolute covariance with a trusted noise model; else scale by reduced χ².
+    // With a trusted noise model the weights are absolute and (JᵀWJ)⁻¹ is already the
+    // covariance of the estimate; scaling by χ²_red is only right when the weights are
+    // relative (Press et al., Numerical Recipes 3rd ed., §15.4.1/§15.5). Here χ²_red > 1
+    // comes from ESF model mismatch (a fixed residual shape, not noise), and scaling by
+    // it made sigma 2–5× the frame-to-frame spread (issue #6).
     let scale = if noise.is_some() || matches!(weights, Weights::Var(_)) {
-        chi2_red.max(1.0)
+        1.0
     } else {
         chi2_red
     };
@@ -920,7 +924,14 @@ fn threshold(
             let slope = t[k + 1] - t[k];
             let s0 = sig_t(k);
             let s1 = sig_t(k + 1);
-            let su = ((s0 * (1.0 - f)).powi(2) + (s1 * f).powi(2)).sqrt() / slope.abs().max(1e-9);
+            // The 50 % level is the mean of two 3-px plateau medians; the variance of
+            // the median of 3 normal variates is 0.4487 σ² (Teichroew 1956, tabulated in
+            // David & Nagaraja, Order Statistics 3rd ed.). Leaving it out made sigma
+            // about 0.8× the observed spread (issue #6).
+            let (sl, sr) = (sig_t(lo), sig_t(hi - 1));
+            let var_level = 0.25 * 0.4487 * (sl * sl + sr * sr);
+            let su = ((s0 * (1.0 - f)).powi(2) + (s1 * f).powi(2) + var_level).sqrt()
+                / slope.abs().max(1e-9);
             Edge {
                 u_px: k as f64 + f,
                 sigma_px: su,
@@ -1341,5 +1352,58 @@ mod tests {
             }
         }
         assert!(alarms <= 10, "{alarms} false alarms in 1000 frames");
+    }
+
+    #[test]
+    fn reported_sigma_matches_spread_with_esf_mismatch() {
+        // Reference: Monte-Carlo spread of the estimate (the definition of its standard
+        // deviation) and Numerical Recipes 3rd ed. §15.4.1: with absolute weights the
+        // covariance is (JᵀWJ)⁻¹ and must not be scaled by χ²_red. The edge has a slow
+        // wing the erf model cannot follow, t = Φ((u−u0)/s)·(1 − 0.15·s/(s + |u−u0|)) on
+        // the bright side (shape of the simulated real-ray ESF, issue #6), so χ²_red ≫ 1
+        // while the noise (σ = 0.003, known) sets the spread. Reported σ / observed std
+        // must lie in 0.85–1.15 for `fit` and `thr` (sampling error of the std from 1000
+        // trials: ±4.5 % at 95 %).
+        let (s, sig, u0) = (2.0, 0.003, 100.37);
+        let n = 200;
+        let base: Vec<f64> = closed_form_edge(n, u0, s, 0.0, 1.0)
+            .iter()
+            .enumerate()
+            .map(|(k, v)| {
+                let d = (k as f64 - u0).max(0.0);
+                v * (1.0 - 0.15 * s / (s + d))
+            })
+            .collect();
+        for method in [Method::Fit, Method::Thr] {
+            let opts = DetectOptions {
+                method,
+                ..Default::default()
+            };
+            let mut rng = SplitMix64(9);
+            let (mut est, mut rep, mut chi) = (Vec::new(), Vec::new(), Vec::new());
+            for _ in 0..1000 {
+                let t: Vec<f64> = base.iter().map(|v| v + sig * rng.normal()).collect();
+                let var = vec![sig * sig; n];
+                let es = detect(&corrected(t, Some(var)), &opts, None, &[]);
+                assert_eq!(es.len(), 1);
+                est.push(es[0].u_px);
+                rep.push(es[0].sigma_px);
+                chi.push(es[0].chi2_red);
+            }
+            let m = est.iter().sum::<f64>() / est.len() as f64;
+            let sd = (est.iter().map(|x| (x - m).powi(2)).sum::<f64>() / 999.0).sqrt();
+            let ratio = median(&rep) / sd;
+            if method == Method::Fit {
+                assert!(
+                    median(&chi) > 2.0,
+                    "mismatch too small: χ² {}",
+                    median(&chi)
+                );
+            }
+            assert!(
+                (0.85..1.15).contains(&ratio),
+                "{method:?}: σ_rep/std = {ratio}"
+            );
+        }
     }
 }
