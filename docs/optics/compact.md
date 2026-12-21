@@ -138,6 +138,9 @@ for 2 h. Worst |D error| from the datum alone:
   (0.1 K assumed) costs more than the growth it removes.
 - Limits: kinematic model, no image rendering; the per-scan chuck reading is taken as
   0.02 µm noise (125 frames × 0.2 µm edge noise from the MC).
+- A dedicated reference ring on the spindle, behind the chuck, works as well as the chuck
+  edge after warm-up and gets worse the further it sits from the part when cold:
+  `docs/optics/reference-ring.md`.
 
 ## 6. Calibration standards: €430 → €119
 
