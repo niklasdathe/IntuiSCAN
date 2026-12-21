@@ -18,9 +18,9 @@ head was rejected for that reason.
 | Receiver L2 | 2 × Ø50 f150 (EFL 75) | **2 × Ø40 f80 K9 PCX, 30 mm gap (EFL 49)** |
 | Collimator | 1 × Ø75 f150 (Edmund) | **2 × Ø75 f200 glass biconvex (eBay, €15.65 each)** |
 | Magnification on axis | −0.501 | −0.476 |
-| Object → sensor | 444 mm | **302 mm** |
-| Source → sensor, unfolded | 663 mm | **480 mm** |
-| Folded head, top view | 378 × 355 mm | **322 × 253 mm** (−39 % footprint) |
+| Object → sensor | 444 mm | **303 mm** |
+| Source → sensor, unfolded | 663 mm | **481 mm** |
+| Folded head, top view | 378 × 355 mm | **322 × 255 mm** (−39 % footprint) |
 | Traced field (nominal) | −4.25 … 51.25 mm | **−6.75 … 53.75 mm** |
 | Builds whose field covers −4 … 51 (60 cheap-K9 builds) | 60 % | **100 %** |
 | Distortion at the field edge | 4.3 % | **1.1 %** |
@@ -52,7 +52,7 @@ for the chosen one):
 |---|---|---|---|---|---|
 | TLS-1 baseline, 1 × f150 | −4.25 … 51.25 | 4.3 % | 0.22 λ | 2.4 mrad | 444 |
 | 2a: 2 × PCX Ø75 f200, gap 8; L2 2 × Ø40 f100 | −6.5 … 53.5 | 0.29 % | 0.08 λ | 3.2 mrad | 308 |
-| **2d: 2a with L2 = 2 × Ø40 f80, gap 30** | −6.75 … 53.75 | 1.1 % | 0.05 λ | 3.4 mrad | 302 |
+| **2d: 2a with L2 = 2 × Ø40 f80, gap 30** | −6.75 … 53.75 | 1.1 % | 0.05 λ | 3.4 mrad | 303 |
 | 2b: 2 × biconvex Ø75 f200, gap 8 | −6.0 … 53.0 | 0.33 % | 0.09 λ | 6.0 mrad | 311 |
 | 2c: 2 × PCX Ø75 f250 (EFL 125) | −5.75 … 52.75 | 0.13 % | 0.06 λ | 1.4 mrad | 378 |
 

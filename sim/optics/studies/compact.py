@@ -37,8 +37,9 @@ CANDIDATES = {
     # covers -4 ... 51 in every +-5 % focal-length build (1 mm gap: 92 %)
     "TLS-2a: L1 = 2 x PCX D75 f200": dict(L1=("pcx_pair", 100.0, 72.0, 8.74), L2=("pcx_pair", 50.0, 36.0, 4.0), Xa=23.5, gap1=8.0),
     # 2d = 2a with the listed D40 F80 K9 PCX (eBay 389269425000) for L2: two f80 with a 30 mm
-    # gap give EFL ~49; the gap also trims the magnification (issue #23)
-    "TLS-2d: 2a with L2 = 2 x PCX D40 f80, gap 30": dict(L1=("pcx_pair", 100.0, 72.0, 8.74), L2=("pcx_pair", 40.0, 36.0, 5.0), Xa=23.5, gap1=8.0, gap2=30.0),
+    # gap give EFL ~49; the gap also trims the magnification (issue #23). CT 7.0 [assumed]:
+    # R = 41.3 mm has a 5.16 mm sag at r 20, so CT 5 would give a negative edge (ET 1.8 at CT 7)
+    "TLS-2d: 2a with L2 = 2 x PCX D40 f80, gap 30": dict(L1=("pcx_pair", 100.0, 72.0, 8.74), L2=("pcx_pair", 40.0, 36.0, 7.0), Xa=23.5, gap1=8.0, gap2=30.0),
     "TLS-2b: L1 = 2 x biconvex D75 f200": dict(L1=("bcx_pair", 100.0, 72.0, 8.5), L2=("bcx_pair", 50.0, 36.0, 4.0), Xa=23.5, gap1=8.0),
     "TLS-2c: L1 = 2 x PCX D75 f250 (EFL 125)": dict(L1=("pcx_pair", 125.0, 72.0, 7.5), L2=("pcx_pair", 62.5, 36.0, 4.0), Xa=23.5),
 }
