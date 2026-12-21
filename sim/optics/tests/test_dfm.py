@@ -1,0 +1,65 @@
+"""Design-for-machining helpers and the v2.3 gasket groove (issue #64)."""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "cad", "gen"))
+
+import dfm  # noqa: E402
+
+IN = 25.4
+
+
+def test_offset_square_closed_form():
+    # Reference: closed form. A square of side a offset outwards by d (edges moved along their
+    # normals) is a square of side a + 2d with the same centre.
+    a, d = 10.0, 1.5
+    sq = [(0, 0), (a, 0), (a, a), (0, a)]
+    out = np.array(dfm.offset_poly(sq, d))
+    assert out.min(axis=0) == pytest.approx([-d, -d])
+    assert out.max(axis=0) == pytest.approx([a + d, a + d])
+
+
+def test_corner_radius_fits_the_edges():
+    # Reference: closed form. A fillet of radius r between edges meeting at turn angle t has
+    # tangent length r tan(t/2); the helper caps it at 0.45 of the shorter edge.
+    pts = [(0, 0), (4, 0), (4, 40), (0, 40)]
+    rad, cvx, ang = dfm.corner_radii(pts, 10.0, 10.0)
+    assert all(cvx)
+    assert ang == pytest.approx([90.0] * 4)
+    for r in rad:
+        assert r * math.tan(math.radians(45)) <= 0.45 * 4 + 1e-9
+
+
+def test_clean_ring_collapses_short_edges():
+    # Regression (no outside reference): a 1 mm jog in a 40 mm edge is removed.
+    pts = [(0, 0), (20, 0), (20, 1), (40, 1), (40, 30), (0, 30)]
+    out = dfm.clean_ring(pts, 3.0)
+    P = np.array(out)
+    edges = np.linalg.norm(np.roll(P, -1, axis=0) - P, axis=1)
+    assert edges.min() >= 3.0
+
+
+def test_groove_matches_the_gland_table():
+    # Reference: Marco Rubber face-seal gland table (AS568 0.070 in cross-section): gland depth
+    # 0.052 in, width 0.084 in; Parker O-ring handbook, face type seals: inside corner radius
+    # >= 3 x cross-section. Values not checked against ISO 3601-2 (unverified).
+    import tls2v2
+    assert tls2v2.GR_D == pytest.approx(0.052 * IN, abs=0.01)
+    assert tls2v2.GR_W == pytest.approx(0.084 * IN, abs=0.01)
+    assert tls2v2.GR_RMIN == pytest.approx(3 * 0.070 * IN, abs=0.01)
+
+
+def test_generated_groove_keeps_bend_radius_and_screw_land():
+    # Reference: Parker bend rule as above; ISO 2306 tap drill for M3 is 2.5 mm, so a screw hole
+    # edge is 1.25 mm from its axis: the groove edge must stay at least 1 mm beyond that.
+    p = os.path.join(ROOT, "cad", "reports", "interference_tls2v2.json")
+    rep = json.load(open(p))
+    for mod, d in rep["shell"].items():
+        assert d["groove_min_r"] >= 3 * 0.070 * IN - 0.01, mod
+        assert d["groove_to_screw_min_mm"] >= 1.25 + 1.0, mod
