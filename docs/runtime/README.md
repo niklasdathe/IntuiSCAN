@@ -79,6 +79,11 @@ intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method 
   around it are scaled by the envelope, so its edge is a normal edge). Contamination
   (bit 6) is a 5-px mean flat residual beyond 5 robust sigma (1.4826 MAD, Hampel
   identifier), at least 0.5 %, so the test follows the actual PRNU.
+* Every frame is also checked for contamination that arrived after the flat (bit 6):
+  on each edge's bright side, 2 ESF widths to 80 px out, t is fitted with the smooth
+  wing model `p + q/d + r d`; a 5-px mean residual beyond max(1 %, 5 sigma) is flagged.
+  A speck whose shadow covers the edge from the dark side (centre 0.02-0.22 mm into the
+  shadow) is not detected and biases the edge by up to 5 um (geometric model).
 * Without a flat, t is normalised by the frame's smooth bright envelope (running median
   of the bright pixels), which follows vignetting and the LED profile.
 * `calibrate` assigns an artifact to each capture through `artifacts.json`

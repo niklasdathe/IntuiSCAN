@@ -22,7 +22,9 @@
 //!    weights are relative only (Press et al., Numerical Recipes 3rd ed., §15.5;
 //!    Kay, Fundamentals of Statistical Signal Processing Vol. 1, §3.9 for the bound).
 
-use crate::math::{levenberg_marquardt, median, norm_cdf, norm_cdf_integral, norm_pdf, LmOptions};
+use crate::math::{
+    levenberg_marquardt, lstsq, median, norm_cdf, norm_cdf_integral, norm_pdf, LmOptions,
+};
 use crate::preprocess::{Corrected, NoiseModel};
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +44,17 @@ pub const ESF_WIDTH_PER_SIGMA: f64 = 2.563_103_131;
 /// Edge pairs closer than this many ESF (10–90 %) widths are fitted with the two-edge
 /// model.
 pub const PAIR_WIDTHS: f64 = 4.0;
+/// Open-beam check of each frame (issue #4): pixels farther than this many ESF widths
+/// from an edge on its bright side are compared with their plateau. Assumed value.
+pub const PLATEAU_EXCL_WIDTHS: f64 = 2.0;
+/// Outer end (px from the edge) of the checked bright-side span: 1.3 mm in the object at
+/// 16 µm/px, twice the ±0.6 mm range in which a window speck biases the edge
+/// (sim/e2e/study_imaging.py windows_contamination), so the wing model is anchored
+/// beyond the speck. Assumed value.
+pub const PLATEAU_SPAN_PX: usize = 80;
+/// Relative dip (or bump) of the 5-px mean plateau residual that flags contamination,
+/// together with 5 σ of the temporal noise of that mean. Assumed value.
+pub const PLATEAU_FLOOR: f64 = 0.01;
 /// Edges this close to either end of the active field are flagged (edges-v1 bit 3).
 pub const FIELD_END_PX: f64 = 8.0;
 
@@ -554,6 +567,9 @@ pub fn detect(
                 e.flags |= flags::CONTAMINATION;
             }
         }
+        if plateau_disturbed(c, e, &coarse) {
+            e.flags |= flags::CONTAMINATION;
+        }
         if e.u_px < FIELD_END_PX || e.u_px > (n - 1) as f64 - FIELD_END_PX {
             e.flags |= flags::NEAR_FIELD_END;
         }
@@ -565,6 +581,73 @@ pub fn detect(
         }
     }
     edges
+}
+
+/// In-measurement contamination check (issue #4): a speck or film that arrived after
+/// the flat frame shows as a dip or bump of the open beam next to the edge, which the
+/// flat does not remove. On the edge's bright side, from [`PLATEAU_EXCL_WIDTHS`] ESF
+/// widths out to [`PLATEAU_SPAN_PX`] pixels (and short of any other edge), `t(d)` is
+/// fitted with the smooth wing model `p + q/d + r·d` (the slow 1/d approach of a real
+/// edge to the open beam, plus a gradient); a 5-px mean residual beyond
+/// max([`PLATEAU_FLOOR`], 5 σ of the mean) is reported. A speck shadow is a 23-px
+/// top hat (see the test), which this model cannot follow.
+fn plateau_disturbed(c: &Corrected, e: &Edge, coarse: &[Coarse]) -> bool {
+    let t = &c.t;
+    let n = t.len() as isize;
+    let dir: isize = if e.polarity > 0 { 1 } else { -1 };
+    let width = if e.width_px.is_finite() && e.width_px > 0.0 {
+        e.width_px
+    } else {
+        2.0
+    };
+    let excl = (PLATEAU_EXCL_WIDTHS * ESF_WIDTH_PER_SIGMA * width).ceil() as isize;
+    // The plateau ends half-way to the next edge on the bright side, or at the field end.
+    let other = coarse
+        .iter()
+        .map(|k| (k.u - e.u_px) * dir as f64)
+        .filter(|&d| d > 1.0)
+        .fold(f64::INFINITY, f64::min);
+    let end = (0.5 * other).min((excl + PLATEAU_SPAN_PX as isize) as f64) as isize;
+    let pos = |d: isize| e.u_px + (dir * d) as f64;
+    let ds: Vec<isize> = (excl..end)
+        .filter(|&d| {
+            let k = (e.u_px.round() as isize) + dir * d;
+            (0..n).contains(&k)
+        })
+        .collect();
+    if ds.len() < 30 {
+        return false;
+    }
+    let k_of = |d: isize| ((e.u_px.round() as isize) + dir * d) as usize;
+    let y: Vec<f64> = ds.iter().map(|&d| t[k_of(d)]).collect();
+    let m = ds.len();
+    let mut a = Vec::with_capacity(3 * m);
+    for &d in &ds {
+        let dd = (pos(d) - e.u_px).abs().max(1.0);
+        a.extend_from_slice(&[1.0, 1.0 / dd, dd / PLATEAU_SPAN_PX as f64]);
+    }
+    let Some(fit) = lstsq(&a, &y, m, 3) else {
+        return false;
+    };
+    let x = &fit.x;
+    let res: Vec<f64> = (0..m)
+        .map(|i| y[i] - (a[3 * i] * x[0] + a[3 * i + 1] * x[1] + a[3 * i + 2] * x[2]))
+        .collect();
+    let sig_px = match &c.var {
+        Some(v) => {
+            let vv: Vec<f64> = ds.iter().map(|&d| v[k_of(d)]).collect();
+            median(&vv).sqrt()
+        }
+        None => {
+            // Robust σ of the pixel noise from first differences (√2 · σ).
+            let dif: Vec<f64> = y.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+            1.4826 * median(&dif) / core::f64::consts::SQRT_2
+        }
+    };
+    let level = median(&y).abs().max(1e-6);
+    let thr = (5.0 * sig_px / 5f64.sqrt()).max(PLATEAU_FLOOR * level);
+    res.windows(5)
+        .any(|w| (w.iter().sum::<f64>() / 5.0).abs() > thr)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1181,5 +1264,82 @@ mod tests {
             assert_eq!(es[0].method, Method::Tpl);
             assert!((es[0].u_px - u0).abs() < 0.005, "{}", es[0].u_px - u0);
         }
+    }
+
+    /// Edge of a pin (dark below u0) with an opaque speck on the receiver window that
+    /// arrived after the flat: it removes fz of the light over its blur disc of 23 px
+    /// centred `off` px from the edge (geometric model; 50 µm speck at Y = 62 mm, NA 0.003,
+    /// 0.1 mm slot, 16 µm per object pixel: fz = 50/(100 + 2·0.003·62000) = 10.6 %).
+    fn speck_frame(n: usize, u0: f64, off: f64) -> Vec<f64> {
+        let fz = 50.0 / (100.0 + 2.0 * 0.003 * 62_000.0);
+        let s = 2.0;
+        let edge = closed_form_edge(n, u0, s, 0.0, 1.0);
+        let (a, b) = (u0 + off - 11.5, u0 + off + 11.5);
+        (0..n)
+            .map(|k| {
+                let k = k as f64;
+                edge[k as usize] * (1.0 - fz * (norm_cdf((k - a) / s) - norm_cdf((k - b) / s)))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn speck_after_flat_is_flagged_when_it_biases_the_edge() {
+        // Reference: closed-form pixel-integrated erf edge times a blurred top-hat speck
+        // shadow (geometric optics; speck size and window distance from
+        // sim/e2e/study_imaging.py, issue #4). Every speck position that moves the fitted
+        // edge by more than 0.03 px (0.5 µm at 16 µm/px) must set bit 6, except a speck
+        // centred 1–14 px on the dark side: its shadow covers the transition from the
+        // dark side and ends within 10 px into the bright side, where the real ESF wing
+        // still rises, and one frame cannot tell it from a shifted edge (fitted width
+        // changes < 3 %; follow-up issue). Without a speck
+        // and with shot noise of 0.3 % (≈ 1e5 e⁻ open beam, the predicted full well) the
+        // flag may fire in at most 1 % of frames.
+        let n = 400;
+        let u0 = 200.37;
+        let opts = DetectOptions::default();
+        let clean = detect(&corrected(speck_frame(n, u0, 1e9), None), &opts, None, &[]);
+        assert_eq!(clean.len(), 1);
+        assert_eq!(clean[0].flags, 0);
+        let mut worst_unflagged: f64 = 0.0;
+        let mut worst_blind: f64 = 0.0;
+        for off in -40..=40 {
+            let e = detect(
+                &corrected(speck_frame(n, u0, off as f64), None),
+                &opts,
+                None,
+                &[],
+            );
+            assert_eq!(e.len(), 1, "off {off}");
+            let bias = e[0].u_px - clean[0].u_px;
+            if e[0].flags & flags::CONTAMINATION == 0 {
+                if (-14..=-1).contains(&off) {
+                    worst_blind = worst_blind.max(bias.abs());
+                } else {
+                    worst_unflagged = worst_unflagged.max(bias.abs());
+                }
+            }
+        }
+        assert!(
+            worst_unflagged < 0.03,
+            "unflagged bias {worst_unflagged} px"
+        );
+        // The blind zone is reported, not hidden: 0.31 px = 5.0 µm at 16 µm/px.
+        assert!(worst_blind < 0.32, "blind-zone bias {worst_blind} px");
+        let mut rng = SplitMix64(3);
+        let sig = 0.003;
+        let mut alarms = 0;
+        for _ in 0..1000 {
+            let t: Vec<f64> = speck_frame(n, u0, 1e9)
+                .iter()
+                .map(|v| v + sig * v.max(0.05).sqrt() * rng.normal())
+                .collect();
+            let var: Vec<f64> = t.iter().map(|v| sig * sig * v.max(0.05)).collect();
+            let e = detect(&corrected(t, Some(var)), &opts, None, &[]);
+            if e.iter().any(|e| e.flags & flags::CONTAMINATION != 0) {
+                alarms += 1;
+            }
+        }
+        assert!(alarms <= 10, "{alarms} false alarms in 1000 frames");
     }
 }
