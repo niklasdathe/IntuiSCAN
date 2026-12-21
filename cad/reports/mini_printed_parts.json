@@ -1,0 +1,171 @@
+[
+ {
+  "name": "mini_rx_nose",
+  "qty": {
+   "mini_p1_bench": 1,
+   "mini_p2_lathe": 1
+  },
+  "material": "PETG/ASA (black)",
+  "infill": "25 %, 4 walls",
+  "orientation": "on the b = -28 side face (the L lies flat); bores and cavity need supports",
+  "notes": "receiver nose: window frame seat, L1 seat (convex rim on a lip), 45 deg fold wall, stop holder slot, leg to the bridge",
+  "volume_cm3": 429.3,
+  "bbox": [
+   117.4,
+   72.0,
+   135.5
+  ]
+ },
+ {
+  "name": "mini_rx_tube",
+  "qty": {
+   "mini_p1_bench": 1,
+   "mini_p2_lathe": 1
+  },
+  "material": "PETG/ASA (black)",
+  "infill": "25 %, 4 walls",
+  "orientation": "standing on the joint end; L2 seat prints as a horizontal bore with a downward lip",
+  "notes": "receiver tube: L2 seat (convex rim on a lip, flat side retained from below), baffled corridor to the sensor, 3 push-pull ears",
+  "volume_cm3": 260.4,
+  "bbox": [
+   94.0,
+   72.0,
+   130.2
+  ]
+ },
+ {
+  "name": "mini_window_frame",
+  "qty": {
+   "mini_p1_bench": 2,
+   "mini_p2_lathe": 2
+  },
+  "material": "PETG/ASA (black)",
+  "infill": "50 %",
+  "orientation": "front face down",
+  "notes": "holds the 25 x 50 x 1 mm slide-glass window against the nose face; 4 x M3",
+  "volume_cm3": 12.1,
+  "bbox": [
+   5.5,
+   56.0,
+   60.0
+  ]
+ },
+ {
+  "name": "mini_lens_retainer",
+  "qty": {
+   "mini_p1_bench": 3,
+   "mini_p2_lathe": 3
+  },
+  "material": "PETG",
+  "infill": "100 %",
+  "orientation": "flat",
+  "notes": "ring OD 40.2, ID 35, 4 mm; pressed on the lens flat through 1 mm foam, locked by 3 radial M3 set screws (3 per arm lens)",
+  "volume_cm3": 1.2,
+  "bbox": [
+   4.0,
+   40.2,
+   40.2
+  ]
+ },
+ {
+  "name": "mini_stop_holder",
+  "qty": {
+   "mini_p1_bench": 1,
+   "mini_p2_lathe": 1
+  },
+  "material": "PETG",
+  "infill": "60 %",
+  "orientation": "mounting face down",
+  "notes": "2 x M3 in 7 mm holes: a/c adjust +-1.8 mm; stencil strip slid in b and locked by one M3; shims give the focus",
+  "volume_cm3": 7.9,
+  "bbox": [
+   30.0,
+   24.0,
+   14.0
+  ]
+ },
+ {
+  "name": "mini_sensor_carrier",
+  "qty": {
+   "mini_p1_bench": 1,
+   "mini_p2_lathe": 1
+  },
+  "material": "PETG",
+  "infill": "60 %",
+  "orientation": "flat, board side up",
+  "notes": "3 push-pull M3 points (focus c and tilt about a and b); TCD1304 board hangs below on 4 inserts",
+  "volume_cm3": 33.3,
+  "bbox": [
+   94.0,
+   56.0,
+   6.4
+  ]
+ },
+ {
+  "name": "mini_mask_clip",
+  "qty": {
+   "mini_p1_bench": 1,
+   "mini_p2_lathe": 1
+  },
+  "material": "PETG",
+  "infill": "100 %",
+  "orientation": "flat",
+  "notes": "holds the 90 um field-mask strip on the sensor window; clipped to the package, slot 32 mm",
+  "volume_cm3": 0.9,
+  "bbox": [
+   43.0,
+   16.0,
+   2.1
+  ]
+ },
+ {
+  "name": "mini_tx_nose",
+  "qty": {
+   "mini_p1_bench": 1,
+   "mini_p2_lathe": 1
+  },
+  "material": "PETG/ASA (black)",
+  "infill": "25 %, 4 walls",
+  "orientation": "on the b = -28 side face (the L lies flat)",
+  "notes": "transmitter nose: window frame seat, collimator seat, 45 deg fold in the diverging cone, source stencil seat on top, leg",
+  "volume_cm3": 294.5,
+  "bbox": [
+   62.5,
+   56.0,
+   125.1
+  ]
+ },
+ {
+  "name": "mini_led_cap",
+  "qty": {
+   "mini_p1_bench": 1,
+   "mini_p2_lathe": 1
+  },
+  "material": "PETG/ASA (black)",
+  "infill": "40 %, 4 walls",
+  "orientation": "top face down",
+  "notes": "holds the opal diffuser on a ledge; LED star and heatsink on top; clamps the source stencil strip to the nose",
+  "volume_cm3": 20.7,
+  "bbox": [
+   56.0,
+   56.0,
+   7.8
+  ]
+ },
+ {
+  "name": "mini_vblock",
+  "qty": {
+   "mini_p1_bench": 2
+  },
+  "material": "PETG, 100 % walls",
+  "infill": "40 %",
+  "orientation": "base down",
+  "notes": "90 deg V, apex height set for a D10 pin centred on the beam axis (pins D4-D16 shift by r*1.41); measured slice y = beam plane stays free",
+  "volume_cm3": 35.1,
+  "bbox": [
+   30.0,
+   16.0,
+   76.4
+  ]
+ }
+]

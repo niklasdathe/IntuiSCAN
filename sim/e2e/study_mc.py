@@ -28,11 +28,14 @@ from . import campaign as K
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import TAG, C, OUT, TEXT2, plt, save
 
-ROOT = Path("/tmp/e2e/mc")
+ROOT = Path("/tmp/e2e/" + (TAG + "_" if TAG else "") + "mc")
 DENSE = tuple(sorted(K.CAL_D + (1.6, 2.5, 4.0, 7.0, 13.0, 19.0, 30.0, 45.0, 66.0, 96.0)))
 TESTS = (2.0, 8.0, 12.7, 35.5, 50.0, 75.0)
+if K._camp:      # parameter set with its own campaign lists (params simulation.campaign)
+    DENSE = tuple(sorted(set(K.CAL_D + tuple(float(x) for x in K._cv("dense_extra")))))
+    TESTS = tuple(float(x) for x in K._cv("mc_tests"))
 TIMES_MIN = (0.0, 30.0, 60.0)
 METHODS = ("fit", "tpl")
 

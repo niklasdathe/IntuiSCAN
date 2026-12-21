@@ -18,9 +18,9 @@ from . import campaign as K
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import TAG, C, OUT, TEXT2, plt, save
 
-ROOT = Path("/tmp/e2e/profile")
+ROOT = Path("/tmp/e2e/" + (TAG + "_" if TAG else "") + "profile")
 
 
 def scan(b, m, part, z_range, vz, rpm, root, rng, calp, name, dz=0.1, table=None):

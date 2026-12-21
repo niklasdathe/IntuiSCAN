@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import params as P
 from . import pipeline as PL
 from . import scenes as S
 
@@ -20,6 +21,17 @@ from . import scenes as S
 CAL_D = (1.0, 3.0, 6.0, 10.0, 16.0, 25.0, 40.0, 60.0, 80.0, 100.0)
 TEST_D = (0.1, 0.5, 2.0, 4.5, 8.0, 12.7, 20.0, 32.0, 50.0, 70.0, 90.0, 104.0)
 U_CERT_UM = 0.5
+U_CERT = {}             # per-size certificate sigma (um), default U_CERT_UM
+TRUE_SIGMA = {}         # per-size sigma of (true - certified) diameter (um), default 0
+# Parameter sets other than TLS-1 give their own artifact lists in simulation.campaign
+# (params/tlsmini.yaml: G10 balls + one DIN 2269 datum pin).
+_camp = (P.load().get("simulation") or {}).get("campaign") or {}
+if _camp:
+    _cv = lambda k: _camp[k]["value"] if isinstance(_camp.get(k), dict) else _camp.get(k)
+    CAL_D = tuple(float(x) for x in _cv("cal_D"))
+    TEST_D = tuple(float(x) for x in _cv("test_D"))
+    U_CERT = {float(k): float(v) for k, v in (_cv("cal_u_um") or {}).items()}
+    TRUE_SIGMA = {float(k): float(v) for k, v in (_cv("cal_true_sigma_um") or {}).items()}
 
 
 def cal_machine(seed=0, **kw):
@@ -42,10 +54,13 @@ def write_cal_set(build, machine, root, rng, sizes=CAL_D, n=125, z0=-10.0, dT=0.
     for i, D in enumerate(sizes):
         aid = f"pin{D:g}"
         Dt = true_sizes[i] if true_sizes is not None else D
+        if true_sizes is None and TRUE_SIGMA.get(D, 0.0) > 0:
+            # uncertified artifact (e.g. G10 ball): actual diameter differs from the value used
+            Dt = D + float(np.random.default_rng(int(D * 1000) + 7 * (machine.seed or 0)).normal(0, TRUE_SIGMA[D])) * 1e-3
         part = S.Part("pin", D=Dt, id=aid, surface="polished")
         shot = S.Shot(n=n, z0=z0, theta0=rng.uniform(0, 2 * np.pi), artifact_id=aid, dT=dT, Y=Y)
         S.capture(build, machine, part, shot, root / aid, rng)
-        arts.append(dict(id=aid, kind="pin", diameter_mm=D, u_diameter_um=U_CERT_UM, center_x_mm=0.0,
+        arts.append(dict(id=aid, kind="pin", diameter_mm=D, u_diameter_um=U_CERT.get(D, U_CERT_UM), center_x_mm=0.0,
                          certificate="simulated DIN 2269 / setting master"))
         caps[aid] = aid
     (root / "artifacts.json").write_text(json.dumps(
@@ -84,11 +99,13 @@ def measure(build, machine, part, shot, path, rng, calib, method="fit", table=No
 # ---------------------------------------------------------------------------
 
 def _thick_table():
-    from .figstyle import OUT
-    try:
-        return json.loads((OUT / "thick_bias.json").read_text())
-    except Exception:
-        return None
+    from .figstyle import OUT, BASE_OUT
+    for d in (OUT, BASE_OUT):      # parameter-set table first, TLS-1 table as fallback
+        try:
+            return json.loads((d / "thick_bias.json").read_text())
+        except Exception:
+            pass
+    return None
 
 
 _TB = _thick_table()

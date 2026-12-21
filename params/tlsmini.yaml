@@ -1,0 +1,126 @@
+# IntuiSCAN TLS-mini parameter set (compact low-cost head, issue #18).  Same schema as
+# params/tls1.yaml; select it with INTUISCAN_PARAMS=params/tlsmini.yaml (optics, sim)
+# or load_params("params/tlsmini.yaml").  Every entry: value, unit, tag
+# (measured|sourced|calculated|assumed), optional range, note.  Nothing here is measured.
+version: "mini-0.1.0"
+date: "2026-12-21"
+
+coordinates:
+  note: "X radial (radius) from spindle axis, Z along spindle (ISO 841), Y along optical path. Same as tls1.yaml."
+
+source:
+  part:               {value: "Luminus SST-10-G (starboard)", tag: sourced, note: "as TLS-1"}
+  wavelength_nm:      {value: 527, unit: nm, tag: sourced, range: [515, 540], note: "SST-10-G datasheet p.4"}
+  spectral_fwhm_nm:   {value: 33, unit: nm, tag: sourced, range: [30, 36]}
+  emitter_size_mm:    {value: 1.0, unit: mm, tag: sourced}
+  radiant_flux_mW:    {value: 270, unit: mW, tag: sourced, range: [190, 350]}
+  diffuser:           {value: "220-grit ground glass 5 mm in front of the LED", tag: assumed}
+  aperture_x_mm:      {value: 1.9, unit: mm, tag: calculated, note: "sigma_x = 1.9/(2*0.004*80) = 2.97: 2.34 needed at the field end (collimator + L1 pupil aberration, mismatch 5.4 mrad) + full stop fill for +-0.2 mm source decentre; docs/optics/mini.md sec. 4"}
+  aperture_z_mm:      {value: 1.4, unit: mm, tag: calculated, note: "sigma_z = 2.2: full fill for +-0.3 mm decentre"}
+  shift_mm:           {value: -3.253, unit: mm, tag: calculated, note: "source plane 3.25 mm inside the collimator back focus (match to the receiver chief angles); plane Y = -121.6"}
+  aperture_y_mm:      {value: -121.6, unit: mm, tag: calculated}
+  aperture_tol_um:    {value: 10, unit: um, tag: assumed}
+
+collimator:
+  part:               {value: "same lens as L1/L2: N-BK7/K9 DCX D40 EFL80 (Edmund #33-419 prescription)", tag: sourced}
+  focal_mm:           {value: 80, unit: mm, tag: sourced, range: [76, 84]}
+  R_mm:               {value: 81.3, unit: mm, tag: sourced}
+  clear_aperture_mm:  {value: 38, unit: mm, tag: assumed}
+  center_thickness_mm: {value: 8.0, unit: mm, tag: sourced}
+  kind:               {value: biconvex, tag: calculated}
+  orient:             {value: symmetric, tag: calculated}
+  y_mm:               {value: -40, unit: mm, tag: assumed, note: "vertex; any distance beyond the window works (object-space collimated)"}
+
+object:
+  diameter_range_mm:  {value: [0.1, 50], unit: mm, tag: sourced, note: "owner, issue #18: up to ~D50 one edge, both edges for small parts"}
+  clearance_window_y_mm: {value: 33, unit: mm, tag: assumed, note: "windows at Y=+-33: R25 + 8 mm"}
+
+receiver:
+  architecture:       {value: "bi-telecentric 1:1 symmetric 4f, three identical singlets, stop at the common focus", tag: calculated}
+  L1_part:            {value: "N-BK7/K9 double-convex D40 EFL80 (Edmund #33-419 prescription; commodity K9 equivalent)", tag: sourced, note: "Edmund page read 2026-12-21: EFL 80.00 +-1 % at 587.6 nm, R1=-R2=81.3, CT 8.00+-0.10, ET 3.00, BFL 77.32, CA 39, centring <1', USD 51 (qty 1-9). Commodity K9: EFL +-5 %, centring 5' (assumed, listings)"}
+  L1_kind:            {value: biconvex, tag: calculated, note: "chosen in docs/optics/mini.md sec. 2: lowest field curvature of the D40 candidates, orientation-free"}
+  L1_focal_mm:        {value: 80, unit: mm, tag: sourced, range: [76, 84]}
+  L1_R_mm:            {value: 81.3, unit: mm, tag: sourced, note: "Edmund #33-419, R1 = -R2"}
+  L1_diameter_mm:     {value: 40, unit: mm, tag: sourced}
+  L1_clear_aperture_mm: {value: 38, unit: mm, tag: assumed, note: "CA 39 (Edmund), 38 used for the retaining ring"}
+  L1_tc_mm:           {value: 8.0, unit: mm, tag: sourced}
+  L1_orient:          {value: symmetric, tag: calculated, note: "equiconvex: no orientation to get wrong"}
+  L1_material:        {value: "K9 (BK7-equivalent)", tag: sourced}
+  L1_y_mm:            {value: 76.872, unit: mm, tag: calculated, note: "first vertex at the front focal distance (FFL 76.87 at 527 nm): object at the front focal plane"}
+  L2_part:            {value: "identical to L1, mirrored about the stop", tag: calculated}
+  L2_kind:            {value: biconvex, tag: calculated}
+  L2_placement:       {value: symmetric, tag: calculated}
+  L2_focal_mm:        {value: 80, unit: mm, tag: sourced, range: [76, 84]}
+  L2_R_mm:            {value: 81.3, unit: mm, tag: sourced}
+  L2_diameter_mm:     {value: 40, unit: mm, tag: sourced}
+  L2_clear_aperture_mm: {value: 38, unit: mm, tag: assumed}
+  L2_tc_mm:           {value: 8.0, unit: mm, tag: sourced}
+  L2_orient:          {value: symmetric, tag: calculated}
+  L2_material:        {value: "K9 (BK7-equivalent)", tag: sourced}
+  L2_shift_mm:        {value: 0.0, unit: mm, tag: calculated}
+  magnification:      {value: -1.0, tag: calculated}
+  NA_object:          {value: 0.004, tag: calculated, range: [0.003, 0.005], note: "re-optimised for 8 um object pixels, docs/optics/mini.md sec. 4"}
+  stop_x_mm:          {value: 0.64, unit: mm, tag: calculated, note: "2 NA EFL1"}
+  stop_z_mm:          {value: 0.64, unit: mm, tag: calculated}
+  stop_shift_mm:      {value: -3.302, unit: mm, tag: calculated, note: "stop 3.30 mm inside the L1 paraxial back focus (minimax object-space telecentricity, 2.72 mrad); L2 mirrored about it; stop plane Y = 158.44"}
+  sensor_shift_mm:    {value: 0.0, unit: mm, tag: calculated, note: "sensor at the axial image = mirror position (Y = 317.57): distortion 14 um (0.1 %) at the field end; focus-balanced -8.1 mm would give 70 um distortion and W020 0.12 instead of 0.27 wave (docs/optics/mini.md sec. 3)"}
+  window_half_mm:     {value: [19.0, 8.0], unit: mm, tag: assumed}
+  optical_axis_X_mm:  {value: 11.5, unit: mm, tag: calculated}
+  field_X_mm:         {value: [-3.1, 26.1], unit: mm, tag: calculated}
+  field_mask_slot_um: {value: 90, unit: um, tag: sourced, note: "JLCPCB stencil minimum; object Z slice 90 um at m = -1"}
+
+sensor:
+  part:               {value: "Toshiba TCD1304DG", tag: sourced}
+  pixels_active:      {value: 3648, tag: sourced}
+  pitch_um:           {value: 8.0, unit: um, tag: sourced}
+  pixel_height_um:    {value: 200, unit: um, tag: sourced}
+  saturation_mV:      {value: 600, unit: mV, tag: sourced}
+  dark_noise_mV_rms:  {value: 1.0, unit: mV, tag: assumed, range: [0.5, 3.0]}
+  conversion_uV_per_e: {value: null, tag: assumed}
+  prnu_pct:           {value: 3, unit: "%", tag: assumed, range: [1, 10]}
+  adc_bits:           {value: 12, tag: assumed}
+  master_clock_MHz:   {value: 2.0, unit: MHz, tag: assumed, range: [0.8, 4.0]}
+  frame_rate_hz:      {value: 125, unit: Hz, tag: calculated}
+
+mechanics:
+  structure_material: {value: "aluminium 6060 flat bar / extrusion + PETG/ASA printed mounts", tag: assumed}
+  lens_mount_height_mm: {value: 25, unit: mm, tag: assumed, note: "rail datum to lens centre (PETG holders); TLS-1 40"}
+  lens_temperature_gradient_K: {value: 0.1, unit: K, tag: assumed, range: [0.01, 1.0]}
+  ambient_drift_K_per_h: {value: 1.0, unit: K/h, tag: assumed, range: [0.2, 3]}
+
+machine:
+  reference: {value: "ModuLathe v2 (virtual, linuxcnc-lathe-sim)", tag: sourced}
+  spindle_encoder_counts_per_rev: {value: 2400, tag: assumed}
+  z_scale_resolution_um: {value: 1.0, unit: um, tag: assumed}
+  carriage_straightness_um_per_300mm: {value: 10, unit: um, tag: assumed, range: [3, 30]}
+  headstock_thermal_drift_um: {value: 10, unit: um, tag: assumed, range: [2, 30]}
+
+simulation:
+  n_wavelengths:      {value: 5, tag: calculated}
+  n_source_points:    {value: 300, tag: calculated}
+  dx_um:              {value: 1.0, unit: um, tag: calculated}
+  sensor:
+    conversion_uV_per_e: {value: 5.0, unit: uV/e, tag: calculated, range: [2.9, 12.0]}
+    qe_525nm:          {value: 0.55, tag: assumed, range: [0.4, 0.7]}
+    dsnu_mV_rms:       {value: 0.5, unit: mV, tag: assumed}
+    analog_gain:       {value: 1.0, tag: sourced}
+    dark_level_counts: {value: 3103, tag: calculated}
+  photometry:
+    led_flux_W:        {value: 0.27, unit: W, tag: sourced, range: [0.19, 0.35]}
+    diffuser_transmission: {value: 0.40, tag: assumed}
+    optics_transmission: {value: 0.80, tag: assumed}
+    window_transmission: {value: 0.92, tag: assumed}
+  timing:
+    latch_jitter_us_rms: {value: 2.0, unit: us, tag: assumed}
+  # Artifact and test lists of the end-to-end campaign (sim/e2e/campaign.py, study_mc.py).
+  # Calibration: one certified DIN 2269 pin D 3 (datum, both edges, sigma 0.25 um assumed)
+  # + G10 steel balls on the spindle axis in a conical seat (silhouette = equator, found by
+  # a Z search); ball diameters known from the lot sub-gauge to sigma 0.40 um
+  # (calculated from the DIN 5401 / ISO 3290-1 G10 row, transcription unverified).
+  campaign:
+    cal_D:            {value: [1.0, 3.0, 6.0, 10.0, 16.0, 25.4, 32.0, 40.0, 50.0], unit: mm, tag: assumed}
+    cal_u_um:         {value: {1.0: 0.40, 3.0: 0.25, 6.0: 0.40, 10.0: 0.40, 16.0: 0.40, 25.4: 0.40, 32.0: 0.40, 40.0: 0.40, 50.0: 0.40}, tag: assumed}
+    cal_true_sigma_um: {value: {1.0: 0.40, 6.0: 0.40, 10.0: 0.40, 16.0: 0.40, 25.4: 0.40, 32.0: 0.40, 40.0: 0.40, 50.0: 0.40}, tag: assumed, note: "balls: actual minus used diameter"}
+    test_D:           {value: [0.1, 0.5, 2.0, 4.5, 8.0, 12.7, 20.0, 28.0, 36.0, 45.0, 49.0], unit: mm, tag: assumed}
+    dense_extra:      {value: [1.6, 2.5, 4.0, 7.0, 13.0, 19.0, 30.0, 45.0], unit: mm, tag: assumed}
+    mc_tests:         {value: [2.0, 8.0, 12.7, 20.0, 35.5, 48.0], unit: mm, tag: assumed}

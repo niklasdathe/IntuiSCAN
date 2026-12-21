@@ -55,6 +55,18 @@ def tx_cfg(params=None, kind="lens"):
         c["collimator"]["y"] = -float(pv(params, "collimator", "y_mm", -70.0))
         c["source"]["ax"] = float(pv(params, "source", "aperture_x_mm", 3.2))
         c["source"]["az"] = float(pv(params, "source", "aperture_z_mm", 2.7))
+        # TLS-mini additions (optional keys; absent in tls1.yaml)
+        for k_yaml, k_cfg in (("kind", "kind"), ("orient", "orient")):
+            if pv(params, "collimator", k_yaml) is not None:
+                c["collimator"][k_cfg] = str(pv(params, "collimator", k_yaml))
+        if pv(params, "collimator", "R_mm") is not None:
+            c["collimator"]["R"] = float(pv(params, "collimator", "R_mm"))
+        if pv(params, "source", "shift_mm") is not None:
+            c["source"]["shift"] = float(pv(params, "source", "shift_mm"))
+        if pv(params, "object", "clearance_window_y_mm") is not None:
+            c["window"]["y"] = float(pv(params, "object", "clearance_window_y_mm"))
+        if pv(params, "receiver", "window_half_mm") is not None:
+            c["window"]["half"] = tuple(float(x) for x in pv(params, "receiver", "window_half_mm"))
     return c
 
 

@@ -133,8 +133,9 @@ def lens_surfaces(spec, T_C=20.0, pert=None, el="L1"):
     ripple = tuple(pert.get(el, {}).get("ripple", ())) if pert else ()
     kind = spec["kind"]
     out = []
+    R_cat = spec.get("R")     # catalogue radius (mm) overrides the thin-lens value
     if kind == "pcx":
-        R = f * (nd - 1) * (1 + a_l)
+        R = (R_cat * (1 + _p(pert, el, "f_rel")) if R_cat else f * (nd - 1)) * (1 + a_l)
         convex_first = spec["orient"] in ("convex_object", "convex_source")
         if convex_first:
             out.append((0.0, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap, form=form,
@@ -145,7 +146,7 @@ def lens_surfaces(spec, T_C=20.0, pert=None, el="L1"):
             out.append((tc, dict(c=-1 / R, material=mat.AIR, aperture=ap,
                                  k=spec.get("conic") or 0.0)))
     elif kind == "biconvex":
-        R = 2 * f * (nd - 1) * (1 + a_l)        # thin-lens equiconvex
+        R = (R_cat * (1 + _p(pert, el, "f_rel")) if R_cat else 2 * f * (nd - 1)) * (1 + a_l)  # equiconvex
         out.append((0.0, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap, form=form, form_rnorm=ca)))
         out.append((tc, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
     elif kind == "pcx_pair":
@@ -252,6 +253,28 @@ def _cfg_from_params(params, option):
         cfg["stop_z"] = float(r("stop_z_mm", cfg["stop_x"]))
         if r("L2_shift_mm") is not None:
             cfg["L2"]["shift"] = float(r("L2_shift_mm"))
+        # TLS-mini additions (all optional; absent in tls1.yaml -> TLS-1 behaviour unchanged)
+        if r("L2_kind") is not None:
+            cfg["L2"]["kind"] = str(r("L2_kind"))
+        for el in ("L1", "L2"):
+            if r(f"{el}_R_mm") is not None:
+                cfg[el]["R"] = float(r(f"{el}_R_mm"))
+            if r(f"{el}_diameter_mm") is not None:
+                cfg[el]["D"] = float(r(f"{el}_diameter_mm"))
+        if r("L2_material") is not None:
+            cfg["L2"]["material"] = "PMMA" if "PMMA" in str(r("L2_material")).upper() else "K9"
+        if r("L2_placement") is not None:      # "symmetric": L2 mirrors L1 about the stop
+            cfg["L2"]["placement"] = str(r("L2_placement"))
+        if r("sensor_shift_mm") is not None:
+            cfg["sensor"]["shift"] = float(r("sensor_shift_mm"))
+        if r("window_half_mm") is not None:
+            cfg["window"]["half"] = tuple(float(x) for x in r("window_half_mm"))
+        wy = pv(params, "object", "clearance_window_y_mm")
+        if wy is not None:
+            cfg["window"]["y"] = float(wy)
+        mh = pv(params, "mechanics", "lens_mount_height_mm")
+        if mh is not None:
+            cfg["thermal"]["mount_ref_mm"] = float(mh)
         for key in ("L1_kind", "L1_tc_mm", "L2_tc_mm", "stop_shift_mm", "L1_orient", "L2_orient"):
             v = r(key)
             if v is not None:
@@ -273,6 +296,8 @@ def _cfg_from_params(params, option):
                 ("EPOXY" if "EPOX" in str(mat1).upper().split("(")[0] else "K9")
         cfg["pitch"] = pv(params, "sensor", "pitch_um", 8.0) * 1e-3
         cfg["npx"] = int(pv(params, "sensor", "pixels_active", 3648))
+        # half field in object space = half sensor length / |m|, |m| = f2/f1 (paraxial)
+        cfg["field_h"] = cfg["npx"] * cfg["pitch"] / 2 / (cfg["L2"]["f"] / cfg["L1"]["f"])
         arch = str(r("architecture", "bi-telecentric"))
     else:
         cfg.update(NA=0.003, stop_x=0.9, stop_z=0.9, pitch=0.008, npx=3648)
@@ -313,7 +338,7 @@ def build_receiver(cfg, pert=None, dT=0.0, dTgrad=0.0, stop_shift=None, sensor_m
         """Extra rotation of a lens's flat surface = wedge (centration error)."""
         flat = {("pcx", True): [1], ("pcx", False): [0], ("pcx_pair", "facing"): [0, 3]}
         key = (kind, orient in ("convex_object", "convex_source")) if kind == "pcx" else (kind, orient)
-        idx = flat.get(key, [])
+        idx = flat.get(key, []) if kind != "biconvex" else [1]   # biconvex: tilt of the 2nd surface
         if k not in idx:
             return np.eye(3)
         sfx = "" if idx.index(k) == 0 else "2"
@@ -386,7 +411,13 @@ def build_receiver(cfg, pert=None, dT=0.0, dTgrad=0.0, stop_shift=None, sensor_m
             s2_nom = [(g, {k: v for k, v in kw.items() if k not in ("form", "ripple")}) for g, kw in s2_nom]
             ffl2 = ffl_of(s2_nom, lam)
             efl2, bfl2 = paraxial_of(s2_nom, lam)
-            g2 = ffl2 - stop_shift + L2.get("shift", 0.0)
+            if L2.get("placement") == "symmetric":
+                # mirror image of L1 about the stop: L2's front vertex as far beyond the
+                # stop as L1's back vertex is before it (symmetry kills coma, distortion
+                # and lateral colour at m = -1)
+                g2 = ffl2 + stop_shift + L2.get("shift", 0.0)
+            else:
+                g2 = ffl2 - stop_shift + L2.get("shift", 0.0)
         else:
             L2 = dict(cfg["L2"])
             L2.update(kind="pcx", orient="flat_stop", f=cfg["objtel"]["f2"], tc=6.0)

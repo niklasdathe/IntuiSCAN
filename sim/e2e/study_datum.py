@@ -19,9 +19,9 @@ from . import campaign as K
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import TAG, C, OUT, TEXT2, plt, save
 
-ROOT = Path("/tmp/e2e/datum")
+ROOT = Path("/tmp/e2e/" + (TAG + "_" if TAG else "") + "datum")
 
 
 def optics_shift_um_per_K(p, seed=1):
@@ -31,6 +31,8 @@ def optics_shift_um_per_K(p, seed=1):
     from .optics_model import Receiver
     r = Receiver.build(p, seed=seed, model="trace")
     X = np.array([0.0, 10.0, 25.0, 50.0])
+    fx = P.v(p, "receiver.field_X_mm")
+    X = X[(X >= fx[0]) & (X <= fx[1])]          # only points inside the field (TLS-1: all four)
     du = (r.thermal(1.0).u_px(X) - r.u_px(X))
     scale = np.gradient(X, r.u_px(X))
     return (du * scale * 1e3).tolist(), X.tolist()
@@ -39,7 +41,7 @@ def optics_shift_um_per_K(p, seed=1):
 def kinematic(p, res):
     b = S.Build.__dataclass_fields__
     bracket = b["bracket_um_per_K"].default
-    sens = b["sensor_lat_um_per_K"].default * 2          # image-space µm -> object space (|m| = 0.5)
+    sens = b["sensor_lat_um_per_K"].default / abs(P.v(p, "receiver.magnification"))   # image -> object space
     opt, Xs = optics_shift_um_per_K(p)
     # apparent X_edge shift per K (one edge), signs as rendered in scenes.Build.render /
     # scenes.capture: optics (traced) + sensor mount (+u) - bracket (axis moves -X)

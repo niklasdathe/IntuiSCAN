@@ -64,6 +64,18 @@ def step_export(A, tag, exclude_kinds=("beam", "lathe")):
 
 
 def main(argv):
+    if any(a.startswith("mini") for a in argv):
+        import mini
+        g = mini.G(mini.load_params())
+        print("TLS-mini lens source:", g.p["src"], {k: g.p[k] for k in ("f", "D", "CT", "n")})
+        if "mini-stl" in argv or "mini" in argv:
+            mini.export_stl(g)
+        if "mini" in argv:
+            mini.run_checks(mini.p1_mini(g), "mini_p1_bench")
+            mini.run_checks(mini.p2_mini(g), "mini_p2_lathe")
+        if "--no-render" not in argv and ("mini" in argv or "mini-render" in argv):
+            mini.render_all(g)
+        return
     what = [a for a in argv if not a.startswith("-")] or ["all"]
     c = ctx()
     print("layout notes:", *c.lay.notes, sep="\n  ")

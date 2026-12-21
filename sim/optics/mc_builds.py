@@ -173,7 +173,8 @@ def evaluate(S, g, rng, field, A=ASSUMPTIONS):
 
 def build_field(S, margin_mm=0.05):
     """Object X range imaged on the active pixels of this build (Y = 0)."""
-    XX = S.Xa + np.linspace(-33.0, 33.0, 265)
+    span = min(33.0, 1.2 * S.cfg.get("field_h", 29.184))     # 33 for TLS-1; beyond the lens CA rays fold back
+    XX = S.Xa + np.linspace(-span, span, 265)
     uu = S.map(XX, 0 * XX, transmission=False)["u_mm"]
     ok = np.isfinite(uu)
     umax = S.npx * S.pitch / 2 - margin_mm

@@ -360,10 +360,12 @@ class Build:
                                              20, 7000))
         self.frame_rate = s["timing"]["frame_rate_hz"]
         self.Xa = P.v(p, "receiver.optical_axis_X_mm")
+        fx = P.v(p, "receiver.field_X_mm")
+        self.half_field = 29.2 if fx[1] - fx[0] > 50 else 0.5 * (fx[1] - fx[0])   # 29.2: TLS-1 value kept
 
     # -------------------------------------------------------------- rendering
     def flat(self, X):
-        h = (X - self.Xa) / 29.2
+        h = (X - self.Xa) / self.half_field
         return 1 - self.flat_a2 * h ** 2
 
     def apparent(self, x_true, R=None, surface="polished", material="steel", outward=+1):
@@ -493,7 +495,7 @@ def write_dark_flat(build: Build, root, rng, n=64, Y=0.0, dT=0.0):
 # Capture of a scene
 # ---------------------------------------------------------------------------
 
-FIELD_LO = -4.2
+FIELD_LO = float(P.v(P.load(), "receiver.field_X_mm")[0]) + 0.2     # -4.2 for TLS-1
 
 
 @dataclasses.dataclass

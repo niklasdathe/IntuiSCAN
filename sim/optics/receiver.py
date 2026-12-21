@@ -46,7 +46,9 @@ def load_params(path=None):
     import os
     import yaml
     if path is None:
-        path = os.path.join(os.path.dirname(__file__), "..", "..", "params", "tls1.yaml")
+        # parameter-set selector: INTUISCAN_PARAMS=params/tlsmini.yaml (default TLS-1)
+        path = os.environ.get("INTUISCAN_PARAMS") or os.path.join(
+            os.path.dirname(__file__), "..", "..", "params", "tls1.yaml")
     with open(path) as fh:
         return yaml.safe_load(fh)
 

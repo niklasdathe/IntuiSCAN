@@ -78,7 +78,15 @@ class Receiver:
             model = "standin"
         if dT or dTgrad:
             S = S.perturb_thermal(dT_uniform=dT, dT_gradient=dTgrad)
-        return cls(S, np.linspace(-8.0, 58.0, 1321), model)
+        from . import params as P
+        fx = P.v(params, "receiver.field_X_mm")
+        if fx[1] - fx[0] > 50:          # TLS-1: grid as before
+            grid = np.linspace(-8.0, 58.0, 1321)
+        else:
+            # beyond ~field + 4 mm the chief rays miss the lens clear aperture and the
+            # traced u(X) folds back; the inverse map must only see the monotonic part
+            grid = np.arange(fx[0] - 3.5, fx[1] + 3.5 + 1e-9, 0.05)
+        return cls(S, grid, model)
 
     def thermal(self, dT, dTgrad=0.0):
         cache = self.__dict__.setdefault("_th", {})

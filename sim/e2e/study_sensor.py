@@ -18,10 +18,10 @@ import numpy as np
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import TAG, C, OUT, TEXT2, plt, save
 from .sensor import conversion_gain_estimate
 
-TMP = Path("/tmp/e2e/sensor")
+TMP = Path("/tmp/e2e/" + (TAG + "_" if TAG else "") + "sensor")
 
 
 def crb_edge_px(build, X_edge, exposure_us, half=12):
