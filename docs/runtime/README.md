@@ -71,6 +71,13 @@ intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method 
   relative to the capture directory) or `--dark/--flat`. Without them the run still works
   and prints a warning (OB clamp only, per-frame bright-level normalisation).
 * `replay` without `--calib` writes `u_px` and NaN `x_mm`.
+* Head temperature (issue #7): `calibrate --thermal A,B[,...]` takes captures of one datum
+  pin with both edges in view at two or more head temperatures (span >= 1 K, e.g. the
+  T1 2-K step) and stores `thermal` in calib-v1: `k` = slope of the two-edge mid-point
+  X over `temp_head_C`, per method, and `T_ref` = mean head temperature of the map.
+  `replay` then subtracts `k (T_head - T_ref)` from every X. `replay --rezero DIR
+  [--rezero-center MM]` instead (or as well) measures the datum pin's mid-point now
+  and subtracts its offset from the centre (default 0: pin on the spindle axis).
 * `--max-edges N` (default 2): more edges in one frame set bit 4. Add one per edge of a
   reference blade fixed in the field.
 * The flat is analysed once (`preprocess::Corrector::new`): pixels dark in the flat

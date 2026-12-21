@@ -174,23 +174,25 @@ struct World {
     calib: PathBuf,
 }
 
+/// Certified pins (DIN 2269 style gauge pins): (id, diameter mm, centre offset mm).
+const PINS: [(&str, f64, f64); 9] = [
+    ("p3", 3.0, 0.0),
+    ("p8", 8.0, 0.0),
+    ("p14", 14.0, 0.0),
+    ("p20", 20.0, 0.0),
+    ("p26", 26.0, 0.0),
+    ("p6a", 6.0, 10.0),
+    ("p6b", 6.0, 18.0),
+    ("p6c", 6.0, 26.0),
+    ("p6d", 6.0, 33.0),
+];
+
 /// Build dark, flat and calibration captures, run `intuiscan calibrate`.
 fn world(tag: &str) -> World {
     let root = tmp(tag);
     write_capture(&root.join("dark"), &ref_capture("dark", false, 40, 1)).unwrap();
     write_capture(&root.join("flat"), &ref_capture("flat", true, 40, 2)).unwrap();
-    // Certified pins (DIN 2269 style gauge pins): (id, diameter mm, centre offset mm).
-    let pins: [(&str, f64, f64); 9] = [
-        ("p3", 3.0, 0.0),
-        ("p8", 8.0, 0.0),
-        ("p14", 14.0, 0.0),
-        ("p20", 20.0, 0.0),
-        ("p26", 26.0, 0.0),
-        ("p6a", 6.0, 10.0),
-        ("p6b", 6.0, 18.0),
-        ("p6c", 6.0, 26.0),
-        ("p6d", 6.0, 33.0),
-    ];
+    let pins = PINS;
     let mut arts = Vec::new();
     for (i, (id, d, off)) in pins.iter().enumerate() {
         let mut cap = rod_capture(
@@ -452,4 +454,108 @@ fn usage_errors_exit_nonzero() {
     assert!(!ok);
     let (ok, out) = run(&["help"]);
     assert!(ok && out.contains("calibrate"));
+}
+
+/// Predicted centerline temperature coefficient of the head on X (mm/K):
+/// docs/sim/report.md §8 (model −3.2 µm/K, −6.4 µm/K on D).
+const K_THERMAL: f64 = -3.2e-3;
+
+/// A pin capture with the head at `dT` above the 21 °C of the calibration: the head's
+/// view of the axis moves by K_THERMAL·dT (closed-form drift model).
+fn warm_pin(root: &Path, name: &str, d: f64, dt: f64, seed: u64) -> PathBuf {
+    let mut cap = rod_capture(
+        120,
+        3.0,
+        0.0,
+        0.0,
+        seed,
+        |_| (0.0, d / 2.0, K_THERMAL * dt),
+        None,
+    );
+    for a in cap.aux.iter_mut() {
+        a.temp_head_c = 21.0 + dt;
+    }
+    cap.meta.dark_capture = Some("../../dark".into());
+    cap.meta.flat_capture = Some("../../flat".into());
+    let dir = root.join("t").join(name);
+    write_capture(&dir, &cap).unwrap();
+    dir
+}
+
+/// Mean calibrated X of the top (largest X) edge over the frames of a replay.
+fn mean_top_x(root: &Path, cap: &Path, calib: &Path, extra: &[&str]) -> f64 {
+    let out_csv = root.join(format!(
+        "{}.csv",
+        cap.file_name().unwrap().to_string_lossy()
+    ));
+    let mut args = vec!["replay", s(cap), "--calib", s(calib), "--out", s(&out_csv)];
+    args.extend_from_slice(extra);
+    let (ok, out) = run(&args);
+    assert!(ok, "{out}");
+    let rows = edges_io::parse(&std::fs::read_to_string(&out_csv).unwrap()).unwrap();
+    let mut top = std::collections::BTreeMap::<u64, f64>::new();
+    for r in rows.iter().filter(|r| r.flags == 0) {
+        let e = top.entry(r.frame).or_insert(f64::NEG_INFINITY);
+        *e = e.max(r.x_mm);
+    }
+    top.values().sum::<f64>() / top.len() as f64
+}
+
+#[test]
+fn thermal_step_and_rezero_remove_head_temperature_drift() {
+    // Reference: closed-form drift model. The head's view of the spindle axis moves by
+    // k = −3.2 µm/K (docs/sim/report.md §8, issue #7). A thermal step on a Ø4.5 datum pin
+    // (both edges in view, +0 and +2 K) must recover k, and an unseen Ø14 pin read at
+    // −1…+3 K must then be within 0.3 µm of its radius (k·dT = −4.8 µm at +1.5 K
+    // without the term).
+    // Re-zero on the datum pin at the same temperature must do the same with no
+    // thermal term.
+    let w = world("thermal");
+    let d0 = warm_pin(&w.root, "datum0", 4.5, 0.0, 300);
+    let d2 = warm_pin(&w.root, "datum2", 4.5, 2.0, 301);
+    let calt = w.root.join("calib-thermal.json");
+    let dirs: Vec<String> = PINS
+        .iter()
+        .map(|p| s(&w.root.join("cal").join(p.0)).to_string())
+        .collect();
+    let thermal = format!("{},{}", s(&d0), s(&d2));
+    let mut args: Vec<&str> = vec!["calibrate"];
+    args.extend(dirs.iter().map(|x| x.as_str()));
+    let art = w.root.join("artifacts.json");
+    args.extend([
+        "--artifacts",
+        s(&art),
+        "--out",
+        s(&calt),
+        "--created",
+        "2026-12-20T00:00:00Z",
+        "--thermal",
+        &thermal,
+    ]);
+    let (ok, out) = run(&args);
+    assert!(ok, "{out}");
+    let cal = Calibration::parse(&std::fs::read_to_string(&calt).unwrap()).unwrap();
+    let th = cal.thermal.as_ref().expect("thermal term");
+    let k = th.coeffs["fit"].k_mm_per_k;
+    assert!((k - K_THERMAL).abs() < 0.05e-3, "k {k} mm/K");
+    assert!((th.temp_ref_head_c - 21.0).abs() < 1e-9);
+
+    for (i, dt) in [-1.0, 0.5, 1.5, 3.0].into_iter().enumerate() {
+        let unseen = warm_pin(&w.root, &format!("p14_{i}"), 14.0, dt, 302 + i as u64);
+        let plain = mean_top_x(&w.root, &unseen, &w.calib, &[]) - 7.0;
+        let corr = mean_top_x(&w.root, &unseen, &calt, &[]) - 7.0;
+        let datum = warm_pin(&w.root, &format!("datum_{i}"), 4.5, dt, 310 + i as u64);
+        let rez = mean_top_x(&w.root, &unseen, &w.calib, &["--rezero", s(&datum)]) - 7.0;
+        eprintln!(
+            "thermal: dT {dt} K, k {:.3} um/K; X error: plain {:.3} um, thermal {:.3} um, re-zero {:.3} um",
+            k * 1e3,
+            plain * 1e3,
+            corr * 1e3,
+            rez * 1e3
+        );
+        assert!((plain - K_THERMAL * dt).abs() < 0.3e-3, "plain {plain}");
+        assert!(corr.abs() < 0.3e-3, "thermal {corr}");
+        assert!(rez.abs() < 0.3e-3, "re-zero {rez}");
+    }
+    let _ = std::fs::remove_dir_all(&w.root);
 }

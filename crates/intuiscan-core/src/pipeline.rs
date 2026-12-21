@@ -64,6 +64,18 @@ pub const NOMINAL_MM_PER_PX: f64 = 0.016;
 
 /// Convert per-frame edges into edges-v1 rows, applying the calibration if given.
 pub fn to_rows(frames: &[FrameEdges], calib: Option<&Calibration>, method: Method) -> Vec<EdgeRow> {
+    to_rows_with(frames, calib, method, 0.0)
+}
+
+/// As [`to_rows`], and subtract the calibration's head-temperature term
+/// ([`Calibration::thermal_offset_mm`], skipped for frames without a temperature) and a
+/// re-zero offset `rezero_mm` (centerline drift measured on a datum pin) from `x_mm`.
+pub fn to_rows_with(
+    frames: &[FrameEdges],
+    calib: Option<&Calibration>,
+    method: Method,
+    rezero_mm: f64,
+) -> Vec<EdgeRow> {
     let mut rows = Vec::new();
     for f in frames {
         for e in &f.edges {
@@ -74,7 +86,8 @@ pub fn to_rows(frames: &[FrameEdges], calib: Option<&Calibration>, method: Metho
                         if !inside {
                             fl |= flags::OUTSIDE_CALIBRATION;
                         }
-                        (x, s)
+                        let th = c.thermal_offset_mm(method, f.temp_head_c);
+                        (x - if th.is_finite() { th } else { 0.0 } - rezero_mm, s)
                     }
                     None => (f64::NAN, NOMINAL_MM_PER_PX),
                 },
