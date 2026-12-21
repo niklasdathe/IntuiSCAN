@@ -129,9 +129,10 @@ ppm/K focal drift (tls1 note): it is for the alignment and bench experiments, no
   (75 x 35 x 1.6, holes 69 x 29) and the DIP package outline, TMP117 breakout (13 x 13 mm), window 80 x 80 x 2, M3 insert hole 4.0 x 6.5.
   Catalogue edge and centre thickness of the Edmund D50 f150 lenses (CT 5 mm taken from tls1) and of #45-369 (CT 12.7 mm from tls1,
   Thorlabs/Newport equivalents) are not read from the Edmund page.
-- **Fold mirrors**: the BOM item (Edmund #48-450, 35 x 50 mm) is too small. A 45 deg fold needs mirror length >= 1.414 x beam: the
-  transmitter beam is 50 mm at the fold (needs 72 mm) and the receiver field beam 40 mm at Y = 200 (needs 57 mm). This design uses 50 x 75 x 3 mm; the BOM should
-  change, or the folds move closer to the stop and source where the beams are smaller.
+- **Fold mirrors**: a 45 deg fold needs mirror length >= 1.414 x beam: the transmitter beam is 50 mm at the fold (needs 72 mm) and
+  the receiver field beam 40 mm at Y = 200 (needs 57 mm). This design uses 50 x 75 x 3 mm, now the BOM item (Edmund #48-451,
+  issue #9; the earlier #48-450 35 x 50 mm was too small). The transmitter fold has about 2 mm margin per end (70.7 mm footprint); #48-453 (75 x 100)
+  is the next size up.
 - Beam envelopes are full clear-aperture cones, not ray traces; the checks show geometric fit only.
 - The window frames are 92 mm square because the cell/window family is shared with P1; the real beam is a thin sheet in Z, so a slot
   window (80 x 40) would let the beam plane move from Z 52 to about 26.

@@ -97,7 +97,7 @@ cheapest verified one is Edmund's at EUR 102.94.
 | Lower ADC noise | 16-bit ADC front end (own PCB) | ~35 | uncertain |
 | Less ghosting | VIS-AR coated singlets | not checked | — |
 | Lens temperature control | 2 heater films + MOSFETs | ~8 (eBay) / 181 (2 × RS PRO 798-3769) | uncertain / verified |
-| Compact folded head | 2 × Edmund #48-450 first-surface 35 × 50 mm | 84.49 | verified |
+| Compact folded head | 2 × Edmund #48-451 first-surface 50 × 75 × 3 mm (45° folds need ≥ 72 / 57 mm, #9) | 108.89 | verified |
 | Spindle angle | 600 P/R encoder (E6B2-CWZ6C type) | 25.68 | uncertain (genuineness) |
 | Z position | Sino KA300 1 µm TTL glass scale | 99.17 | uncertain (accuracy grade) |
 
@@ -149,7 +149,7 @@ isopropanol + lens tissue ~12 · PETG ~10.
 |---|---|---|---|
 | Initial optical experiment (E) | variant 1 control: LED + diffuser + stencil + collimator + bare TCD1304 + Rossel readout + rail + 3 TMP117 + 3 class-1 pins (uncertified) | **473.50** | 147.67 |
 | Functional bench prototype (B = E + …) | + receiver L1/L2, windows, Pico 2 sync MCU, 5 more pins, 8 DAkkS pin certificates, 50 mm gauge block + DAkkS | **1084.69** | 220.14 |
-| Integrated lathe prototype (L = B + …) | + 2 fold mirrors, spindle encoder, Z glass scale, heaters, interface parts, cables, enclosure | **1354.03** | 400.20 |
+| Integrated lathe prototype (L = B + …) | + 2 fold mirrors, spindle encoder, Z glass scale, heaters, interface parts, cables, enclosure | **1378.43** | 400.20 |
 | Equipment (if not owned) | scanner, microscope, stage micrometer | 202.71 | 202.71 |
 
 Of the bench increment (611 EUR), 430 EUR is calibration (pins, block, DAkkS
