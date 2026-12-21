@@ -227,10 +227,12 @@ impl<T: Read + Write> LineSource for RosselSource<T> {
 /// Open a serial/USB-CDC device node in raw 8N1 mode (Unix only).
 #[cfg(unix)]
 pub fn open_serial(path: &str) -> Result<std::fs::File, AcqError> {
-    use std::os::unix::io::AsRawFd;
+    use std::os::unix::{fs::OpenOptionsExt, io::AsRawFd};
     let f = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
+        // The port must not become this process's controlling terminal.
+        .custom_flags(libc::O_NOCTTY)
         .open(path)?;
     // SAFETY: fd is valid for the lifetime of `f`; termios is fully initialised by
     // tcgetattr before use.

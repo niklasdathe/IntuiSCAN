@@ -2,6 +2,8 @@
 //!
 //! ```text
 //! intuiscan info <capture-dir>
+//! intuiscan record --ccd PORT --aux PORT --out DIR --frames N --exposure-us US
+//!                  --z-um-per-count K --theta-counts-per-rev N [--rate HZ] [...]
 //! intuiscan replay <capture-dir> [--calib calib.json] --out edges.csv [--method fit|thr|tpl]
 //!                  [--dark DIR] [--flat DIR]
 //! intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
@@ -13,14 +15,14 @@
 //! Reads raw-v1 directories (`meta.json`, `frames.u16`, `aux.csv`) and nothing else:
 //! the simulation's `truth.json` is never opened (see `tests/e2e.rs`, test `truth_json_is_never_read`).
 
-use intuiscan_acq::capture_io::read_capture;
+use intuiscan_acq::capture_io::{read_capture, write_capture};
 use intuiscan_core::calib::{calibrate, ArtifactSet, CalCapture, Calibration};
 use intuiscan_core::edge::{DetectOptions, Method, Template};
 use intuiscan_core::edges_io;
 use intuiscan_core::pipeline::{process_capture, to_rows_with, FrameEdges};
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel};
 use intuiscan_core::profile::{self, ProfileOptions};
-use intuiscan_core::raw::{combine_sources, Capture};
+use intuiscan_core::raw::{aux_flags, combine_sources, Capture};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -32,6 +34,10 @@ intuiscan — IntuiSCAN runtime
 
 USAGE:
   intuiscan info <capture-dir>
+  intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
+                   [--aux PORT --z-um-per-count K --theta-counts-per-rev N]
+                   [--kind measure|dark|flat] [--artifact ID] [--byte-order le|be]
+                   (untested on hardware)
   intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                    [--dark DIR] [--flat DIR] [--max-edges N]
                    [--rezero DATUM-DIR [--rezero-center MM]]
@@ -180,6 +186,87 @@ fn cmd_info(a: &Args) -> Res<()> {
         println!("warning      {w}");
     }
     Ok(())
+}
+
+/// Record a raw-v1 capture from the line sensor board and, with `--aux`, the θ/Z stream of
+/// the sync board. **Untested on hardware**: checked over pseudo-terminals only.
+#[cfg(unix)]
+fn cmd_record(a: &Args) -> Res<()> {
+    use intuiscan_acq::pico::PicoAux;
+    use intuiscan_acq::rossel::{open_serial, ByteOrder, Command, RosselSource};
+    use intuiscan_acq::{record, LineSource, Merged};
+    use std::time::Duration;
+
+    let open = |p: &str| open_serial(p).map_err(|e| format!("{p}: {e}"));
+    let need = |k: &str| a.num::<f64>(k)?.ok_or(format!("missing --{k}"));
+    let out = Path::new(a.need("out")?);
+    if out.join("frames.u16").exists() {
+        return Err(format!("{}: already holds a capture", out.display()));
+    }
+    let n: usize = a.num("frames")?.ok_or("missing --frames")?;
+    let order = match a.get("byte-order").unwrap_or("le") {
+        "le" => ByteOrder::Little,
+        "be" => ByteOrder::Big,
+        o => return Err(format!("--byte-order: {o:?} is not le|be")),
+    };
+    let kind = a.get("kind").unwrap_or("measure");
+    if !matches!(kind, "measure" | "dark" | "flat") {
+        return Err(format!("--kind: {kind:?} is not measure|dark|flat"));
+    }
+    let e = |e: intuiscan_acq::AcqError| e.to_string();
+    let cmd = Command::for_exposure(need("exposure-us")?, a.num("rate")?.unwrap_or(125.0), 1)
+        .map_err(e)?;
+    // Everything that can be wrong with the arguments is checked before the sensor starts.
+    let aux = match a.get("aux") {
+        None => None,
+        Some(p) => Some((
+            p,
+            need("z-um-per-count")?,
+            need("theta-counts-per-rev")?,
+            open(p)?,
+        )),
+    };
+    let mut ccd = RosselSource::new(open(a.need("ccd")?)?, cmd, order, order).map_err(e)?;
+    ccd.start().map_err(e)?;
+    let mut cap = match aux {
+        None => record(&mut ccd, n).map_err(e)?,
+        Some((port, kz, kt, io)) => {
+            let mut pico = PicoAux::new(io, Duration::from_millis(500));
+            pico.wait_first(Duration::from_secs(5))
+                .map_err(|x| format!("{port}: {x}"))?;
+            let mut m = Merged {
+                pixels: ccd,
+                aux: pico,
+            };
+            let mut cap = record(&mut m as &mut dyn LineSource, n).map_err(e)?;
+            cap.meta.z_um_per_count = Some(kz);
+            cap.meta.theta_counts_per_rev = Some(kt);
+            if m.aux.bad_lines > 0 {
+                eprintln!("warning: {port}: {} damaged lines", m.aux.bad_lines);
+            }
+            cap
+        }
+    };
+    cap.meta.kind = kind.into();
+    cap.meta.artifact_id = a.get("artifact").map(String::from);
+    write_capture(out, &cap).map_err(e)?;
+    let lost = cap
+        .aux
+        .iter()
+        .filter(|r| r.flags & aux_flags::AUX_MISSING != 0)
+        .count();
+    eprintln!(
+        "record: {} frames at {:.1} Hz -> {} ({lost} without a θ/Z row)",
+        cap.frames.len(),
+        cmd.frame_rate_hz(),
+        out.display()
+    );
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn cmd_record(_: &Args) -> Res<()> {
+    Err("record: serial ports are only supported on Unix so far".into())
 }
 
 /// `max_edges`: more edges than this in one frame set edges-v1 bit 4 (default 2, the
@@ -530,6 +617,7 @@ fn run() -> Res<()> {
     let a = parse_args(&argv[1..])?;
     match cmd.as_str() {
         "info" => cmd_info(&a),
+        "record" => cmd_record(&a),
         "replay" => cmd_replay(&a),
         "calibrate" => cmd_calibrate(&a),
         "profile" => cmd_profile(&a),

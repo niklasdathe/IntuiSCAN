@@ -14,3 +14,6 @@ path = "src/main.rs"
 intuiscan-core = { path = "../intuiscan-core" }
 intuiscan-acq = { path = "../intuiscan-acq" }
 serde_json.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
