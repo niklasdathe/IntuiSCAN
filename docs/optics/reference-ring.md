@@ -133,11 +133,17 @@ misses the 3 µm budget. So the band is used for each scan, and the flange is us
 calibration and checks.
 
 **Reach.** The flange directly behind the chuck is not reachable (issue #53: at Z −88 the
-module windows hit the Ø125 housing). It becomes reachable as a **reference plate**:
-a steel plate about 15 mm thick between the spindle flange and the chuck, with its OD
-(about Ø96, radius 48, inside the field) turned in place. This moves the chuck 15 mm toward
-the tailstock, so the plate's rim lies at about Z −80 … −65, inside the head's reach. It
-costs 15 mm of Z travel and adds one more joint in the chuck stack, and the plate must be
+module windows hit the Ø125 housing). A **reference plate** between the spindle flange and
+the chuck makes it reachable. The CAD check of the TLS-2e head found that the housing box
+ends at Z −80.3 and does not move with the chuck. The head clears it by 4.15 mm with the beam
+plane at Z −62, by 0.15 mm at −66, and collides from −70. So:
+
+- plate about 22 mm thick, from the flange at Z −80.3 to a front face at **Z −58**;
+- **reference land Z −66 … −58** (8 mm wide) on the plate OD, about Ø96 (radius 48, inside the
+  field), turned in place; beam plane at **Z −62**, 4 mm clear of the housing;
+- the chuck moves 22 mm toward the tailstock, so the chuck band moves from Z −20 to **Z +2**.
+
+This costs 22 mm of Z travel and adds one more joint to the chuck stack. The plate must be
 as stiff as a back plate (unverified, to check in CAD).
 
 ## 4. Scan sequence
