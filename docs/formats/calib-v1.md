@@ -32,7 +32,7 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `orientation` | ±1 | sign of dX/du |
 | `u_range` | [number, number] | calibrated span of u (px): observed span ± 2 % of N |
 | `maps` | object | method name → map (below) |
-| `template` | object or absent | measured ESF for `tpl`: `step_px`, `d0_px` (sample grid), `esf` (values), `sigma_px` (erf σ it came from), `n_edges` |
+| `template` | object or absent | measured ESF for `tpl`: `step_px`, `d0_px` (sample grid), `esf` (values, a P-spline fit of the calibration ESF samples rescaled to width `sigma_px`), `sigma_px` (median erf σ of the calibration edges), `n_edges` (edges it was built from), and the width table `width_u_px` / `width_px` (erf σ per calibration field position, ascending u; absent when fewer than two positions): at u the template is used as `E(d · sigma_px / w(u))` with `w` interpolated linearly, held constant beyond the ends (issue #42) |
 | `noise` | object or absent | photon-transfer model `{read_var, gain}`: var(L) = read_var + gain·L, counts (EMVA 1288 R4.0 eq. 6) |
 | `artifacts` | array | copy of the artifacts-v1 entries used (`docs/formats/artifacts-v1.md`) |
 | `warnings` | array of strings | problems found while calibrating (e.g. side bias not estimable) |

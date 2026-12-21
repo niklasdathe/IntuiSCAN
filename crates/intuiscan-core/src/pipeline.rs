@@ -1,14 +1,14 @@
 //! Capture → per-frame edges, and edges → edges-v1 rows (with or without calibration).
 
 use crate::calib::Calibration;
-use crate::edge::{detect, esf_samples, flags, DetectOptions, Edge, Method, Template};
+use crate::edge::{detect, esf_samples, flags, DetectOptions, Edge, EsfSample, Method, Template};
 use crate::edges_io::EdgeRow;
 use crate::preprocess::Corrector;
 use crate::raw::{aux_flags, Capture};
 use crate::temporal::SpeckMap;
 
-/// Normalised ESF samples `(d, t)` of one edge.
-type EsfSamples = Vec<(f64, f64)>;
+/// Normalised ESF samples of one edge.
+type EsfSamples = Vec<EsfSample>;
 
 /// Edges of one frame plus its auxiliary data.
 #[derive(Debug, Clone)]
@@ -33,7 +33,7 @@ pub fn process_capture(
     corr: &Corrector,
     opts: &DetectOptions,
     template: Option<&Template>,
-    esf: Option<&mut Vec<(f64, f64)>>,
+    esf: Option<&mut Vec<EsfSample>>,
 ) -> Vec<FrameEdges> {
     let mut out = Vec::with_capacity(cap.frames.len());
     let mut map = SpeckMap::new(cap.meta.active_count);

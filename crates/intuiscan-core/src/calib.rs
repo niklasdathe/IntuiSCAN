@@ -22,7 +22,10 @@
 //! own run-out cancels. Rows are weighted by 1/σ with σ² = u(artifact)² + (|dX/du|·σ_u)²
 //! + σ_floor². The degree d is chosen by leave-one-capture-out cross-validation
 //!   (Hastie, Tibshirani & Friedman, Elements of Statistical Learning 2nd ed., §7.10):
-//!   the smallest d whose CV RMS is within 5 % (+0.01 µm) of the minimum.
+//!   the smallest d whose CV RMS is within 5 % (+0.01 µm) of the minimum. A held-out
+//!   edge outside the u range of its training edges is not scored: the map is never
+//!   applied there (OUTSIDE_CALIBRATION), and such extrapolation errors chose the
+//!   degree by noise (issue #42).
 
 use crate::edge::{Edge, Method, Template};
 use crate::harmonic::fit_first_harmonic;
@@ -764,7 +767,17 @@ pub fn fit_map(
                 let sig = sigmas(&train, nominal_slope);
                 match solve(&train, &sig, d, u_ref, u_half, wb) {
                     Some(s) if train.len() > d + 1 + wb as usize => {
-                        for o in test {
+                        // Score interpolation only: a held-out edge outside the u range
+                        // of the training edges is an extrapolation of a degree-d
+                        // polynomial, which the map never does in use (such edges get
+                        // OUTSIDE_CALIBRATION), and its error grows ~ (Δu)^d so that it
+                        // decides the degree by noise (issue #42).
+                        let (tlo, thi) = train
+                            .iter()
+                            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), o| {
+                                (a.min(o.u_px), b.max(o.u_px))
+                            });
+                        for o in test.into_iter().filter(|o| o.u_px >= tlo && o.u_px <= thi) {
                             se += (predict(&s, o, u_ref, u_half) - o.x_mm).powi(2);
                             ne += 1;
                         }
@@ -968,6 +981,49 @@ mod tests {
     }
 
     #[test]
+    fn degree_choice_scores_interpolation_only() {
+        // Reference: closed form — a degree-5 distortion polynomial (cubic 1 % and quintic
+        // 0.3 % terms, the size of the TLS-1 trace, docs/sim/report.md item 9) sampled at
+        // the 13 calibration edges of the 10-pin set A of the simulated build 2
+        // (sim/e2e/study_tpl.py), plus 0.5 µm rms normal noise (the per-capture scatter
+        // of the old `tpl` edges). The best degree-3 fit of the quintic term alone leaves
+        // ≈ 5 µm (Chebyshev: x⁵ − its best cubic = T₅/16), so every draw must get degree
+        // ≥ 5. Leave-one-out folds that drop an end capture extrapolate a degree-d
+        // polynomial over hundreds of pixels; scoring them picked degree < 5 in 74 of 200
+        // such draws and degree 3 (4.5 µm residuals) on build 2 (issue #42).
+        let (u_ref, u_half) = (1823.5, 1824.0);
+        let f = |u: f64| {
+            let x = (u - u_ref) / u_half;
+            -23.4 + 0.016 * u_half * x * (1.0 + 0.01 * x * x + 0.003 * x.powi(4))
+        };
+        let pts: [(&str, &str, f64); 13] = [
+            ("pin1", "top", 344.27),
+            ("pin1", "bottom", 274.95),
+            ("pin3", "top", 412.51),
+            ("pin3", "bottom", 205.36),
+            ("pin6", "top", 513.78),
+            ("pin6", "bottom", 99.48),
+            ("pin10", "top", 647.11),
+            ("pin16", "top", 844.08),
+            ("pin25", "top", 1134.50),
+            ("pin40", "top", 1610.47),
+            ("pin60", "top", 2240.60),
+            ("pin80", "top", 2880.41),
+            ("pin100", "top", 3553.41),
+        ];
+        let mut rng = crate::math::SplitMix64(42);
+        for k in 0..100 {
+            let v: Vec<Observation> = pts
+                .iter()
+                .map(|(c, e, u)| obs(c, e, *u, f(*u) + 5e-4 * rng.normal()))
+                .collect();
+            let mut w = Vec::new();
+            let m = fit_map(v, u_ref, u_half, &mut w, "tpl").unwrap();
+            assert!(m.degree >= 5, "draw {k}: {:?}", m.degree_scan);
+        }
+    }
+
+    #[test]
     fn polynomial_calibration_recovers_known_cubic_distortion() {
         // Reference: closed-form distortion (see `truth`), exact radii from it. The map
         // must reproduce X(u) to < 0.05 µm over the calibrated range, choose degree 3,
@@ -1047,6 +1103,15 @@ mod tests {
             captures: vec![],
             coeffs: BTreeMap::new(),
         });
+        cal.template = Some(Template {
+            step_px: 0.1,
+            d0_px: -1.0,
+            esf: vec![0.0; 21],
+            sigma_px: 2.0,
+            n_edges: 2,
+            width_u_px: vec![100.0, 3000.0],
+            width_px: vec![2.0, 2.5],
+        });
         let j: serde_json::Value = serde_json::from_str(&cal.to_json()).unwrap();
         let mut keys: Vec<String> = j.as_object().unwrap().keys().cloned().collect();
         keys.extend(j["maps"]["fit"].as_object().unwrap().keys().cloned());
@@ -1057,6 +1122,7 @@ mod tests {
                 .keys()
                 .cloned(),
         );
+        keys.extend(j["template"].as_object().unwrap().keys().cloned());
         for k in keys {
             assert!(doc.contains(&format!("`{k}`")), "calib-v1.md lacks `{k}`");
         }

@@ -81,8 +81,7 @@ fn main() {
                 m.insert(Method::Thr, process_capture(&cap, &corr, &opts(Method::Thr, &corr), None, None));
                 per.push((name, id, m));
             }
-            let n_e = esf.len() / 21;
-            let tpl = Template::from_samples(&esf, 10.0, 0.05, 2.0, n_e.max(1));
+            let tpl = Template::build(&esf, opts(Method::Fit, &corrector(&dirs[0], &load(&dirs[0]))).window(), 0.1);
             // second pass with the template
             for (i, d) in dirs.iter().enumerate() {
                 if let Some(t) = &tpl {

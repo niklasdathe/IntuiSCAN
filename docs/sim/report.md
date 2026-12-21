@@ -212,6 +212,9 @@ d = 62 mm) a dominant unverified term; it must be measured (§10, test T3).
 
 ## 7. Calibration frozen and tested on unseen conditions (tasks 4–6)
 
+(The `tpl` columns of this section were computed before the template and degree-choice
+fix of issue #42 and have not been re-run; §9 and `study_tpl.py` have.)
+
 `calib_frozen_b1.png`, `sim/e2e/out/calib_b1.json`. Build 1 (seed 1, `cheap_k9`
 tolerances, conversion gain 11.2 µV/e⁻ → full well 54 k e⁻, auto exposure 124 µs).
 Rust `calibrate` on calibration set A (10 pins, Z = −10, 20 °C, Y = 0), frozen:
@@ -361,26 +364,37 @@ measured 0, 30 and 60 min after calibration (machine warm 4 h; head follows ambi
 | Config | pass \|ΔD\| ≤ 3 µm | rms | p95 \|ΔD\| | build-to-build std (t = 0) | within-build drift rms (60 min) |
 |---|---|---|---|---|---|
 | A, fit | 48 % | 4.1 µm | 6.9 µm | 0.71 µm | 6.5 µm |
-| A, tpl | 47 % | 5.6 µm | 10.8 µm | 3.8 µm | 7.2 µm |
+| A, tpl | 44 % | 4.1 µm | 7.0 µm | 0.82 µm (3.8 before #42) | 6.4 µm |
 | B (dense), fit | 47 % | 4.1 µm | 7.0 µm | 0.68 µm | 6.5 µm |
-| B (dense), tpl | 48 % | 4.6 µm | 8.0 µm | 1.5 µm | 7.4 µm |
+| B (dense), tpl | 44 % | 4.1 µm | 7.0 µm | 0.70 µm (1.5 before #42) | 6.4 µm |
 | **C = B + centre tempco, fit** | **100 %** | **0.32 µm** | **0.67 µm** | 0.28 µm | 0.37 µm |
-| C, tpl | 96 % | 1.4 µm | 2.8 µm | 1.3 µm | 2.4 µm |
+| C, tpl | 100 % | 0.32 µm | 0.56 µm | 0.27 µm | 0.38 µm |
 
 **Dominant error: head temperature on the one-edge datum** (−6.4 µm/K on D; drift
 −2.5 µm at 30 min, −6 µm at 60 min). Build-to-build spread after calibration is small
 (0.7 µm with `fit`); the denser calibration set B changes nothing for `fit` (the
-optics' 1.1 % distortion is well inside a degree-5…8 polynomial on 10 points) and helps
-`tpl` (3.8 → 1.5 µm). **Improvement implemented and re-run (before → after):** a centre
+optics' 1.1 % distortion is well inside a degree-5…8 polynomial on 10 points), and
+`tpl` is now on a par with it (0.82 / 0.70 µm, issue #42; it was 3.8 / 1.5 µm). **Improvement implemented and re-run (before → after):** a centre
 temperature coefficient measured once per build from a 2-K step on a Ø4.5 datum pin
 (midpoint of its two edges; −2.8…−3.5 µm/K measured, model −3.2) and applied with the
 head temperature in `aux.csv`: pass fraction 48 % → 100 %, rms 4.1 → 0.32 µm (fit).
 This is optimistic: in the model the head temperature sensor reads exactly the
 temperature that drives the optics; a 0.1 K sensor lag or gradient leaves 0.6 µm.
 Robust alternative with no thermal model: re-zero on the datum pin every 15 min
-(§8, ≤ 1.5 µm). The `tpl` method is less robust than `fit` across builds (its
-template is built from the calibration edges; one build reaches 2.4 µm repeatability)
-— use `fit` as the primary method until the template building is hardened (§12).
+(§8, ≤ 1.5 µm). **`tpl` hardened (issue #42), before → after:** build-to-build
+3.8 → 0.82 µm (A), Ø20 repeatability max 2.4 → 0.50 µm, C p95 2.8 → 0.56 µm. Three
+causes, all fixed in the runtime: (1) the calibration's degree choice scored
+leave-one-out folds that extrapolate past the end captures, so on two builds it fell
+to degree 3 with 4.5 µm residuals; (2) the template was a 0.1-px bin average, and the
+uneven subpixel-phase cover of 10 captures (≈ 0.15 px each) left a ripple of ±0.1 in
+dE/dd that made the fit lock to phases and fail to converge (it is now a P-spline);
+(3) one template for ESF widths of 2.1–2.6 px across the field (samples are now
+rescaled to the median width and a per-position width table stretches the template
+in use). A focused 11-build study with calibration-condition tests
+(`study_tpl.py`, `tpl_builds.png`) gives 3.17 → 0.73 µm for `tpl` and 0.48 µm for
+`fit`; the rest of the `tpl` excess is two builds at Ø75, in the widest gap of set A
+(issue #60). Until that is fixed `fit` stays the default; `tpl` remains preferable for
+sub-resolution features (§7) and is equal or better for repeatability.
 
 **Static repeatability** (std of independent, unaveraged, stationary diameter
 readings; 100 consecutive frames, spindle stopped, warm machine and head, 20 °C, auto
@@ -390,13 +404,14 @@ vibration 0.02 µm and asynchronous error motion 0.05 µm):
 | Reading | median over builds | max | pass ≤ 0.5 µm |
 |---|---|---|---|
 | D = 2·X_top, Ø20, `fit` | 0.50 µm | 0.66 µm | 3 of 5 builds |
-| D = 2·X_top, Ø20, `tpl` (A) | 0.31 µm | 2.4 µm | 3 of 5 |
+| D = 2·X_top, Ø20, `tpl` (A) | 0.45 µm | 0.50 µm | 5 of 5 (before #42: 0.31 / 2.4 µm, 3 of 5) |
+| D = X_top − X_bot, Ø4.5 two edges, `tpl` (A) | 0.30 µm | 0.34 µm | 5 of 5 (before #42: max 1.39 µm) |
 | D = X_top − X_bot, Ø4.5 two edges, `fit` | 0.31 µm | 0.38 µm | 5 of 5 |
 
 The one-edge repeatability scales with 1/√(full well): builds with 54 k and 66 k e⁻
 (conversion gain 11.2 and 9.1 µV/e⁻) fail, those with ≥ 100 k e⁻ pass. **Averaged
-performance** (`tpl`, B, Ø20, median build): 0.73 µm single frame → 0.31 µm (5 frames,
-40 ms) → 0.18 µm (25 frames, 0.2 s) → 0.09 µm (50 frames, 0.4 s), close to 1/√N.
+performance** (`tpl`, B, Ø20, median build): 0.47 µm single frame → 0.22 µm (5 frames,
+40 ms) → 0.12 µm (25 frames, 0.2 s) → 0.07 µm (50 frames, 0.4 s), close to 1/√N.
 
 ## 10. Speed (task 9)
 
@@ -485,14 +500,16 @@ To be filed as GitHub issues (each with the figure named):
    and/or a scheduled re-zero on a datum pin.
 6. **Runtime — speck arriving after the flat is not detected** (4–7 µm bias, no flag);
    compare the open-beam pixels of each measurement frame with the flat.
-7. **Runtime — `tpl` template robustness**: build-to-build spread 3.8 µm (A) vs 0.7 µm
-   for `fit`; repeatability up to 2.4 µm on one build.
+7. **Runtime — `tpl` template robustness** (fixed, issue #42): build-to-build spread was
+   3.8 µm (A) vs 0.7 µm for `fit`, repeatability up to 2.4 µm on one build; now 0.82 µm
+   and ≤ 0.50 µm (§9). Left: Ø75 between the Ø60 and Ø80 masters of set A (issue #60).
 8. **Runtime/CLI — no `--max-edges` option**: a fixed reference blade in the field
    (proposed) adds an edge and trips bit 4 on small pins; the flat must also mask pixels
    that are dark in the flat.
 9. **Optics — field curvature**: traced `defocus_obj_mm` runs from −12 to +25 mm
    across the field (0.2 waves); harmless for the edge position (≤ 0.05 µm) but the ESF
-   width varies across the field (2.1–2.6 px), which a single global template ignores.
+   width varies across the field (2.1–2.6 px); the template now carries a per-position
+   width table for it (issue #42).
 10. **Optics/spec — two-edge range is build-dependent**: build 1's field starts at
     X = −3.0 mm (nominal −4.4), so only D ≤ ~5.5 mm show a clean bottom edge, not 8.8.
 11. **Optics — L1 / window mid-spatial-frequency form** (0.5–5 mm periods) is a
