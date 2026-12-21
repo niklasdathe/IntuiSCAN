@@ -1,0 +1,588 @@
+{
+ "note": "fit check of modelled geometry (SolidCraft exact booleans); overlaps < 1 mm3 = face contact",
+ "rest_beam_plane_Z": 52.0,
+ "chuck_scan_beam_plane_Z": -32.0,
+ "solid_vs_solid": [],
+ "beam_contacts": [
+  {
+   "body": "lens_col_a",
+   "beam": "beam_tx_arm",
+   "volume_mm3": 366.2,
+   "intended": true
+  },
+  {
+   "body": "lens_col_a",
+   "beam": "beam_tx_line",
+   "volume_mm3": 20755.2,
+   "intended": true
+  },
+  {
+   "body": "lens_col_b",
+   "beam": "beam_object",
+   "volume_mm3": 21779.6,
+   "intended": true
+  },
+  {
+   "body": "window_tx",
+   "beam": "beam_object",
+   "volume_mm3": 8143.0,
+   "intended": true
+  },
+  {
+   "body": "window_rx",
+   "beam": "beam_object",
+   "volume_mm3": 8143.0,
+   "intended": true
+  }
+ ],
+ "head_vs_lathe_rest": [],
+ "beam_vs_lathe_rest": [],
+ "head_vs_lathe_chuck_scan": [],
+ "head_vs_d125_chuck": [
+  {
+   "a": "tls2_body",
+   "b": "lathe_chuck125_scan",
+   "volume_mm3": 30328.99
+  },
+  {
+   "a": "window_tx",
+   "b": "lathe_chuck125_scan",
+   "volume_mm3": 394.81
+  },
+  {
+   "a": "window_rx",
+   "b": "lathe_chuck125_scan",
+   "volume_mm3": 394.81
+  }
+ ],
+ "near_rest": [
+  {
+   "a": "tls2_bracket_pos",
+   "b": "lathe_MiddlePlate",
+   "d": 0.0
+  },
+  {
+   "a": "tls2_bracket_neg",
+   "b": "lathe_MiddlePlate",
+   "d": 0.0
+  },
+  {
+   "a": "tls2_bracket_pos",
+   "b": "lathe_HGH20CA001",
+   "d": 0.5
+  },
+  {
+   "a": "tls2_bracket_neg",
+   "b": "lathe_HGH20CA003",
+   "d": 0.5
+  },
+  {
+   "a": "tls2_bracket_pos",
+   "b": "lathe_TopPlateGuardLong1",
+   "d": 2.0
+  },
+  {
+   "a": "tls2_bracket_pos",
+   "b": "lathe_TopPlateGuardLong1_xp100",
+   "d": 2.0
+  },
+  {
+   "a": "tls2_bracket_pos",
+   "b": "lathe_TopPlateGuardLong2_xp100",
+   "d": 2.0
+  },
+  {
+   "a": "tls2_bracket_neg",
+   "b": "lathe_TopPlateGuardLong1_xm100",
+   "d": 2.0
+  },
+  {
+   "a": "tls2_bracket_neg",
+   "b": "lathe_TopPlateGuardLong2",
+   "d": 2.0
+  },
+  {
+   "a": "tls2_bracket_neg",
+   "b": "lathe_TopPlateGuardLong2_xm100",
+   "d": 2.0
+  },
+  {
+   "a": "tls2_bracket_pos",
+   "b": "lathe_HGW15CC",
+   "d": 3.0
+  },
+  {
+   "a": "tls2_bracket_neg",
+   "b": "lathe_HGW15CC001",
+   "d": 3.0
+  }
+ ],
+ "near_scan": [
+  {
+   "a": "tls2_body",
+   "b": "lathe_chuck100_scan",
+   "d": 4.0
+  },
+  {
+   "a": "tls2_body",
+   "b": "work_d100_scan",
+   "d": 4.0
+  },
+  {
+   "a": "tls2_body",
+   "b": "lathe_Spindle125_50_45_scan",
+   "d": 4.3
+  },
+  {
+   "a": "window_rx",
+   "b": "lathe_Spindle125_50_45_scan",
+   "d": 8.3
+  },
+  {
+   "a": "window_tx",
+   "b": "lathe_Spindle125_50_45_scan",
+   "d": 8.3
+  },
+  {
+   "a": "window_tx",
+   "b": "lathe_chuck100_scan",
+   "d": 12.0
+  },
+  {
+   "a": "window_rx",
+   "b": "lathe_chuck100_scan",
+   "d": 12.0
+  },
+  {
+   "a": "window_tx",
+   "b": "work_d100_scan",
+   "d": 12.0
+  },
+  {
+   "a": "window_rx",
+   "b": "work_d100_scan",
+   "d": 12.0
+  }
+ ],
+ "bodies": {
+  "tls2_body": {
+   "volume_cm3": 1076.4,
+   "bbox": {
+    "max": [
+     178.00000000000003,
+     214.4127,
+     67.50000000000001
+    ],
+    "min": [
+     -146.0,
+     8.0,
+     -66.0
+    ]
+   },
+   "kind": "printed",
+   "material": "PETG (black)"
+  },
+  "tls2_lid_tx": {
+   "volume_cm3": 27.8,
+   "bbox": {
+    "max": [
+     -60.0,
+     127.151,
+     70.5
+    ],
+    "min": [
+     -146.0,
+     8.0,
+     67.5
+    ]
+   },
+   "kind": "printed",
+   "material": "PETG (black)"
+  },
+  "tls2_lid_rx": {
+   "volume_cm3": 48.2,
+   "bbox": {
+    "max": [
+     178.0,
+     214.4127,
+     70.5
+    ],
+    "min": [
+     60.0,
+     8.0,
+     67.5
+    ]
+   },
+   "kind": "printed",
+   "material": "PETG (black)"
+  },
+  "lens_col_a": {
+   "volume_cm3": 22.4,
+   "bbox": {
+    "max": [
+     -79.5,
+     89.5,
+     61.0
+    ],
+    "min": [
+     -88.0,
+     14.5,
+     -14.0
+    ]
+   },
+   "kind": "bought",
+   "material": "K9 biconvex D75 f200"
+  },
+  "lens_col_b": {
+   "volume_cm3": 22.4,
+   "bbox": {
+    "max": [
+     -70.0,
+     89.5,
+     61.0
+    ],
+    "min": [
+     -78.50000000000003,
+     14.5,
+     -14.0
+    ]
+   },
+   "kind": "bought",
+   "material": "K9 biconvex D75 f200"
+  },
+  "lens_L1_a": {
+   "volume_cm3": 23.2,
+   "bbox": {
+    "max": [
+     104.6109,
+     89.5,
+     61.0
+    ],
+    "min": [
+     95.87089999984248,
+     14.5,
+     -14.0
+    ]
+   },
+   "kind": "bought",
+   "material": "K9 PCX D75 f200"
+  },
+  "lens_L1_b": {
+   "volume_cm3": 23.2,
+   "bbox": {
+    "max": [
+     121.3509,
+     89.5,
+     61.0
+    ],
+    "min": [
+     112.61089999984237,
+     14.5,
+     -14.0
+    ]
+   },
+   "kind": "bought",
+   "material": "K9 PCX D75 f200"
+  },
+  "lens_L2_a": {
+   "volume_cm3": 5.6,
+   "bbox": {
+    "max": [
+     168.0,
+     145.1947,
+     43.5
+    ],
+    "min": [
+     128.0,
+     138.19469999999998,
+     3.5
+    ]
+   },
+   "kind": "bought",
+   "material": "K9 PCX D40 f80"
+  },
+  "lens_L2_b": {
+   "volume_cm3": 5.6,
+   "bbox": {
+    "max": [
+     168.0,
+     182.1947,
+     43.50000000000001
+    ],
+    "min": [
+     128.0,
+     175.1946999999998,
+     3.499999999999993
+    ]
+   },
+   "kind": "bought",
+   "material": "K9 PCX D40 f80"
+  },
+  "tls2_spacer_L1": {
+   "volume_cm3": 4.4,
+   "bbox": {
+    "max": [
+     119.15740000000001,
+     89.5,
+     61.00000000000001
+    ],
+    "min": [
+     104.61089999999999,
+     14.5,
+     -14.000000000000007
+    ]
+   },
+   "kind": "printed",
+   "material": "PETG"
+  },
+  "tls2_spacer_col": {
+   "volume_cm3": 2.2,
+   "bbox": {
+    "max": [
+     -75.30569999999999,
+     89.5,
+     61.00000000000001
+    ],
+    "min": [
+     -82.69430000000001,
+     14.5,
+     -14.000000000000007
+    ]
+   },
+   "kind": "printed",
+   "material": "PETG"
+  },
+  "tls2_spacer_L2": {
+   "volume_cm3": 8.3,
+   "bbox": {
+    "max": [
+     168.0,
+     179.41610000000003,
+     43.5
+    ],
+    "min": [
+     128.0,
+     140.97329999999997,
+     3.4999999999999964
+    ]
+   },
+   "kind": "printed",
+   "material": "PETG"
+  },
+  "window_tx": {
+   "volume_cm3": 12.8,
+   "bbox": {
+    "max": [
+     -62.0,
+     92.0,
+     63.5
+    ],
+    "min": [
+     -64.0,
+     12.0,
+     -16.5
+    ]
+   },
+   "kind": "bought",
+   "material": "float glass 80 x 80 x 2"
+  },
+  "window_rx": {
+   "volume_cm3": 12.8,
+   "bbox": {
+    "max": [
+     64.0,
+     92.0,
+     63.5
+    ],
+    "min": [
+     62.0,
+     12.0,
+     -16.5
+    ]
+   },
+   "kind": "bought",
+   "material": "float glass 80 x 80 x 2"
+  },
+  "mirror_tx": {
+   "volume_cm3": 10.5,
+   "bbox": {
+    "max": [
+     -91.2513,
+     76.74870000000001,
+     48.5
+    ],
+    "min": [
+     -142.8701,
+     25.129899999999992,
+     -1.5
+    ]
+   },
+   "kind": "bought",
+   "material": "first-surface mirror 50 x 70 x 3"
+  },
+  "mirror_rx": {
+   "volume_cm3": 10.5,
+   "bbox": {
+    "max": [
+     174.8701,
+     76.7487,
+     48.5
+    ],
+    "min": [
+     123.25129999999999,
+     25.1299,
+     -1.5
+    ]
+   },
+   "kind": "bought",
+   "material": "first-surface mirror 50 x 70 x 3"
+  },
+  "stencil_stop": {
+   "volume_cm3": 0.4,
+   "bbox": {
+    "max": [
+     169.3,
+     112.9327,
+     66.5
+    ],
+    "min": [
+     126.7,
+     112.81269999999999,
+     -2.0
+    ]
+   },
+   "kind": "bought",
+   "material": "0.12 mm stainless stencil, 0.6 mm square stop"
+  },
+  "stencil_source": {
+   "volume_cm3": 0.3,
+   "bbox": {
+    "max": [
+     -94.5,
+     114.211,
+     66.5
+    ],
+    "min": [
+     -137.5,
+     114.09100000000001,
+     -1.0
+    ]
+   },
+   "kind": "bought",
+   "material": "0.12 mm stainless stencil, slit 2.71 (radial) x 2.7 mm"
+  },
+  "diffuser": {
+   "volume_cm3": 2.0,
+   "bbox": {
+    "max": [
+     -100.0,
+     121.151,
+     39.5
+    ],
+    "min": [
+     -132.0,
+     119.151,
+     7.5
+    ]
+   },
+   "kind": "bought",
+   "material": "opal diffuser 32 x 32 x 2"
+  },
+  "led_heatsink": {
+   "volume_cm3": 32.5,
+   "bbox": {
+    "max": [
+     -96.0,
+     148.751,
+     43.5
+    ],
+    "min": [
+     -136.0,
+     127.151,
+     3.5
+    ]
+   },
+   "kind": "bought",
+   "material": "LED on 20 mm star + 40 x 40 x 20 heatsink"
+  },
+  "sensor_board": {
+   "volume_cm3": 5.6,
+   "bbox": {
+    "max": [
+     165.5,
+     211.1127,
+     61.0
+    ],
+    "min": [
+     130.5,
+     206.11270000000002,
+     -14.0
+    ]
+   },
+   "kind": "bought",
+   "material": "TCD1304 board 75 x 35 x 1.6 (pixel line vertical), CDIP-22 package"
+  },
+  "tls2_bracket_pos": {
+   "volume_cm3": 43.7,
+   "bbox": {
+    "max": [
+     108.0,
+     110.0,
+     -66.0
+    ],
+    "min": [
+     90.0,
+     35.0,
+     -160.0
+    ]
+   },
+   "kind": "machined",
+   "material": "aluminium 5083 plate 10 mm + 8 mm spacer"
+  },
+  "tls2_bracket_neg": {
+   "volume_cm3": 43.7,
+   "bbox": {
+    "max": [
+     -90.0,
+     110.0,
+     -66.0
+    ],
+    "min": [
+     -108.0,
+     35.0,
+     -160.0
+    ]
+   },
+   "kind": "machined",
+   "material": "aluminium 5083 plate 10 mm + 8 mm spacer"
+  }
+ },
+ "head_envelope_world": {
+  "min": [
+   -146.0,
+   8.0,
+   -66.0
+  ],
+  "max": [
+   178.0,
+   214.4,
+   70.5
+  ],
+  "size": [
+   324.0,
+   206.4,
+   136.5
+  ]
+ },
+ "printed_volume_cm3": 1167.3,
+ "printed_mass_g_estimate": {
+  "solid": 1482,
+  "as_printed": 667,
+  "note": "PETG 1.27 g/cm3; as printed = solid x 0.45 (assumed fill)"
+ },
+ "body_print_footprint_mm": [
+  324.0,
+  206.4,
+  133.5
+ ]
+}

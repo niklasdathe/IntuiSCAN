@@ -86,6 +86,10 @@ shorter. It is the €31 part of the optics.
   reaches over or under the part. The receiver fold sits between L1 and the stop, where the
   beam is converging and about 48 mm wide at the fold (14 mm behind L1), so a 50 × 70 mm
   mirror is enough; its tilt is taken up when the stop is aligned to the actual focus.
+  *CAD correction (`docs/cad/tls2.md`, issue #21):* at 14 mm behind L1 the ends of a 50 × 70
+  mirror at 45° cut into the L1 rim, and at Y −100 into the collimator rim. The CAD folds at
+  Y 148 (rx) and −116 (tx); the mirror's 50 mm side is radial (vertical) and its 70 mm side
+  lies along the 45° line.
 - Lens cells are printed into the body with a 0.3 mm fit and foam retaining rings; only
   two lens sizes (Ø75, Ø40) and one stencil foil.
 - Thermal: a PETG body moves the datum by −4.3 µm/K on D (aluminium −5.5) and the scale by
@@ -147,7 +151,7 @@ re-zero on a datum pin. The end-to-end simulation of this has not been run yet (
 
 - AliExpress prices for K9 PCX Ø75 f200 and Ø40 f100 are estimates: the pages cannot be read
   by the tools. The Ø40 listing found offers F80/F150/F200/F350 but not F100.
-- No CAD of the TLS-2 body yet; the top-view figure is a to-scale layout sketch, not a model.
+- CAD of the TLS-2 body: `docs/cad/tls2.md` (modelled and fit-checked, not printed).
 - The end-to-end simulation (`sim/e2e`) and the chuck-datum scheme have not been re-run
   for TLS-2; `params/tls1.yaml` is unchanged until the owner adopts TLS-2.
 - Surface ripple of commodity lenses is still unmeasured (as for TLS-1).
