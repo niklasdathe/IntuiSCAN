@@ -12,7 +12,7 @@ otherwise.
 
 ![TLS-2e head in cutaway, receiver side: L1, fold mirror, stop, L2, line sensor](docs/figures/cad/tls2v2_cutaway_rx.png)
 
-Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views so every section of the beam is seen. In each view the half of the trays and covers facing the camera is removed, and the mirror backers and the slit and stop foils are see-through. The beam envelopes come from the ray-trace layout and run continuously from slit to sensor. Light from the source slit spreads out, turns at the fold mirror, and leaves the collimator as a parallel, thin light curtain across the part. L1 focuses the curtain to the 0.6 mm stop behind the receiver's fold mirror. L2 re-images it onto the line sensor as a parallel band (telecentric on both sides). A design render, not a photo; the beam is drawn ±1.25 mm thick where the traced rays use ±0.4 mm.
+Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views so every section of the beam is seen. In each view the half of the trays and covers facing the camera is removed, and the mirror backers and the slit and stop foils are see-through. The light is drawn from real rays traced through every window and lens surface (Snell's law, `sim/optics/raytrace.py`). Light from the source slit spreads out, turns at the fold mirror and leaves the collimator as a parallel light curtain. A Ø50 part blocks it below its top edge. L1 focuses the remaining light through the 0.6 mm stop, and L2 re-images it as a parallel band whose edge, at X 22.78 mm, is the image of the part's edge (paraxial value 22.76). A design render, not a photo; geometric optics only (no edge diffraction), the sheet drawn ±1.25 mm thick.
 
 ## Build design: TLS-2e (adopted 2026-12-21)
 
