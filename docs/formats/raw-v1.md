@@ -46,7 +46,9 @@ frame,t_us,z_counts,theta_counts,exposure_us,led_mA,temp_head_C,temp_lens_C,flag
 - `theta_counts`: spindle encoder count latched at the exposure midpoint, modulo
   `theta_counts_per_rev` (meta.json).
 - `flags`: bit 0 = saturated pixel present, bit 1 = LED not settled, bit 2 = encoder
-  index missing, other bits reserved.
+  index missing (θ unusable, Z good), bit 3 = no θ/Z row arrived for this frame
+  (`z_counts` and `theta_counts` are placeholders; the frame gets no Z and no θ), other
+  bits reserved.
 
 ## Dark and flat frames
 

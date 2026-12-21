@@ -59,6 +59,9 @@ pure eccentricity). A bin whose mean differs from its neighbour by more than
 
 ```
 intuiscan info <capture-dir>
+intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
+                 [--aux PORT --z-um-per-count K --theta-counts-per-rev N]
+                 [--kind measure|dark|flat] [--artifact ID] [--byte-order le|be]
 intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                  [--dark DIR] [--flat DIR] [--max-edges N]
 intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
@@ -68,6 +71,10 @@ intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method 
                  [--guideway UM/MM [--datum-z MM]]
 ```
 
+* `record` (**untested on hardware**, Unix only) starts the line sensor board (Rossel
+  protocol) and merges the θ/Z lines of the sync board by frame number
+  (`docs/formats/aux-stream-v1.md`). A frame whose line was lost is kept with flag bit 3
+  and gets no Z and no θ; `profile` leaves it out and says how many.
 * Dark/flat captures are found through `meta.json` (`dark_capture`, `flat_capture`,
   relative to the capture directory) or `--dark/--flat`. Without them the run still works
   and prints a warning (OB clamp only, per-frame bright-level normalisation).
@@ -112,7 +119,7 @@ intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method 
   "diameter_mm","u_diameter_um","center_x_mm","certificate"}], "captures":{...}}`.
 * Exit status is non-zero on any error; warnings go to stderr.
 
-Formats: `docs/formats/{raw-v1,edges-v1,calib-v1,artifacts-v1}.md`. edges-v1 has three extra diagnostic
+Formats: `docs/formats/{raw-v1,edges-v1,calib-v1,artifacts-v1,aux-stream-v1}.md`. edges-v1 has three extra diagnostic
 columns after the documented ten (`sigma_px,width_px,contrast`); readers find columns by
 name. Flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
 4 too many edges, 5 outside calibrated range, 6 contamination.

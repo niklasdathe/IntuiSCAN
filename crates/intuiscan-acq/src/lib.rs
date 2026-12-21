@@ -6,6 +6,7 @@
 //! that touches a device is therefore replaceable by a recorded capture.
 
 pub mod capture_io;
+pub mod pico;
 pub mod rossel;
 
 use intuiscan_core::raw::{AuxRow, Capture, Meta};
@@ -68,7 +69,7 @@ impl AuxSource for VecAux {
 
 /// Merge a pixel stream (aux of its own frames carry only the frame counter) with the
 /// θ/Z stream by frame counter. Frames without a matching aux row keep their own row and
-/// get flag bit 2 ("encoder index missing") set so downstream stages drop their θ.
+/// get flag bit 3 ("no θ/Z row") set, so that downstream stages give them no Z and no θ.
 pub struct Merged<S: LineSource, A: AuxSource> {
     pub pixels: S,
     pub aux: A,
@@ -90,7 +91,7 @@ impl<S: LineSource, A: AuxSource> LineSource for Merged<S, A> {
                 }
                 f.aux = a;
             }
-            None => f.aux.flags |= intuiscan_core::raw::aux_flags::ENCODER_INDEX_MISSING,
+            None => f.aux.flags |= intuiscan_core::raw::aux_flags::AUX_MISSING,
         }
         Ok(Some(f))
     }
@@ -198,7 +199,7 @@ mod tests {
         assert_eq!(c.aux[0].z_counts, 7);
         assert_eq!(c.aux[2].theta_counts, 300);
         assert_ne!(
-            c.aux[1].flags & intuiscan_core::raw::aux_flags::ENCODER_INDEX_MISSING,
+            c.aux[1].flags & intuiscan_core::raw::aux_flags::AUX_MISSING,
             0
         );
     }

@@ -196,7 +196,10 @@ pub struct AuxRow {
 pub mod aux_flags {
     pub const SATURATED: u32 = 1 << 0;
     pub const LED_NOT_SETTLED: u32 = 1 << 1;
+    /// The spindle angle is not referenced to the index: θ is unusable, Z is good.
     pub const ENCODER_INDEX_MISSING: u32 = 1 << 2;
+    /// No θ/Z row arrived for this frame: `z_counts` and `theta_counts` are placeholders.
+    pub const AUX_MISSING: u32 = 1 << 3;
 }
 
 pub const AUX_HEADER: &str =
@@ -344,6 +347,12 @@ impl Capture {
                     frame: i as u64,
                     temp_head_c: f64::NAN,
                     temp_lens_c: f64::NAN,
+                    // A file without any aux.csv is a stationary capture at Z = 0.
+                    flags: if aux_csv.is_some() {
+                        aux_flags::AUX_MISSING
+                    } else {
+                        0
+                    },
                     ..Default::default()
                 });
             }
@@ -352,15 +361,24 @@ impl Capture {
         Ok((Capture { meta, frames, aux }, warnings))
     }
 
+    /// Z in mm (0 without a scale factor), or NaN when the frame's aux row was lost.
     pub fn z_mm(&self, i: usize) -> f64 {
+        if self.meta.z_um_per_count.is_some() && self.aux[i].flags & aux_flags::AUX_MISSING != 0 {
+            return f64::NAN;
+        }
         match self.meta.z_um_per_count {
             Some(k) => self.aux[i].z_counts as f64 * k * 1e-3,
             None => 0.0,
         }
     }
 
-    /// Spindle angle in rad, or NaN when no encoder scale is known.
+    /// Spindle angle in rad, or NaN when no encoder scale is known, the index was missing
+    /// or the frame's aux row was lost.
     pub fn theta_rad(&self, i: usize) -> f64 {
+        let bad = aux_flags::ENCODER_INDEX_MISSING | aux_flags::AUX_MISSING;
+        if self.aux[i].flags & bad != 0 {
+            return f64::NAN;
+        }
         match self.meta.theta_counts_per_rev {
             Some(n) if n > 0.0 => {
                 let c = self.aux[i].theta_counts as f64;
@@ -374,6 +392,30 @@ impl Capture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn frames_without_position_do_not_get_one() {
+        // Reference: docs/formats/raw-v1.md, aux.csv `flags` bits 2 and 3. A lost row must
+        // not put its frame at Z = 0, θ = 0.
+        let mut meta = Meta::tcd1304("sensor");
+        meta.z_um_per_count = Some(1.0);
+        meta.theta_counts_per_rev = Some(4.0);
+        let frames = vec![0u8; 4 * TCD1304_ELEMENTS * 2];
+        let aux = format!(
+            "{AUX_HEADER}\n0,0,-5000,1,1,1,20,20,0\n1,1,-5000,1,1,1,20,20,4\n2,2,0,0,1,1,20,20,8\n"
+        );
+        let (c, w) = Capture::from_parts(&meta.to_json(), &frames, Some(&aux)).unwrap();
+        assert_eq!(w.len(), 1);
+        assert_eq!(
+            (c.z_mm(0), c.theta_rad(0)),
+            (-5.0, core::f64::consts::FRAC_PI_2)
+        );
+        assert!(c.z_mm(1) == -5.0 && c.theta_rad(1).is_nan());
+        // Row 2 was marked by the recorder, row 3 is not in the file.
+        for i in [2, 3] {
+            assert!(c.z_mm(i).is_nan() && c.theta_rad(i).is_nan());
+        }
+    }
 
     #[test]
     fn meta_example_from_format_doc_parses() {
