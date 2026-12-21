@@ -17,18 +17,6 @@
    "intended": true
   },
   {
-   "body": "tls2v2_window_rx",
-   "beam": "beam_object",
-   "volume_mm3": 2160.0,
-   "intended": true
-  },
-  {
-   "body": "tls2v2_window_rx",
-   "beam": "beam_chief",
-   "volume_mm3": 1.0,
-   "intended": true
-  },
-  {
    "body": "tls2v2_L2_a",
    "beam": "beam_chief",
    "volume_mm3": 3.5,
@@ -41,9 +29,21 @@
    "intended": true
   },
   {
+   "body": "tls2v2_window_rx",
+   "beam": "beam_object",
+   "volume_mm3": 310.0,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_window_rx",
+   "beam": "beam_chief",
+   "volume_mm3": 1.0,
+   "intended": true
+  },
+  {
    "body": "tls2v2_col_a",
    "beam": "beam_tx_line",
-   "volume_mm3": 6672.5,
+   "volume_mm3": 1053.7,
    "intended": true
   },
   {
@@ -55,7 +55,7 @@
   {
    "body": "tls2v2_col_b",
    "beam": "beam_object",
-   "volume_mm3": 6814.2,
+   "volume_mm3": 1076.1,
    "intended": true
   },
   {
@@ -67,7 +67,7 @@
   {
    "body": "tls2v2_window_tx",
    "beam": "beam_object",
-   "volume_mm3": 2160.0,
+   "volume_mm3": 310.0,
    "intended": true
   },
   {
@@ -79,7 +79,17 @@
  ],
  "head_vs_lathe_rest": [],
  "beam_vs_lathe_rest": [],
- "head_vs_lathe_chuck_scan": [],
+ "sweep_beam_plane_Z": [
+  -40.0,
+  0.0,
+  40.0,
+  80.0,
+  120.0,
+  160.0,
+  200.0,
+  240.0
+ ],
+ "head_vs_lathe_sweep": [],
  "near_rest": [
   {
    "a": "tls2v2_bracket_pos",
@@ -142,91 +152,69 @@
    "d": 3.0
   }
  ],
- "near_scan": [
+ "near_sweep": [
   {
-   "a": "tls2v2_tx_front_a",
-   "b": "lathe_chuck100_scan",
+   "a": "tls2v2_rx_tray",
+   "b": "lathe_chuck100_Z-40",
    "d": 10.0
   },
   {
-   "a": "tls2v2_tx_front_b",
-   "b": "lathe_chuck100_scan",
+   "a": "tls2v2_rx_tray",
+   "b": "lathe_chuck100_Z+0",
    "d": 10.0
   },
   {
-   "a": "tls2v2_rx_front_a",
-   "b": "lathe_chuck100_scan",
+   "a": "tls2v2_tx_tray",
+   "b": "lathe_chuck100_Z-40",
    "d": 10.0
   },
   {
-   "a": "tls2v2_rx_front_b",
-   "b": "lathe_chuck100_scan",
+   "a": "tls2v2_tx_tray",
+   "b": "lathe_chuck100_Z+0",
    "d": 10.0
   },
   {
-   "a": "tls2v2_window_rx",
-   "b": "lathe_chuck100_scan",
-   "d": 12.0
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+0",
+   "d": 10.0
   },
   {
-   "a": "tls2v2_window_tx",
-   "b": "lathe_chuck100_scan",
-   "d": 12.0
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+40",
+   "d": 10.0
   },
   {
-   "a": "tls2v2_tx_plate",
-   "b": "lathe_Spindle125_50_45_scan",
-   "d": 12.38
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+80",
+   "d": 10.0
   },
   {
-   "a": "tls2v2_rx_plate",
-   "b": "lathe_Spindle125_50_45_scan",
-   "d": 12.38
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+120",
+   "d": 10.0
   },
   {
-   "a": "tls2v2_rx_plate",
-   "b": "lathe_chuck100_scan",
-   "d": 13.91
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+160",
+   "d": 10.0
   },
   {
-   "a": "tls2v2_tx_plate",
-   "b": "lathe_chuck100_scan",
-   "d": 13.91
+   "a": "tls2v2_rx_tray",
+   "b": "work_d100_Z+200",
+   "d": 10.0
   },
   {
-   "a": "tls2v2_rx_plate",
-   "b": "work_d100_scan",
-   "d": 13.91
+   "a": "tls2v2_tx_tray",
+   "b": "work_d100_Z+0",
+   "d": 10.0
   },
   {
-   "a": "tls2v2_tx_plate",
-   "b": "work_d100_scan",
-   "d": 13.91
+   "a": "tls2v2_tx_tray",
+   "b": "work_d100_Z+40",
+   "d": 10.0
   }
  ],
  "bodies": {
-  "tls2v2_rx_front_a": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "stock 12-16 mm plate; pockets from the parting face; 2 x M4 tapped in the bottom (2nd setup); 4 x M3 clamp the halves",
-   "volume_cm3": 42.9,
-   "size_mm": [
-    90.2,
-    64.4,
-    14.2
-   ]
-  },
-  "tls2v2_rx_front_b": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "stock 12-16 mm plate; pockets from the parting face; 2 x M4 tapped in the bottom (2nd setup); 4 x M3 clamp the halves",
-   "volume_cm3": 42.9,
-   "size_mm": [
-    90.2,
-    64.4,
-    14.2
-   ]
-  },
   "tls2v2_L1_a": {
    "kind": "bought",
    "material": "K9 PCX D75 f200, centred strip 75 x 16 cut on a wet diamond saw, edges matte black",
@@ -247,72 +235,6 @@
     75.0,
     16.0,
     8.7
-   ]
-  },
-  "tls2v2_window_rx": {
-   "kind": "bought",
-   "material": "float glass 76 x 20 x 2",
-   "notes": "",
-   "volume_cm3": 3.0,
-   "size_mm": [
-    76.0,
-    20.0,
-    2.0
-   ]
-  },
-  "tls2v2_mirror_rx": {
-   "kind": "bought",
-   "material": "first-surface mirror 50 x 25 x 3 (glued to its backer)",
-   "notes": "",
-   "volume_cm3": 3.8,
-   "size_mm": [
-    50.0,
-    19.8,
-    19.8
-   ]
-  },
-  "tls2v2_mirror_backer_rx": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "29 x 54 x 4 plate, 3 x M3 tapped (pivot + 2 push-pull)",
-   "volume_cm3": 6.3,
-   "size_mm": [
-    54.0,
-    23.3,
-    23.3
-   ]
-  },
-  "tls2v2_mirror_mount_rx": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "2D outline extruded in z; 3 horizontal holes on the 45 deg face (2nd setup): pivot ball + 2 push-pull pairs (M3 pull, M3 set-screw push) give +-1 deg tip/tilt",
-   "volume_cm3": 23.5,
-   "size_mm": [
-    72.5,
-    30.4,
-    30.4
-   ]
-  },
-  "tls2v2_rx_l2_a": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "stock 12-16 mm plate; pockets from the parting face; 2 x M4 tapped in the bottom (2nd setup); 4 x M3 clamp the halves",
-   "volume_cm3": 25.5,
-   "size_mm": [
-    71.7,
-    52.0,
-    10.2
-   ]
-  },
-  "tls2v2_rx_l2_b": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "stock 12-16 mm plate; pockets from the parting face; 2 x M4 tapped in the bottom (2nd setup); 4 x M3 clamp the halves",
-   "volume_cm3": 25.5,
-   "size_mm": [
-    71.7,
-    52.0,
-    10.2
    ]
   },
   "tls2v2_L2_a": {
@@ -337,47 +259,58 @@
     7.0
    ]
   },
-  "tls2v2_stop_bracket": {
+  "tls2v2_window_rx": {
+   "kind": "bought",
+   "material": "float glass 76 x 20 x 2, bonded in its pocket",
+   "notes": "",
+   "volume_cm3": 3.0,
+   "size_mm": [
+    76.0,
+    20.0,
+    2.0
+   ]
+  },
+  "tls2v2_mirror_rx": {
+   "kind": "bought",
+   "material": "first-surface mirror 56 x 25 x 3 (bonded to its backer)",
+   "notes": "",
+   "volume_cm3": 4.2,
+   "size_mm": [
+    56.0,
+    19.8,
+    19.8
+   ]
+  },
+  "tls2v2_mirror_backer_rx": {
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "upright + foot; foot slots in the plate give +-3 axial, the clamp's 8 mm holes +-2.3 X/Z",
-   "volume_cm3": 20.8,
+   "notes": "29 x 60 x 6 plate, pivot pad, 3 x M3 tapped; adjusted from outside with the cover on",
+   "volume_cm3": 10.4,
    "size_mm": [
-    69.5,
-    40.0,
-    24.0
+    60.0,
+    24.7,
+    24.7
    ]
   },
   "tls2v2_stop_foil": {
    "kind": "bought",
-   "material": "0.12 mm stainless stencil, 0.6 mm square stop",
+   "material": "0.12 mm stainless stencil, 0.6 mm square stop, 2 x 6 mm holes",
    "notes": "",
    "volume_cm3": 0.2,
    "size_mm": [
-    40.0,
+    44.0,
     38.0,
     0.1
    ]
   },
-  "tls2v2_stop_clamp": {
+  "tls2v2_sensor_carrier": {
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "3 mm plate, 6 mm aperture, 2 x 8 mm holes for M3 + washers (X/Z travel)",
-   "volume_cm3": 4.6,
+   "notes": "upright, 4 standoffs (M2.5), foot with 2 slots: focus +-5, X +-1.5; roll on the board's own holes",
+   "volume_cm3": 22.4,
    "size_mm": [
-    44.0,
+    78.5,
     38.0,
-    3.0
-   ]
-  },
-  "tls2v2_sensor_bracket": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "upright with 4 standoffs; board holes 4.5 mm give +-0.55 mm and +-1 deg roll; foot slots +-5 mm focus and +-1.5 mm X",
-   "volume_cm3": 28.6,
-   "size_mm": [
-    85.5,
-    44.0,
     31.0
    ]
   },
@@ -392,37 +325,103 @@
     5.0
    ]
   },
-  "tls2v2_rx_plate": {
-   "kind": "printed",
-   "material": "aluminium 6082 plate 10 mm / PETG",
-   "notes": "2D: outline, slots and holes from the top; bracket bolts M5",
-   "volume_cm3": 156.2,
-   "size_mm": [
-    233.1,
-    102.0,
-    10.0
-   ]
-  },
-  "tls2v2_tx_front_a": {
+  "tls2v2_rx_tray": {
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "stock 12-16 mm plate; pockets from the parting face; 2 x M4 tapped in the bottom (2nd setup); 4 x M3 clamp the halves",
-   "volume_cm3": 20.1,
+   "notes": "receiver tray: one setup from the top (pockets, channel, bays), 2nd setup: 45 deg face holes (mirror screws); bolts to the saddle bracket through the low tab (2 x M5)",
+   "volume_cm3": 580.9,
    "size_mm": [
-    90.2,
-    31.0,
-    14.2
+    235.1,
+    106.0,
+    45.5
    ]
   },
-  "tls2v2_tx_front_b": {
+  "tls2v2_rx_cover": {
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "stock 12-16 mm plate; pockets from the parting face; 2 x M4 tapped in the bottom (2nd setup); 4 x M3 clamp the halves",
-   "volume_cm3": 20.1,
+   "notes": "receiver cover: mirror image of the tray pockets, milled from the parting face; 11 x M3 + 2 dowels",
+   "volume_cm3": 533.5,
    "size_mm": [
-    90.2,
-    31.0,
-    14.2
+    235.1,
+    106.0,
+    44.0
+   ]
+  },
+  "tls2v2_rx_mirror_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.6,
+   "size_mm": [
+    49.5,
+    28.3,
+    28.3
+   ]
+  },
+  "tls2v2_rx_foil_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.2,
+   "size_mm": [
+    34.0,
+    8.5,
+    8.0
+   ]
+  },
+  "tls2v2_rx_board_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.3,
+   "size_mm": [
+    73.5,
+    33.5,
+    10.5
+   ]
+  },
+  "tls2v2_rx_carrier_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.6,
+   "size_mm": [
+    33.0,
+    16.0,
+    9.0
+   ]
+  },
+  "tls2v2_rx_cover_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 1.8,
+   "size_mm": [
+    206.1,
+    97.5,
+    23.0
+   ]
+  },
+  "tls2v2_rx_dowels": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.3,
+   "size_mm": [
+    169.6,
+    82.0,
+    12.0
+   ]
+  },
+  "tls2v2_rx_bracket_bolts": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 1.2,
+   "size_mm": [
+    25.0,
+    24.0,
+    21.0
    ]
   },
   "tls2v2_col_a": {
@@ -449,7 +448,7 @@
   },
   "tls2v2_window_tx": {
    "kind": "bought",
-   "material": "float glass 76 x 20 x 2",
+   "material": "float glass 76 x 20 x 2, bonded in its pocket",
    "notes": "",
    "volume_cm3": 3.0,
    "size_mm": [
@@ -460,11 +459,11 @@
   },
   "tls2v2_mirror_tx": {
    "kind": "bought",
-   "material": "first-surface mirror 50 x 25 x 3 (glued to its backer)",
+   "material": "first-surface mirror 56 x 25 x 3 (bonded to its backer)",
    "notes": "",
-   "volume_cm3": 3.8,
+   "volume_cm3": 4.2,
    "size_mm": [
-    50.0,
+    56.0,
     19.8,
     19.8
    ]
@@ -472,56 +471,34 @@
   "tls2v2_mirror_backer_tx": {
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "29 x 54 x 4 plate, 3 x M3 tapped (pivot + 2 push-pull)",
-   "volume_cm3": 6.3,
+   "notes": "29 x 60 x 6 plate, pivot pad, 3 x M3 tapped; adjusted from outside with the cover on",
+   "volume_cm3": 10.4,
    "size_mm": [
-    54.0,
-    23.3,
-    23.3
+    60.0,
+    24.7,
+    24.7
    ]
   },
-  "tls2v2_mirror_mount_tx": {
+  "tls2v2_slit_carrier": {
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "2D outline extruded in z; 3 horizontal holes on the 45 deg face (2nd setup): pivot ball + 2 push-pull pairs (M3 pull, M3 set-screw push) give +-1 deg tip/tilt",
-   "volume_cm3": 23.5,
+   "notes": "slit foil on the front face (2 x M2.5 in 6 mm holes: +-1.75 X/Z), diffuser + LED star in the back pocket, heatsink on thermal tape; foot slots: focus +-5",
+   "volume_cm3": 23.7,
    "size_mm": [
-    72.5,
-    30.4,
-    30.4
-   ]
-  },
-  "tls2v2_source_bracket": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "upright 6 mm + 10 mm boss with the diffuser/LED pocket; foot slots +-5 focus; slit clamp 8 mm holes +-2.3 X/Z",
-   "volume_cm3": 21.1,
-   "size_mm": [
-    69.5,
-    40.0,
-    28.0
+    63.5,
+    41.0,
+    32.1
    ]
   },
   "tls2v2_slit_foil": {
    "kind": "bought",
-   "material": "0.12 mm stainless stencil, slit 2.71 (radial) x 2.7 mm",
+   "material": "0.12 mm stainless stencil, slit 2.71 (radial) x 2.7 mm, 2 x 6 mm holes",
    "notes": "",
    "volume_cm3": 0.2,
    "size_mm": [
-    40.0,
-    38.0,
-    0.1
-   ]
-  },
-  "tls2v2_slit_clamp": {
-   "kind": "printed",
-   "material": "aluminium 6082 (machined) / PETG (prototype print)",
-   "notes": "as the stop clamp",
-   "volume_cm3": 4.6,
-   "size_mm": [
     44.0,
     38.0,
-    3.0
+    0.1
    ]
   },
   "tls2v2_diffuser": {
@@ -537,7 +514,7 @@
   },
   "tls2v2_led_heatsink": {
    "kind": "bought",
-   "material": "LED on 20 mm star + 40 x 40 x 20 heatsink",
+   "material": "LED on 20 mm star + 40 x 40 x 20 heatsink (thermal tape); leads out through the end-wall opening",
    "notes": "",
    "volume_cm3": 32.5,
    "size_mm": [
@@ -546,45 +523,147 @@
     21.6
    ]
   },
-  "tls2v2_tx_plate": {
+  "tls2v2_tx_tray": {
    "kind": "printed",
-   "material": "aluminium 6082 plate 10 mm / PETG",
-   "notes": "2D: outline, slots and holes from the top",
-   "volume_cm3": 80.3,
+   "material": "aluminium 6082 (machined) / PETG (prototype print)",
+   "notes": "illuminator tray: as the receiver tray; heatsink opening in the end wall",
+   "volume_cm3": 221.2,
    "size_mm": [
-    139.2,
-    68.0,
+    119.2,
+    72.0,
+    45.5
+   ]
+  },
+  "tls2v2_tx_cover": {
+   "kind": "printed",
+   "material": "aluminium 6082 (machined) / PETG (prototype print)",
+   "notes": "illuminator cover: mirror image of the tray pockets; 9 x M3 + 2 dowels",
+   "volume_cm3": 222.2,
+   "size_mm": [
+    119.2,
+    72.0,
+    44.0
+   ]
+  },
+  "tls2v2_tx_mirror_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.6,
+   "size_mm": [
+    49.5,
+    28.3,
+    28.3
+   ]
+  },
+  "tls2v2_tx_foil_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.2,
+   "size_mm": [
+    34.0,
+    8.5,
+    8.0
+   ]
+  },
+  "tls2v2_tx_carrier_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.6,
+   "size_mm": [
+    33.0,
+    16.0,
+    9.0
+   ]
+  },
+  "tls2v2_tx_cover_screws": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 1.5,
+   "size_mm": [
+    98.5,
+    63.5,
+    23.0
+   ]
+  },
+  "tls2v2_tx_dowels": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 0.3,
+   "size_mm": [
+    107.6,
+    12.0,
+    9.0
+   ]
+  },
+  "tls2v2_tx_bracket_bolts": {
+   "kind": "bought",
+   "material": "steel, black oxide",
+   "notes": "",
+   "volume_cm3": 1.2,
+   "size_mm": [
+    25.0,
+    24.0,
     10.0
    ]
   },
   "tls2v2_bracket_pos": {
    "kind": "machined",
    "material": "aluminium 5083 plate 10 mm + 8 mm spacer",
-   "notes": "as TLS-1 P2: 2x M5 into new tapped holes in the MiddlePlate side face (unverified)",
-   "volume_cm3": 52.4,
+   "notes": "TLS-1 saddle bracket with a 12 mm top flange under the tray tab (2 x M5 tapped)",
+   "volume_cm3": 61.2,
    "size_mm": [
-    128.0,
+    138.0,
     75.0,
-    18.0
+    32.0
    ]
   },
   "tls2v2_bracket_neg": {
    "kind": "machined",
    "material": "aluminium 5083 plate 10 mm + 8 mm spacer",
-   "notes": "as TLS-1 P2: 2x M5 into new tapped holes in the MiddlePlate side face (unverified)",
-   "volume_cm3": 52.4,
+   "notes": "TLS-1 saddle bracket with a 12 mm top flange under the tray tab (2 x M5 tapped)",
+   "volume_cm3": 66.4,
    "size_mm": [
-    128.0,
+    138.0,
     75.0,
-    18.0
+    50.0
    ]
   }
  },
- "printed_volume_cm3": 552.8,
+ "printed_volume_cm3": 1624.7,
  "mass_g_estimate": {
-  "petg_print": 316,
-  "aluminium": 1493,
+  "petg_print": 929,
+  "aluminium": 4387,
   "note": "printed/machined parts only; PETG 1.27 g/cm3 x 0.45 fill (assumed), aluminium 2.70 g/cm3"
  },
- "parts_over_print_bed": []
+ "parts_over_print_bed": [],
+ "made_parts": [
+  "tls2v2_bracket_neg",
+  "tls2v2_bracket_pos",
+  "tls2v2_mirror_backer_rx",
+  "tls2v2_mirror_backer_tx",
+  "tls2v2_rx_cover",
+  "tls2v2_rx_tray",
+  "tls2v2_sensor_carrier",
+  "tls2v2_slit_carrier",
+  "tls2v2_tx_cover",
+  "tls2v2_tx_tray"
+ ],
+ "hardware": {
+  "ISO 4026 M3 x 12 set screw": 4,
+  "ISO 4762 M2.5 x 6": 4,
+  "ISO 4762 M2.5 x 8": 4,
+  "ISO 4762 M3 x 16": 6,
+  "ISO 4762 M3 x 20": 20,
+  "ISO 4762 M4 x 12": 4,
+  "ISO 4762 M5 x 20": 4,
+  "ISO 8734 dowel 4 m6 x 12": 4,
+  "washer DIN9021 M2.5": 4,
+  "washer ISO7089 M4": 4,
+  "washer ISO7089 M5": 4
+ }
 }

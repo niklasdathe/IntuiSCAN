@@ -60,8 +60,10 @@ class Lay2(t1.Lay):
         self.w40 = V(q["strip_w40_mm"])
         self.win = tuple(V(q["window_mm"]))
         self.mir = tuple(V(q["mirror_mm"]))
-        self.zp0, self.zp1 = V(q["plate_z_mm"])
-        self.wall = V(q["holder_wall_mm"])
+        self.zt0 = V(q["tray_bottom_z_mm"])
+        self.zc1 = V(q["cover_top_z_mm"])
+        self.ch = V(q["channel_half_mm"])
+        self.zp0 = self.zt0
         self.pc = V(q["pocket_clear_mm"])
         tr = q["travel_mm"]
         self.tr = {k: V(v) for k, v in tr.items()}
@@ -92,299 +94,368 @@ def lens_profile(el, D, pc, n=14):
     return front + back[::-1]
 
 
-# -------------------------------------------------------------------------------------------
-# clamshell lens holders (beam line: parting plane y = 0; arm: parting plane x = fold)
-# -------------------------------------------------------------------------------------------
-def clamshell(L: Lay2, name, side, x0, x1, els, D, w, ch, z1, win=None, baffle=None, arm=False):
-    """One half of a holder, in the holder's own frame: path coordinate along +x, parting plane
-    y = 0, half on y < 0 (side 'a') or y > 0 ('b'). Placement turns it onto the arm if needed.
-    els: lens elements on the path; ch: beam channel half height; win: (x_face, t, h, wz)."""
-    sg = -1 if side == "a" else 1
-    dp = w / 2 + L.pc
-    T = max(dp, (win[3] / 2 + L.pc) if win else 0) + L.wall
-    P = Part(f"{name}_{side}", kind="printed", color="#4a5260" if side == "a" else "#59616f", material=AL,
-             infill="PETG: 6 walls, 40 %", orientation="parting face up (all pockets from this face)",
-             notes="stock 12-16 mm plate; pockets from the parting face; 2 x M4 tapped in the bottom (2nd setup); "
-                   "4 x M3 clamp the halves")
-    za, z0 = L.za, L.zp1
-    ya, yb = sorted((0.0, sg * T))
-    P.box([x0, ya, z0], [x1, yb, z1])
-    # pockets: through-channel, lens sections, window
-    def pk(pts, depth):
-        P.prism([0, dp, 0] if False else [0, depth, 0], [1, 0, 0], [0, 0, 1], [(x, z + za) for x, z in pts], 2 * depth, op="cut")
-    pk(rect(x0 - EPS, x1 + EPS, -ch, ch), dp)
-    for el in els:
-        pk(lens_profile(el, D, L.pc), dp)
-    if win:
-        xf, tw, hw, wz = win
-        xa, xb = sorted((xf - math.copysign(L.pc, xf), xf + math.copysign(tw + L.pc, xf)))
-        pk(rect(xa, xb, -hw / 2 - L.pc, hw / 2 + L.pc), wz / 2 + L.pc)
-    if baffle:
-        # front wall: slot baffle, baffle mm wide in Z, beam height
-        xb0, xb1, bw = baffle
-        P.box([xb0 - EPS, -bw / 2, za - ch], [xb1 + EPS, bw / 2, za + ch], op="cut")
-    # clamp screws (y) and mounting holes (bottom)
-    zc = (z0 + 4.0, z1 - 4.0)
-    for xc in (x0 + 4.0, x1 - 4.0):
-        for zz in zc:
-            P.thru([xc, -T - 1, zz], [0, 1, 0], 3.4, 2 * T + 2)
-    for xc in (x0 + 0.3 * (x1 - x0), x0 + 0.7 * (x1 - x0)):
-        P.hole([xc, sg * T / 2, z0], [0, 0, 1], 3.3, 10.0)
-    P.T = T
-    P.mount_x = (x0 + 0.3 * (x1 - x0), x0 + 0.7 * (x1 - x0))
-    return P
-
-
 def rot_arm(L: Lay2):
     """Holder frame (path along +x, parting y = 0) -> rx arm (path along +y, parting x = fold)."""
     R = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]], float)
     return mat(R, (L.sf_rx, 0, 0))
 
 
+
+
 # -------------------------------------------------------------------------------------------
-# mirror mounts
+# fasteners (modelled for fit: head + shank; a shank in a tapped hole is the tap-drill
+# diameter less 0.05 mm, so threads never count as overlap)
 # -------------------------------------------------------------------------------------------
-def mirror_parts(L: Lay2, side):
+# ISO 4762 socket head cap screw head d_k, k (max, Table 1) and ISO 2306 tap drill, ISO 273
+# medium clearance hole. Values as commonly tabulated; ISO texts not checked here (unverified).
+HEAD = {2.5: (4.5, 2.5), 3: (5.5, 3.0), 4: (7.0, 4.0), 5: (8.5, 5.0)}
+TAP = {2.5: 2.05, 3: 2.5, 4: 3.3, 5: 4.2}
+CLR = {2.5: 2.9, 3: 3.4, 4: 4.5, 5: 5.5}
+# ISO 7089 washer (M4: 4.3 / 9 / 0.8) and DIN 9021 large washer (M2.5: 2.7 / 8 / 0.8), unverified
+WASH = {"iso7089_m4": (4.3, 9.0, 0.8), "din9021_m2.5": (2.7, 8.0, 0.8), "iso7089_m5": (5.3, 10.0, 1.0)}
+
+
+class Kit:
+    """Fasteners of one module grouped into a few bought bodies, with a count for the BOM."""
+
+    def __init__(self, mod):
+        self.mod = mod
+        self.parts = {}
+        self.count = {}
+
+    def _p(self, key, color="#2b2e33"):
+        if key not in self.parts:
+            self.parts[key] = Part(f"tls2v2_{self.mod}_{key}", kind="bought", color=color, material="steel, black oxide")
+        return self.parts[key]
+
+    def add(self, what, n=1):
+        self.count[what] = self.count.get(what, 0) + n
+
+    def screw(self, group, p, u, d, length, washer=None):
+        """Socket head screw: head face at p, shank along unit u for `length` (nominal length)."""
+        P = self._p(group)
+        p, u = np.asarray(p, float), np.asarray(u, float)
+        if washer:
+            _, d2, h = WASH[washer]
+            P.cyl(list(p - u * h), list(u), d2, h)
+            self.add(f"washer {washer.replace('_', ' ').upper()}")
+            p = p - u * h
+        dk, k = HEAD[d]
+        P.cyl(list(p - u * k), list(u), dk, k)
+        P.cyl(list(p - u * EPS), list(u), TAP[d] - 0.05, length + EPS)
+        self.add(f"ISO 4762 M{d:g} x {length:g}")
+
+    def setscrew(self, group, p, u, d, length):
+        P = self._p(group)
+        P.cyl(list(p), list(u), TAP[d] - 0.05, length)
+        self.add(f"ISO 4026 M{d:g} x {length:g} set screw")
+
+    def pin(self, p, d, length):
+        P = self._p("dowels", "#b9bec5")
+        P.cyl([p[0], p[1], p[2] - length / 2], [0, 0, 1], d, length)
+        self.add(f"ISO 8734 dowel {d:g} m6 x {length:g}")
+
+    def out(self, I):
+        return [(P.name, P, I, "fastener") for P in self.parts.values()]
+
+
+# -------------------------------------------------------------------------------------------
+# tray + cover (v2.1): one module = tray milled from the top + cover milled from its parting
+# face, split on the beam plane z = za. Every cut is a prism in z from the parting plane.
+# -------------------------------------------------------------------------------------------
+class Shell:
+    def __init__(self, L: Lay2, mod, outline_tray, outline_cover, tab, notes_t, notes_c):
+        self.L = L
+        za = L.za
+        self.T = Part(f"tls2v2_{mod}_tray", kind="printed", color="#3d434c", material=AL,
+                      infill="PETG: 5 walls, 35 %", orientation="bottom face down (as modelled)",
+                      notes=notes_t)
+        self.C = Part(f"tls2v2_{mod}_cover", kind="printed", color="#565e6b", material=AL,
+                      infill="PETG: 5 walls, 35 %", orientation="top face down (pockets up)",
+                      print_matrix=mat(sclib.rotx(180)), notes=notes_c)
+        prism_z(self.T, outline_tray, L.zt0, za)
+        prism_z(self.C, outline_cover, za, L.zc1)
+        if tab:
+            prism_z(self.T, tab, L.zt0 + 10.0, za + EPS, op="cut")
+
+    def cut(self, poly, ht, hc=None):
+        za = self.L.za
+        hc = ht if hc is None else hc
+        if ht:
+            prism_z(self.T, poly, za - ht, za + EPS, op="cut")
+        if hc:
+            prism_z(self.C, poly, za - EPS, za + hc, op="cut")
+
+    def hole_h(self, p, u, d, length, zpart):
+        """Horizontal hole from p along u, in the tray (z < za) or the cover."""
+        (self.T if zpart < self.L.za else self.C).thru(list(p), list(u), d, length)
+
+
+def front(F, n):
+    """Clip helper: keep the part of a polygon in front of the mirror plane (n.(p-F) >= 0)."""
+    return lambda poly: t1.clip(poly, -n, -float(np.dot(n, F)))
+
+
+def box_x(el, pc):
+    return min(el[0], el[2]) - pc, max(el[0], el[2]) + pc
+
+
+def chamfer_pts(F, n, B, Y1, x_out):
+    """Corners of the 45 deg outer face n.(p-F) = B with y = -Y1 and with x = x_out."""
+    c1 = (F[0] + (B + n[1] * Y1) / n[0], -Y1)
+    c2 = (x_out, (B - n[0] * (x_out - F[0])) / n[1])
+    return c1, c2
+
+
+def fold(L: Lay2, S: Shell, K: Kit, side, I):
+    """Mirror, backer (pivot pad + 3 pull screws + 2 push set screws through the 45 deg wall)."""
     F, n, d = mirror_frame(L, side)
     hm, lm, tm = L.mir
     za = L.za
+    tb, gap, tw = TB, 1.5, 10.0
+    b_in = -(tm + tb + gap)
+    b_out = b_in - tw
 
-    def poly(n0, n1, half):
-        return [tuple(F + d * a + n * b) for a, b in ((half, n0), (-half, n0), (-half, n1), (half, n1))]
+    def poly(a, b0, b1):
+        return [tuple(F + d * s + n * t) for s, t in ((a, b0), (-a, b0), (-a, b1), (a, b1))]
     g = Part(f"tls2v2_mirror_{side}", kind="bought", color="#e8eef5", opacity=0.7,
-             material=f"first-surface mirror {hm:g} x {lm:g} x {tm:g} (glued to its backer)")
-    prism_z(g, poly(-tm, 0.0, lm / 2), za - hm / 2, za + hm / 2)
-    tb = 4.0
-    bk = Part(f"tls2v2_mirror_backer_{side}", kind="printed", color="#8e98a5", material=AL, infill="100 %",
-              orientation="flat", notes=f"{lm + 4:g} x {hm + 4:g} x {tb:g} plate, 3 x M3 tapped (pivot + 2 push-pull)")
-    prism_z(bk, poly(-tm - tb, -tm, lm / 2 + 2), za - hm / 2 - 2, za + hm / 2 + 2)
-    gap, tw = 1.5, 10.0
-    mb = Part(f"tls2v2_mirror_mount_{side}", kind="printed", color="#6b7380", material=AL, infill="PETG: 50 %",
-              orientation="on its base",
-              notes="2D outline extruded in z; 3 horizontal holes on the 45 deg face (2nd setup): pivot ball + "
-                    "2 push-pull pairs (M3 pull, M3 set-screw push) give +-1 deg tip/tilt")
-    n0 = -tm - tb - gap - tw
-    n1 = -tm - tb - gap
-    prism_z(mb, poly(n0, n1, lm / 2 + 4), L.zp1, za + hm / 2 + 2)
-    pts = [(0.0, za + hm / 2 - 6), (-lm / 2 + 4, za - hm / 2 + 6), (lm / 2 - 4, za - hm / 2 + 6)]
-    for a, z in pts:
-        p = F + d * a + n * (n0 - 1)
-        mb.thru([p[0], p[1], z], [n[0], n[1], 0], 3.4, tw + 2)
-        q = F + d * a + n * (-tm - tb - 0.5)
-        bk.hole([q[0], q[1], z], [-n[0], -n[1], 0], 2.5, 3.5)
-    c = F + n * ((n0 + n1) / 2)
-    for a in (-lm / 4, lm / 4):
-        p = c + d * a
-        mb.hole([p[0], p[1], L.zp1], [0, 0, 1], 3.3, 10.0)
-    mb.mount_pts = [tuple(c + d * a) for a in (-lm / 4, lm / 4)]
-    return g, bk, mb
+             material=f"first-surface mirror {hm:g} x {lm:g} x {tm:g} (bonded to its backer)")
+    prism_z(g, poly(lm / 2, -tm, 0.0), za - hm / 2, za + hm / 2)
+    bk = Part(f"tls2v2_mirror_backer_{side}", kind="printed", color="#9aa3ae", material=AL, infill="100 %",
+              orientation="flat, pad up",
+              notes=f"{lm + 4:g} x {hm + 4:g} x {tb:g} plate, pivot pad, 3 x M3 tapped; adjusted from outside with the cover on")
+    prism_z(bk, poly(lm / 2 + 2, -tm - tb, -tm), za - hm / 2 - 2, za + hm / 2 + 2)
+    S.cut(poly(lm / 2 + 3, b_in, 0.5), hm / 2 + 3)
+    pull = [(0.0, za + hm / 2 - 6), (-lm / 2 + 4, za - hm / 2 + 6), (lm / 2 - 4, za - hm / 2 + 6)]
+    for k, (a, z) in enumerate(pull):
+        q = F + d * a
+        po = q + n * b_out
+        S.hole_h([*(q + n * (b_out - 1)), z], [n[0], n[1], 0], CLR[3], tw + 2, z)
+        if k == 0:     # pivot pad, integral with the backer, touching the wall
+            pp = q + n * (-tm - tb)
+            bk.cyl([pp[0], pp[1], z], [-n[0], -n[1], 0], 6.0, gap)
+        bk.hole([*(q + n * (-tm - 1.0)), z], [-n[0], -n[1], 0], TAP[3], tb - 1.0 + (gap if k == 0 else 0) + EPS)
+        K.screw("mirror_screws", [po[0], po[1], z], [n[0], n[1], 0], 3, 16)
+        if k:          # push set screw beside each lower pull screw
+            zs_ = z + 8.0
+            S.T.thru([*(q + n * (b_out - 1)), zs_], [n[0], n[1], 0], TAP[3], tw + 2)
+            K.setscrew("mirror_screws", [*(q + n * (b_out - 0.5)), zs_], [n[0], n[1], 0], 3, tw + 0.5 + gap)
+    return [(g.name, g, I, "optics"), (bk.name, bk, I, "mech")], (F, n, d, b_out)
 
 
-# -------------------------------------------------------------------------------------------
-# L-brackets: stop, sensor, source
-# -------------------------------------------------------------------------------------------
-def l_bracket(L: Lay2, name, xc, y_face, toward, half_w, z_top, foot_len, hole_d=6.0, notes=""):
-    """Upright plate normal to the arm (y) with its working face at y_face, facing `toward`
-    (-1: the face looks toward -y), and a foot on the base plate running away from the face."""
-    P = Part(name, kind="printed", color="#6b7380", material=AL, infill="PETG: 50 %",
-             orientation="on the foot", notes=notes)
-    t = 6.0
-    ya, yb = sorted((y_face, y_face - toward * t))
-    P.box([xc - half_w, ya, L.zp1], [xc + half_w, yb, z_top])
-    yf = y_face - toward * t
-    fa, fb = sorted((yf, yf - toward * foot_len))
-    P.box([xc - half_w, fa, L.zp1], [xc + half_w, fb, L.zp1 + 6.0])
-    if hole_d:
-        P.thru([xc, ya - 1, L.za], [0, 1, 0], hole_d, t + 2)
-    P.foot_y = (fa, fb)
-    return P
+def cover_screws(L: Lay2, S: Shell, K: Kit, pts, dowels):
+    """M3 from the cover top: counterbore to za + 12, thread 8 into the tray. Dowels across the split."""
+    za = L.za
+    for x, y in pts:
+        S.C.hole([x, y, L.zc1 + EPS], [0, 0, -1], 6.5, L.zc1 - za - 12.0 + EPS)
+        S.C.thru([x, y, za + 12.0 + EPS], [0, 0, -1], CLR[3], 12.0 + 2 * EPS)
+        S.T.hole([x, y, za + EPS], [0, 0, -1], TAP[3], 10.0)
+        K.screw("cover_screws", [x, y, za + 12.0], [0, 0, -1], 3, 20)
+    for x, y in dowels:
+        S.C.hole([x, y, za - EPS], [0, 0, 1], 4.05, 6.5)
+        S.T.hole([x, y, za + EPS], [0, 0, -1], 4.05, 6.5)
+        K.pin([x, y, za], 4.0, 12.0)
 
 
-def plate_slot(P: Part, L: Lay2, x, y, along, travel, d=4.5):
-    """Through slot in a base plate for an M4 screw, length 2 travel along `along` ('x'|'y')."""
-    p0 = (x - travel, y) if along == "x" else (x, y - travel)
-    p1 = (x + travel, y) if along == "x" else (x, y + travel)
-    P.slot([0, 0, L.zp0 - EPS], [1, 0, 0], [0, 1, 0], p0, p1, d, L.zp1 - L.zp0 + 2 * EPS)
+def bay_foot(L: Lay2, S: Shell, K: Kit, P: Part, xc, y0, y1, z_floor, travel_y, slot_w):
+    """Foot slots on a carrier (2 x M4 + ISO 7089 washers into the tray floor)."""
+    ym = (y0 + y1) / 2
+    for dx in (-12.0, 12.0):
+        P.slot([0, 0, z_floor - EPS], [1, 0, 0], [0, 1, 0], (xc + dx, ym - travel_y), (xc + dx, ym + travel_y),
+               slot_w, 6.0 + 2 * EPS)
+        S.T.hole([xc + dx, ym, z_floor + EPS], [0, 0, -1], TAP[4], 6.0)
+        K.screw("carrier_screws", [xc + dx, ym, z_floor + 6.0], [0, 0, -1], 4, 12, washer="iso7089_m4")
+
+
+def foil_screws(K: Kit, P: Part, pts, y_face, u):
+    """M2.5 + DIN 9021 washers through 6 mm foil holes into a face at y_face (u: screw direction)."""
+    for x, z in pts:
+        P.hole([x, y_face - u * EPS, z], [0, u, 0], TAP[2.5], 7.0)
+        K.screw("foil_screws", [x, y_face - u * 0.12, z], [0, u, 0], 2.5, 6, washer="din9021_m2.5")
 
 
 # -------------------------------------------------------------------------------------------
 # modules
 # -------------------------------------------------------------------------------------------
+Y1 = 23.0          # half width of the beam-line part (lens pockets +-8.15, M3 counterbores at +-15.6)
+X2 = 30.0          # half width of the arm (bays +-22, M3 counterbores at +-26)
+CH_Y = 4.0         # beam channel half width in Z_m: rays use +-0.4 mm (docs/optics/strip-lenses.md)
+CH_ARM = 3.0
+TAB_Z = 10.0
+TB = 6.0           # mirror backer thickness
+B_OUT = -(3.0 + TB + 1.5 + 10.0)   # outer 45 deg face: mirror 3 + backer + gap 1.5 + wall 10
+FOIL_Z = (-24.0, 20.0)
+FOIL_SCREW_Z = -18.5
+
+
 def modules(L: Lay2):
-    """[(name, Part, M_local, group)] for both modules."""
+    """[(name, Part, M_local, group)] for both modules; L.kits holds the fastener counts."""
     out = []
     I = mat()
-    za, pc = L.za, L.pc
-    wg = L.win
-    # ---------------- receiver -------------------------------------------------------------
-    x0, x1 = L.xw, L.L1[1][2] + 3.0
-    ztop = za + L.D75 / 2 + pc + 7.0
-    wz = wg[1]
-    els = L.L1
-    halves = {}
-    for sd in "ab":
-        P = clamshell(L, "tls2v2_rx_front", sd, x0, x1, els, L.D75, L.w75, L.bore75 / 2, ztop,
-                      win=(L.xw + 2.0, wg[2], wg[0], wz), baffle=(x0, x0 + 2.0, L.tr["baffle_slit_mm"]))
-        halves[sd] = P
-        out.append((P.name, P, I, "rx"))
-    rxT = halves["a"].T
-    for k, el in enumerate(els):
+    za, pc, ch = L.za, L.pc, L.ch
+    hw, wz, wt = L.win
+    zfl = -16.0                                        # bay floors
+    L.kits = {}
+    # ======================= receiver =====================================================
+    sf, ys = L.sf_rx, L.y_stop
+    F, n, d = mirror_frame(L, "rx")
+    yg = L.y_pix - 1.0                                 # sensor package front
+    ybf = yg + 3.4                                     # board front
+    so = 3.0
+    yu = ybf + 1.6 + so                                # carrier upright front
+    foot = 22.0
+    y_end = yu + 6.0 + foot + L.tr["sensor_focus"] + 1.0 + 4.0
+    yb0 = yg - L.tr["sensor_focus"] - 1.5
+    c1, c2 = chamfer_pts(F, n, B_OUT, Y1, sf + X2)
+    tab = rect(L.xw + 20.0, sf - X2, Y1, 62.0)
+    ot = [(L.xw, -Y1), c1, c2, (sf + X2, y_end), (sf - X2, y_end), (sf - X2, 62.0), (L.xw + 20.0, 62.0),
+          (L.xw + 20.0, Y1), (L.xw, Y1)]
+    oc = [(L.xw, -Y1), c1, c2, (sf + X2, y_end), (sf - X2, y_end), (sf - X2, Y1), (L.xw, Y1)]
+    S = Shell(L, "rx", ot, oc, tab,
+              "receiver tray: one setup from the top (pockets, channel, bays), 2nd setup: 45 deg face holes "
+              "(mirror screws); bolts to the saddle bracket through the low tab (2 x M5)",
+              "receiver cover: mirror image of the tray pockets, milled from the parting face; 11 x M3 + 2 dowels")
+    K = Kit("rx")
+    fr = front(F, n)
+    # beam line: slot baffle, window, channel, L1 pockets
+    S.cut(rect(L.xw - EPS, L.xw + 2.0, -L.tr["baffle_slit_mm"] / 2, L.tr["baffle_slit_mm"] / 2), ch)
+    S.cut(rect(L.xw + 2.0 - pc, L.xw + 2.0 + wt + pc, -wz / 2 - pc, wz / 2 + pc), hw / 2 + pc)
+    S.cut(fr(rect(L.xw + 2.0 + wt, sf + 8.0, -CH_Y, CH_Y)), ch)
+    for el in L.L1:
+        a, b = box_x(el, pc)
+        S.cut(rect(a, b, -L.w75 / 2 - pc, L.w75 / 2 + pc), L.D75 / 2 + pc)
+    # arm: channel to the stop rib, rib aperture 6 x 6, foil bay, image channel, L2 pockets, sensor bay
+    S.cut(fr(rect(sf - CH_ARM, sf + CH_ARM, -10.0, ys - 6.06)), ch)
+    S.cut(rect(sf - CH_ARM, sf + CH_ARM, ys - 6.06 - EPS, ys - 0.06 + EPS), 3.0)
+    S.cut(rect(sf - 21.0, sf + 21.0, ys - 0.06, ys + 8.0), 25.0)
+    S.cut(rect(sf - CH_ARM, sf + CH_ARM, ys + 8.0 - EPS, yb0 + EPS), 15.5)
+    l2 = [(e[0] - sf, e[1], e[2] - sf, e[3]) for e in L.L2]
+    for el in l2:
+        a, b = box_x(el, pc)
+        S.cut(rect(sf - L.w40 / 2 - pc, sf + L.w40 / 2 + pc, a, b), L.D40 / 2 + pc)
+    S.cut(rect(sf - 22.0, sf + 22.0, yb0, y_end - 4.0), za - zfl, 41.0)
+    S.cut(rect(sf - 8.0, sf + 8.0, y_end - 4.0 - EPS, y_end + EPS), za - 2.0, 0)      # sensor cable exit
+    # glass
+    for k, el in enumerate(L.L1):
         out.append((f"tls2v2_L1_{'ab'[k]}", strip_lens(f"tls2v2_L1_{'ab'[k]}", el, L.D75, L.w75, "K9 PCX D75 f200"),
                     mat(None, (0, 0, za)), "optics"))
-    W = Part("tls2v2_window_rx", kind="bought", color="#cfe8f0", opacity=0.35, material=f"float glass {wg[0]:g} x {wg[1]:g} x {wg[2]:g}")
-    W.box([L.xw + 2.0, -wg[1] / 2, za - wg[0] / 2], [L.xw + 2.0 + wg[2], wg[1] / 2, za + wg[0] / 2])
-    out.append((W.name, W, I, "optics"))
-    g, bk, mb = mirror_parts(L, "rx")
-    out += [(g.name, g, I, "optics"), (bk.name, bk, I, "rx"), (mb.name, mb, I, "rx")]
-    # L2 holder on the arm (holder frame: path coordinate = arm y)
-    l2 = [(e[0] - L.sf_rx, e[1], e[2] - L.sf_rx, e[3]) for e in L.L2]
-    a0, a1 = l2[0][0] - 4.0, l2[1][2] + 4.0
-    z2 = za + L.D40 / 2 + pc + 6.0
-    l2h = {}
-    for sd in "ab":
-        P = clamshell(L, "tls2v2_rx_l2", sd, a0, a1, l2, L.D40, L.w40, L.bore40 / 2, z2, arm=True)
-        l2h[sd] = P
-        out.append((P.name, P, rot_arm(L), "rx"))
     for k, el in enumerate(l2):
         out.append((f"tls2v2_L2_{'ab'[k]}", strip_lens(f"tls2v2_L2_{'ab'[k]}", el, L.D40, L.w40, "K9 PCX D40 f80"),
                     rot_arm(L) @ np.vstack([mat(None, (0, 0, za)), [0, 0, 0, 1]]), "optics"))
-    # stop: L-bracket (face at y_stop - 0.06 toward +y) + foil + clamp with 8 mm holes
-    xr = L.sf_rx
-    ys = L.y_stop
-    sb = l_bracket(L, "tls2v2_stop_bracket", xr, ys - 0.06, +1, 20.0, za + 24.0, 18.0,
-                   notes="upright + foot; foot slots in the plate give +-3 axial, the clamp's 8 mm holes +-2.3 X/Z")
-    for zz in (za - 16.0, za + 16.0):
-        sb.hole([xr + 13.0, ys - 0.06, zz], [0, -1, 0], 2.5, 5.0)
-    out.append((sb.name, sb, I, "rx"))
-    foil = Part("tls2v2_stop_foil", kind="bought", color="#b8bcc2", material="0.12 mm stainless stencil, 0.6 mm square stop")
-    foil.box([xr - 19.0, ys - 0.06, za - 20.0], [xr + 19.0, ys + 0.06, za + 20.0])
-    foil.box([xr - 0.3, ys - 1, za - 0.3], [xr + 0.3, ys + 1, za + 0.3], op="cut")
+    W = Part("tls2v2_window_rx", kind="bought", color="#cfe8f0", opacity=0.35,
+             material=f"float glass {hw:g} x {wz:g} x {wt:g}, bonded in its pocket")
+    W.box([L.xw + 2.0, -wz / 2, za - hw / 2], [L.xw + 2.0 + wt, wz / 2, za + hw / 2])
+    out.append((W.name, W, I, "optics"))
+    fparts, _ = fold(L, S, K, "rx", I)
+    out += fparts
+    # stop foil on the rib face (+y), 2 x M2.5 in 6 mm holes: +-1.75 X/Z
+    foil = Part("tls2v2_stop_foil", kind="bought", color="#b8bcc2", material="0.12 mm stainless stencil, 0.6 mm square stop, 2 x 6 mm holes")
+    foil.box([sf - 19.0, ys - 0.06, za + FOIL_Z[0]], [sf + 19.0, ys + 0.06, za + FOIL_Z[1]])
+    foil.box([sf - 0.3, ys - 1, za - 0.3], [sf + 0.3, ys + 1, za + 0.3], op="cut")
+    fp = [(sf - 13.0, za + FOIL_SCREW_Z), (sf + 13.0, za + FOIL_SCREW_Z)]
+    for x, z in fp:
+        foil.thru([x, ys - 1, z], [0, 1, 0], 6.0, 2.0)
     out.append((foil.name, foil, I, "optics"))
-    cl = Part("tls2v2_stop_clamp", kind="printed", color="#8e98a5", material=AL, infill="100 %", orientation="flat",
-              notes="3 mm plate, 6 mm aperture, 2 x 8 mm holes for M3 + washers (X/Z travel)")
-    cl.box([xr - 19.0, ys + 0.06, za - 22.0], [xr + 19.0, ys + 3.06, za + 22.0])
-    cl.thru([xr, ys, za], [0, 1, 0], 6.0, 4.0)
-    for zz in (za - 16.0, za + 16.0):
-        cl.thru([xr + 13.0, ys, zz], [0, 1, 0], 8.0, 4.0)
-    out.append((cl.name, cl, I, "rx"))
-    # sensor: board on 4 standoffs on an upright, foot for focus
-    yg = L.y_pix - 1.0
-    ybf = yg + 3.4
-    so = 3.0
-    sen = l_bracket(L, "tls2v2_sensor_bracket", xr, ybf + 1.6 + so, -1, 22.0, za + 40.0, 22.0, hole_d=None,
-                    notes="upright with 4 standoffs; board holes 4.5 mm give +-0.55 mm and +-1 deg roll; "
-                          "foot slots +-5 mm focus and +-1.5 mm X")
-    yu = ybf + 1.6 + so
+    foil_screws(K, S.T, fp, ys - 0.06, -1)
+    # sensor carrier: upright + standoffs + foot
+    sc = Part("tls2v2_sensor_carrier", kind="printed", color="#7b8492", material=AL, infill="PETG: 60 %",
+              orientation="on the foot",
+              notes=f"upright, 4 standoffs (M2.5), foot with 2 slots: focus +-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; "
+                    "roll on the board's own holes")
+    sc.box([sf - 19.0, yu, zfl], [sf + 19.0, yu + 6.0, za + 39.0])
+    sc.box([sf - 19.0, yu + 6.0 - EPS, zfl], [sf + 19.0, yu + 6.0 + foot, zfl + 6.0])
+    bd = Part("tls2v2_sensor_board", kind="bought", color="#1f6f43",
+              material="TCD1304 board 75 x 35 x 1.6 (pixel line vertical), CDIP-22")
+    bd.box([sf - 17.5, ybf, za - 37.5], [sf + 17.5, ybf + 1.6, za + 37.5])
+    bd.box([sf - 5.1, yg, za - 20.8], [sf + 5.1, ybf + EPS, za + 20.8])
     for dz_ in (-34.5, 34.5):
         for dx_ in (-14.5, 14.5):
-            sen.cyl([xr + dx_, yu + EPS, za + dz_], [0, -1, 0], 6.0, so + EPS)
-            sen.hole([xr + dx_, ybf + 1.6, za + dz_], [0, 1, 0], 2.5, so + 5.0)
-    out.append((sen.name, sen, I, "rx"))
-    sb_ = Part("tls2v2_sensor_board", kind="bought", color="#1f6f43",
-               material="TCD1304 board 75 x 35 x 1.6 (pixel line vertical), CDIP-22")
-    sb_.box([xr - 17.5, ybf, za - 37.5], [xr + 17.5, ybf + 1.6, za + 37.5])
-    sb_.box([xr - 5.1, yg, za - 20.8], [xr + 5.1, ybf, za + 20.8])
-    out.append((sb_.name, sb_, I, "optics"))
-    # base plate
-    mb_pts = mb.mount_pts
-    xr0, xr1 = L.xw, xr + 26.0
-    yr0 = -28.0
-    y_end = sen.foot_y[1] + 3.0
-    aw = 24.0
-    poly = [(xr0, yr0), (xr1, yr0), (xr1, 62.0), (xr + aw, 62.0), (xr + aw, y_end), (xr - aw, y_end),
-            (xr - aw, 62.0), (xr0, 62.0)]
-    pl = Part("tls2v2_rx_plate", kind="printed", color="#2f343c", material="aluminium 6082 plate 10 mm / PETG",
-              infill="PETG: 4 walls, 30 %", orientation="flat",
-              notes="2D: outline, slots and holes from the top; bracket bolts M5")
-    prism_z(pl, poly, L.zp0, L.zp1)
-    hx = halves["a"].mount_x
-    for x in hx:
-        for sd, sg in (("a", -1), ("b", 1)):
-            plate_slot(pl, L, x, sg * rxT / 2, "x", L.tr["holder_axial"])
-    for x in l2h["a"].mount_x:          # holder x -> arm y
-        for sg in (-1, 1):
-            plate_slot(pl, L, xr - sg * l2h["a"].T / 2, x, "y", L.tr["holder_axial"])
-    for p in mb_pts:
-        pl.thru([p[0], p[1], L.zp0 - EPS], [0, 0, 1], 4.5, 12.0)
-    fy = sb.foot_y
-    for dx_ in (-12.0, 12.0):
-        plate_slot(pl, L, xr + dx_, (fy[0] + fy[1]) / 2, "y", L.tr["stop_axial"])
-    fy = sen.foot_y
-    for dx_ in (-12.0, 12.0):
-        pl.slot([0, 0, L.zp0 - EPS], [1, 0, 0], [0, 1, 0],
-                (xr + dx_, (fy[0] + fy[1]) / 2 - L.tr["sensor_focus"]),
-                (xr + dx_, (fy[0] + fy[1]) / 2 + L.tr["sensor_focus"]), 4.5 + 2 * L.tr["sensor_x"], 12.0)
-    for yw in (92.0, 104.0):
-        pl.thru([103.0, yw - L.zb_rest, L.zp0 - EPS], [0, 0, 1], 5.5, 12.0)
-    out.append((pl.name, pl, I, "rx"))
-    # ---------------- illuminator ----------------------------------------------------------
-    xt = L.sf_tx
-    c0, c1 = L.COL[0][0] - 3.0, -L.xw                 # -91 .. -60
-    th = {}
-    for sd in "ab":
-        P = clamshell(L, "tls2v2_tx_front", sd, c0, c1, L.COL, L.D75, L.w75, L.bore75 / 2, ztop,
-                      win=(-L.xw - 2.0, wg[2], wg[0], wz), baffle=(c1 - 2.0, c1, L.tr["baffle_slit_mm"]))
-        th[sd] = P
-        out.append((P.name, P, I, "tx"))
-    txT = th["a"].T
+            sc.cyl([sf + dx_, yu + EPS, za + dz_], [0, -1, 0], 6.0, so + EPS)
+            sc.hole([sf + dx_, ybf + 1.6, za + dz_], [0, 1, 0], TAP[2.5], so + 5.0)
+            bd.thru([sf + dx_, ybf - 1, za + dz_], [0, 1, 0], 3.2, 4.0)
+            K.screw("board_screws", [sf + dx_, ybf, za + dz_], [0, 1, 0], 2.5, 8)
+    bay_foot(L, S, K, sc, sf, yu + 6.0, yu + 6.0 + foot, zfl, L.tr["sensor_focus"], 4.5 + 2 * L.tr["sensor_x"])
+    out += [(sc.name, sc, I, "mech"), (bd.name, bd, I, "optics")]
+    cover_screws(L, S, K, [(70.0, -15.6), (70.0, 15.6), (110.0, -15.6), (110.0, 15.6),
+                           (sf - 26.0, 40.0), (sf + 26.0, 40.0), (sf - 26.0, 110.0), (sf + 26.0, 110.0),
+                           (sf - 26.0, 185.0), (sf + 26.0, 185.0), tuple(F + d * 10.0 + n * -15.5)],
+                 [(84.0, -15.6), (sf + 26.0, 150.0)])
+    L.rx_bolts = [(88.0, 40.0), (99.0, 54.0)]
+    for x, y in L.rx_bolts:
+        S.T.thru([x, y, L.zt0 - 1], [0, 0, 1], CLR[5], TAB_Z + 2)
+        K.screw("bracket_bolts", [x, y, L.zt0 + TAB_Z], [0, 0, -1], 5, 20, washer="iso7089_m5")
+    out += [(S.T.name, S.T, I, "mech"), (S.C.name, S.C, I, "mech")] + K.out(I)
+    L.kits["rx"] = K.count
+    # ======================= illuminator ==================================================
+    xt, ya = L.sf_tx, L.y_srcA
+    F, n, d = mirror_frame(L, "tx")
+    yb0 = ya - foot - L.tr["source_focus"] - 1.0
+    ye = ya + 16.0
+    y_end = ye + 4.0
+    c1, c2 = chamfer_pts(F, n, B_OUT, Y1, xt - X2)
+    tab = rect(xt + X2, -L.xw, Y1, 62.0)
+    ot = [(-L.xw, -Y1), c1, c2, (xt - X2, y_end), (xt + X2, y_end), (xt + X2, 62.0), (-L.xw, 62.0)]
+    oc = [(-L.xw, -Y1), c1, c2, (xt - X2, y_end), (xt + X2, y_end), (xt + X2, Y1), (-L.xw, Y1)]
+    S = Shell(L, "tx", ot, oc, tab,
+              "illuminator tray: as the receiver tray; heatsink opening in the end wall",
+              "illuminator cover: mirror image of the tray pockets; 9 x M3 + 2 dowels")
+    K = Kit("tx")
+    fr = front(F, n)
+    S.cut(rect(-L.xw - 2.0, -L.xw + EPS, -L.tr["baffle_slit_mm"] / 2, L.tr["baffle_slit_mm"] / 2), ch)
+    S.cut(rect(-L.xw - 2.0 - wt - pc, -L.xw - 2.0 + pc, -wz / 2 - pc, wz / 2 + pc), hw / 2 + pc)
+    S.cut(fr(rect(xt - 8.0, -L.xw - 2.0 - wt, -CH_Y, CH_Y)), ch)
+    for el in L.COL:
+        a, b = box_x(el, pc)
+        S.cut(rect(a, b, -L.w75 / 2 - pc, L.w75 / 2 + pc), L.D75 / 2 + pc)
+    S.cut(fr(rect(xt - CH_Y, xt + CH_Y, -10.0, yb0 + EPS)), ch)
+    S.cut(rect(xt - 22.0, xt + 22.0, yb0, ye), za - zfl, 26.0)
+    S.cut(rect(xt - 21.0, xt + 21.0, ye - EPS, y_end + EPS), 21.0)                       # heatsink opening
     for k, el in enumerate(L.COL):
         out.append((f"tls2v2_col_{'ab'[k]}", strip_lens(f"tls2v2_col_{'ab'[k]}", el, L.D75, L.w75, "K9 biconvex D75 f200"),
                     mat(None, (0, 0, za)), "optics"))
-    W = Part("tls2v2_window_tx", kind="bought", color="#cfe8f0", opacity=0.35, material=f"float glass {wg[0]:g} x {wg[1]:g} x {wg[2]:g}")
-    W.box([-L.xw - 2.0 - wg[2], -wg[1] / 2, za - wg[0] / 2], [-L.xw - 2.0, wg[1] / 2, za + wg[0] / 2])
+    W = Part("tls2v2_window_tx", kind="bought", color="#cfe8f0", opacity=0.35,
+             material=f"float glass {hw:g} x {wz:g} x {wt:g}, bonded in its pocket")
+    W.box([-L.xw - 2.0 - wt, -wz / 2, za - hw / 2], [-L.xw - 2.0, wz / 2, za + hw / 2])
     out.append((W.name, W, I, "optics"))
-    g, bk, mbt = mirror_parts(L, "tx")
-    out += [(g.name, g, I, "optics"), (bk.name, bk, I, "tx"), (mbt.name, mbt, I, "tx")]
-    # source: slit foil on the upright's -y face, diffuser + LED in a back pocket, heatsink on the back
-    ya = L.y_srcA
-    src = l_bracket(L, "tls2v2_source_bracket", xt, ya + 0.06, -1, 20.0, za + 24.0, 22.0, hole_d=22.0,
-                    notes="upright 6 mm + 10 mm boss with the diffuser/LED pocket; foot slots +-5 focus; "
-                          "slit clamp 8 mm holes +-2.3 X/Z")
-    yb = ya + 0.06 + 6.0
-    src.box([xt - 20.0, yb - EPS, za - 20.0], [xt + 20.0, yb + 4.0, za + 20.0])
-    src.box([xt - 16.2, ya + 5.0, za - 16.2], [xt + 16.2, yb + 4.0 + EPS, za + 16.2], op="cut")
-    for zz in (za - 16.0, za + 16.0):
-        src.hole([xt + 13.0, ya + 0.06, zz], [0, 1, 0], 2.5, 5.0)
-    src.foot_y = (yb + 4.0, src.foot_y[1] + 4.0)
-    out.append((src.name, src, I, "tx"))
-    sf = Part("tls2v2_slit_foil", kind="bought", color="#b8bcc2",
-              material=f"0.12 mm stainless stencil, slit {L.src_ap:.2f} (radial) x 2.7 mm")
-    sf.box([xt - 19.0, ya - 0.06, za - 20.0], [xt + 19.0, ya + 0.06, za + 20.0])
-    sf.box([xt - 1.35, ya - 1, za - L.src_ap / 2], [xt + 1.35, ya + 1, za + L.src_ap / 2], op="cut")
-    out.append((sf.name, sf, I, "optics"))
-    sc_ = Part("tls2v2_slit_clamp", kind="printed", color="#8e98a5", material=AL, infill="100 %", orientation="flat",
-               notes="as the stop clamp")
-    sc_.box([xt - 19.0, ya - 3.06, za - 22.0], [xt + 19.0, ya - 0.06, za + 22.0])
-    sc_.thru([xt, ya - 4, za], [0, 1, 0], 6.0, 5.0)
-    for zz in (za - 16.0, za + 16.0):
-        sc_.thru([xt + 13.0, ya - 4, zz], [0, 1, 0], 8.0, 5.0)
-    out.append((sc_.name, sc_, I, "tx"))
+    fparts, _ = fold(L, S, K, "tx", I)
+    out += fparts
+    # slit carrier: 10 mm upright (Ø22 aperture, diffuser + LED pocket at the back), foot toward the fold
+    sl = Part("tls2v2_slit_carrier", kind="printed", color="#7b8492", material=AL, infill="PETG: 60 %",
+              orientation="on the foot",
+              notes=f"slit foil on the front face (2 x M2.5 in 6 mm holes: +-1.75 X/Z), diffuser + LED star in the back "
+                    f"pocket, heatsink on thermal tape; foot slots: focus +-{L.tr['source_focus']:g}")
+    sl.box([xt - 20.5, ya + 0.06, zfl], [xt + 20.5, ya + 10.06, za + 24.0])
+    sl.box([xt - 20.5, ya - foot, zfl], [xt + 20.5, ya + 0.06 + EPS, zfl + 6.0])
+    sl.thru([xt, ya - 1, za], [0, 1, 0], 22.0, 7.0)
+    sl.box([xt - 16.2, ya + 5.0, za - 16.2], [xt + 16.2, ya + 10.06 + EPS, za + 16.2], op="cut")
+    sf_ = Part("tls2v2_slit_foil", kind="bought", color="#b8bcc2",
+               material=f"0.12 mm stainless stencil, slit {L.src_ap:.2f} (radial) x 2.7 mm, 2 x 6 mm holes")
+    sf_.box([xt - 19.0, ya - 0.06, za + FOIL_Z[0]], [xt + 19.0, ya + 0.06, za + FOIL_Z[1]])
+    sf_.box([xt - 1.35, ya - 1, za - L.src_ap / 2], [xt + 1.35, ya + 1, za + L.src_ap / 2], op="cut")
+    fp = [(xt - 13.0, za + FOIL_SCREW_Z), (xt + 13.0, za + FOIL_SCREW_Z)]
+    for x, z in fp:
+        sf_.thru([x, ya - 1, z], [0, 1, 0], 6.0, 2.0)
+    foil_screws(K, sl, fp, ya + 0.06, 1)
     df = Part("tls2v2_diffuser", kind="bought", color="#f4f4f4", opacity=0.6, material="opal diffuser 32 x 32 x 2")
     df.box([xt - 16, ya + 5.0, za - 16], [xt + 16, ya + 7.0, za + 16])
-    out.append((df.name, df, I, "optics"))
-    led = Part("tls2v2_led_heatsink", kind="bought", color="#555b63", material="LED on 20 mm star + 40 x 40 x 20 heatsink")
-    led.cyl([xt, yb + 4.0 - 1.6, za], [0, 1, 0], 20.0, 1.6)
-    led.box([xt - 20, yb + 4.0, za - 20], [xt + 20, yb + 24.0, za + 20])
-    out.append((led.name, led, I, "optics"))
-    tx0 = xt - 26.0
-    ty_end = src.foot_y[1] + 3.0
-    poly = [(tx0, yr0), (-L.xw, yr0), (-L.xw, 62.0), (xt + 22.0, 62.0), (xt + 22.0, ty_end), (xt - 22.0, ty_end),
-            (xt - 22.0, 62.0), (tx0, 62.0)]
-    tp = Part("tls2v2_tx_plate", kind="printed", color="#2f343c", material="aluminium 6082 plate 10 mm / PETG",
-              infill="PETG: 4 walls, 30 %", orientation="flat", notes="2D: outline, slots and holes from the top")
-    prism_z(tp, poly, L.zp0, L.zp1)
-    for x in th["a"].mount_x:
-        for sg in (-1, 1):
-            plate_slot(tp, L, x, sg * txT / 2, "x", L.tr["holder_axial"])
-    for p in mbt.mount_pts:
-        tp.thru([p[0], p[1], L.zp0 - EPS], [0, 0, 1], 4.5, 12.0)
-    fy = src.foot_y
-    for dx_ in (-12.0, 12.0):
-        plate_slot(tp, L, xt + dx_, (fy[0] + fy[1]) / 2, "y", L.tr["source_focus"])
-    for yw in (92.0, 104.0):
-        tp.thru([-103.0, yw - L.zb_rest, L.zp0 - EPS], [0, 0, 1], 5.5, 12.0)
-    out.append((tp.name, tp, I, "tx"))
+    led = Part("tls2v2_led_heatsink", kind="bought", color="#555b63",
+               material="LED on 20 mm star + 40 x 40 x 20 heatsink (thermal tape); leads out through the end-wall opening")
+    led.cyl([xt, ya + 10.06 - 1.6, za], [0, 1, 0], 20.0, 1.6 + EPS)
+    led.box([xt - 20, ya + 10.06, za - 20], [xt + 20, ya + 30.06, za + 20])
+    bay_foot(L, S, K, sl, xt, ya - foot, ya, zfl, L.tr["source_focus"], 4.5)
+    out += [(sl.name, sl, I, "mech"), (sf_.name, sf_, I, "optics"), (df.name, df, I, "optics"), (led.name, led, I, "optics")]
+    cover_screws(L, S, K, [(-70.0, -15.6), (-70.0, 15.6), (-92.0, -15.6), (-92.0, 15.6),
+                           (xt - 26.0, 35.0), (xt + 26.0, 35.0), (xt - 26.0, 75.0), (xt + 26.0, 75.0),
+                           tuple(F + d * 10.0 + n * -15.5)],
+                 [(-81.0, -15.6), (xt + 26.0, 88.0)])
+    L.tx_bolts = [(-66.0, 40.0), (-66.0, 54.0)]
+    for x, y in L.tx_bolts:
+        S.T.thru([x, y, L.zt0 - 1], [0, 0, 1], CLR[5], TAB_Z + 2)
+        K.screw("bracket_bolts", [x, y, L.zt0 + TAB_Z], [0, 0, -1], 5, 20, washer="iso7089_m5")
+    out += [(S.T.name, S.T, I, "mech"), (S.C.name, S.C, I, "mech")] + K.out(I)
+    L.kits["tx"] = K.count
     return out
+
 
 
 def beams(L: Lay2):
@@ -411,10 +482,12 @@ def beams(L: Lay2):
     s_c = (L.COL[0][2] + L.COL[1][0]) / 2
     t_c = s_c - L.s_src
 
+    dmax = 2 * L.ch - 1.0          # the channel (+-31.5) is the tx field stop; field needs +-30.25
+
     def dtx(s):
-        return L.src_ap + (L.CA75 - L.src_ap) * (s - L.s_src) / t_c
+        return min(dmax, L.src_ap + (L.CA75 - L.src_ap) * (s - L.s_src) / t_c)
     ft, fr = L.sf_tx, L.sf_rx
-    w = L.w75 / 2 - 0.5
+    w = 1.25                      # drawn sheet +-1.25 in Z_m; traced rays use +-0.4 (strip-lenses study)
     p = mk("tx_arm")
     p.cone([ft, L.y_srcA, za], [0, -1, 0], L.src_ap, dtx(ft + 20), L.y_srcA + 20)
     cut_behind(p, "tx")
@@ -422,12 +495,12 @@ def beams(L: Lay2):
     slab(p, "x", w)
     out.append(p)
     p = mk("tx_line")
-    p.cone([ft - 20, 0, za], [1, 0, 0], dtx(ft - 20), L.CA75, s_c - (ft - 20))
+    p.cone([ft - 20, 0, za], [1, 0, 0], dtx(ft - 20), dmax, s_c - (ft - 20))
     cut_behind(p, "tx")
     slab(p, "y", w)
     out.append(p)
     p = mk("object")
-    p.box([s_c, -w, za - L.CA75 / 2], [L.L1[0][0], w, za + L.CA75 / 2])
+    p.box([s_c, -w, za - dmax / 2], [L.L1[0][0], w, za + dmax / 2])
     out.append(p)
     fld = L.field[1] - L.field[0]
     s1 = (L.L1[0][2] + L.L1[1][0]) / 2
@@ -438,20 +511,20 @@ def beams(L: Lay2):
     p = mk("rx_line")
     p.cone([L.L1[1][2], 0, za], [1, 0, 0], drx(L.L1[1][2]), drx(fr + 25), fr + 25 - L.L1[1][2])
     cut_behind(p, "rx")
-    slab(p, "y", 1.5)
+    slab(p, "y", w)
     out.append(p)
     p = mk("rx_arm")
     p.cone([fr, -25, za], [0, 1, 0], drx(fr - 25), dst, L.y_stop + 25)
     cut_behind(p, "rx")
     p._xc = fr
-    slab(p, "x", 1.5)
+    slab(p, "x", w)
     out.append(p)
     d2 = fld * abs(L.m) + 1.0
     l2a, l2b = L.L2[0][0] - fr, L.L2[1][2] - fr
     p = mk("rx_l2")
     p.cone([fr, L.y_stop, za], [0, 1, 0], dst, d2, l2a - L.y_stop)
     p._xc = fr
-    slab(p, "x", 1.5)
+    slab(p, "x", w)
     out.append(p)
     p = mk("rx_image")
     p.box([fr - 1.0, l2b, za - d2 / 2], [fr + 1.0, L.y_pix - 1.0 - 0.01, za + d2 / 2])
@@ -473,23 +546,30 @@ def run(render=True):
     zb = V(L.p["beam_plane_rest_z_mm"])
     L.zb_rest = zb
     zs = V(L.q["chuck_scan_z_mm"])
+    L.sweep = [zs] + [float(z) for z in range(0, int(V(L.q["sweep_z_max_mm"])) + 1, 40)]
     H = modules(L)
     B = beams(L)
     LT = [x for x in t1.lathe(L) if x[0] != "lathe_chuck125"]
     br = []
-    for s_, nm in ((1, "pos"), (-1, "neg")):
+    for s_, nm, bolts in ((1, "pos", L.rx_bolts), (-1, "neg", L.tx_bolts)):
         P = t1.bracket(L, s_)
         P.name = f"tls2v2_bracket_{nm}"
         P.cmds = []
         P._started = False
+        P.kind = "machined"
+        P.notes = "TLS-1 saddle bracket with a 12 mm top flange under the tray tab (2 x M5 tapped)"
         x0, x1 = sorted((s_ * 98.0, s_ * 108.0))
-        z_top = L.zp0
+        z_top = L.zt0
         P.box([x0, 35.0, -160.0], [x1, 110.0, -125.0])
         P.box([x0, 86.0, -125.0], [x1, 110.0, z_top])
         a0, a1 = sorted((s_ * 90.0, s_ * 98.0))
         P.box([a0, 40.0, -140.0], [a1, 75.0, -125.0])
-        for y in (92.0, 104.0):
-            P.hole([s_ * 103.0, y, z_top], [0, 0, -1], 4.2, 12.0)
+        f0, f1 = sorted((s_ * 62.0, s_ * 110.0)) if s_ > 0 else (-110.0, -60.0)
+        if s_ > 0:
+            f0 = 78.0
+        P.box([f0, 86.0, z_top - 12.0], [f1, 110.0, z_top])
+        for x, y in bolts:
+            P.hole([x, y + zb, z_top + EPS], [0, 0, -1], TAP[5], 12.0)
         br.append((P.name, P, "frame"))
     cmds, solids = [], []
     for n, P, M, g in H:
@@ -502,26 +582,30 @@ def run(render=True):
     for P in B:
         cmds += emit(P, P.name, t1.world(mat(), zb))
         beam_names.append(P.name)
-    lat_rest, lat_scan = [], []
-    dz = zb - zs
+    # The head rides on the carriage (owner, 2026-12-21): carriage, cross slide and head move
+    # together in Z; the bed, spindle, chuck, work and tailstock move relative to them.
+    lat_rest, lat_sweep = [], []
     for n, P, g in LT:
         cmds += emit(P, n)
         lat_rest.append(n)
-        if g in ("static", "spindle", "work", "tailstock"):
-            cmds += emit(P, n + "_scan", t1.shift(dz))
-            lat_scan.append(n + "_scan")
         if g == "cross_slide_x":
             for k, dx in (("m100", -100.0), ("p100", 100.0)):
                 cmds += emit(P, f"{n}_x{k}", t1.shift(0, dx))
                 lat_rest.append(f"{n}_x{k}")
+    for zp in L.sweep:
+        for n, P, g in LT:
+            if g in ("static", "spindle", "work", "tailstock"):
+                nm = f"{n}_Z{zp:+.0f}"
+                cmds += emit(P, nm, t1.shift(zb - zp))
+                lat_sweep.append(nm)
     q = [("solid_vs_solid", {"command": "inspect.interference", "params": {"bodies": solids}}),
          ("beam_vs_head", {"command": "inspect.interference", "params": {"bodies": beam_names, "against": solids}}),
          ("head_vs_lathe_rest", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_rest}}),
          ("beam_vs_lathe_rest", {"command": "inspect.interference",
                                  "params": {"bodies": beam_names, "against": [n for n in lat_rest if n != "work_d100"]}}),
-         ("head_vs_lathe_scan", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_scan}}),
+         ("head_vs_lathe_sweep", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_sweep}}),
          ("clearance_rest", {"command": "inspect.clearance", "params": {"bodies": solids, "against": lat_rest, "clearance": 15.0}}),
-         ("clearance_scan", {"command": "inspect.clearance", "params": {"bodies": solids, "against": lat_scan, "clearance": 15.0}}),
+         ("clearance_sweep", {"command": "inspect.clearance", "params": {"bodies": solids, "against": lat_sweep, "clearance": 15.0}}),
          ("measure", {"command": "inspect.measure", "params": {"bodies": solids}})]
     cmds.append({"command": "file.export", "params": {"format": "step", "path": os.path.join(CAD, "step", "tls2v2_head.step"),
                                                       "bodies": solids}})
@@ -573,14 +657,15 @@ def report(L, R, kind, H, br, zb, zs):
     rep["beam_contacts"] = bc
     rep["head_vs_lathe_rest"] = pairs(R["head_vs_lathe_rest"])
     rep["beam_vs_lathe_rest"] = pairs(R["beam_vs_lathe_rest"])
-    rep["head_vs_lathe_chuck_scan"] = pairs(R["head_vs_lathe_scan"])
+    rep["sweep_beam_plane_Z"] = L.sweep
+    rep["head_vs_lathe_sweep"] = pairs(R["head_vs_lathe_sweep"])
 
     def near(r):
         n = r.get("near", r.get("pairs", []))
         return sorted([dict(a=x.get("a"), b=x.get("b"), d=round(x.get("distance_mm", x.get("distance", 0)), 2)) for x in n],
                       key=lambda x: x["d"])[:12]
     rep["near_rest"] = near(R["clearance_rest"])
-    rep["near_scan"] = near(R["clearance_scan"])
+    rep["near_sweep"] = near(R["clearance_sweep"])
     info = {n: P for n, P, M, g in H}
     info.update({n: P for n, P, _ in br})
     meas = {b["name"]: b for b in R["measure"].get("bodies", [])}
@@ -598,6 +683,13 @@ def report(L, R, kind, H, br, zb, zs):
                                   note=f"printed/machined parts only; PETG {rho} g/cm3 x {ff} fill (assumed), aluminium 2.70 g/cm3")
     over = [n for n, b in rep["bodies"].items() if kind.get(n) == "printed" and b["size_mm"] and b["size_mm"][0] > L.bed]
     rep["parts_over_print_bed"] = over
+    made = sorted(n for n in rep["bodies"] if kind.get(n) in ("printed", "machined"))
+    rep["made_parts"] = made
+    hw = {}
+    for m_ in L.kits.values():
+        for k, v in m_.items():
+            hw[k] = hw.get(k, 0) + v
+    rep["hardware"] = dict(sorted(hw.items()))
     return rep
 
 
@@ -605,62 +697,84 @@ def write_md(L, rep, zb, zs):
     p = os.path.join(ROOT, "docs", "cad", "tls2v2.md")
     bad_beam = [b for b in rep["beam_contacts"] if not b["intended"]]
     m = rep["mass_g_estimate"]
+    tr = L.tr
     with open(p, "w") as f:
-        f.write("# TLS-2 v2 head: two machinable modules with strip lenses (CAD)\n\n"
+        f.write("# TLS-2 v2.1 head: two covered modules, tray + cover, strip lenses (CAD)\n\n"
                 "Generated by `python3 cad/gen/tls2v2.py` (do not edit). Status: **modelled only**; nothing machined, "
-                "printed or fitted. Optics: `cad/reports/tls2_layout.json` (ray-trace predictions); strip sizes checked "
-                "by the optics study `docs/optics/strip-lenses.md`. Issue #32.\n\n"
-                "![modules on the ModuLathe, chuck-scan pose](../figures/cad/tls2v2_lathe_scan.png)\n\n"
-                "![top view with the chief ray (red) through both folds](../figures/cad/tls2v2_top.png)\n\n")
+                "printed or fitted. Optics: `cad/reports/tls2_layout.json` (ray-trace predictions); strip sizes from "
+                "`docs/optics/strip-lenses.md`. Issues #32 (v2) and #36 (v2.1: fewer parts, covered, fully modelled).\n\n"
+                "![both modules closed on the saddle brackets](../figures/cad/tls2v2_iso.png)\n\n"
+                "![covers off: trays with glass, mirrors, carriers and screws](../figures/cad/tls2v2_iso_open.png)\n\n"
+                "![top view, covers off, chief ray (red) through both folds](../figures/cad/tls2v2_top.png)\n\n")
         f.write("## Design\n\n"
-                f"- **Two modules**, each on its own TLS-1 saddle bracket: receiver (window, L1 strip pair, rx fold, stop, "
-                f"L2 strip pair, TCD1304) and illuminator (window, collimator strip pair, tx fold, slit, diffuser, LED). "
-                "Nothing passes under the part; the illuminator only has to aim its sheet into the receiver, which the "
-                "tx mirror's tip/tilt does.\n"
-                f"- **Strip lenses**: the centred {L.w75:g} mm strip of each D75 and {L.w40:g} mm of each D40, full radial "
-                "height, cut on a wet diamond saw, cut edges painted matte black. The pair gaps are milled into the holders "
-                "(no spacer rings).\n"
+                "- **Two modules** on the carriage (owner, 2026-12-21: the scanner is attached to the carriage and moves "
+                "along Z with it), each bolted with 2 x M5 to its own TLS-1 saddle bracket: receiver (window, L1 strip "
+                "pair, rx fold, stop, L2 strip pair, TCD1304) and illuminator (window, collimator strip pair, tx fold, "
+                "slit, diffuser, LED). The cross slide moves under both on its own.\n"
+                f"- **Tray + cover per module**, split on the beam plane. Every pocket is a prism from the parting face, so "
+                "each tray and each cover is one 3-axis setup plus the 45 deg face (mirror screws); the same files print "
+                "for prototypes. The cover is the light-tight enclosure: only the slot baffle, the sensor cable exit and "
+                "the heatsink opening go through the walls.\n"
+                f"- **Strip lenses** {L.w75:g} mm (D75) and {L.w40:g} mm (D40), full radial height, in box pockets: the "
+                f"pocket half in the tray, half in the cover, {L.pc:g} mm clearance per side; the beam channel is +-{CH_Y:g} "
+                f"mm (Z) and +-{L.ch:g} mm (radial), so each lens sits on 4 mm shoulders. Flat faces register against a "
+                "pocket wall, a 0.5 mm silicone strip takes up the play. Pair gaps are milled, no spacers.\n"
                 f"- **Folds** at path Y {L.sf_tx:g} (tx) and {L.sf_rx:g} (rx); mirrors {L.mir[0]:g} x {L.mir[1]:g} x "
-                f"{L.mir[2]:g}. The red chief ray in the renders runs through both mirror centres onto the arm axes.\n"
-                f"- **Slot baffle** {L.tr['baffle_slit_mm']:g} mm wide (Z) in each front wall, in front of the window.\n\n")
+                f"{L.mir[2]:g} bonded to a {TB:g} mm backer that hangs in a pocket behind the 45 deg wall.\n"
+                f"- **Slot baffle** {tr['baffle_slit_mm']:g} mm wide (Z) in each front wall; the tx channel (+-{L.ch:g}) is "
+                "the illumination field stop.\n\n")
         f.write("## Adjustments\n\n| What | How | Travel |\n|---|---|---|\n"
-                f"| Lens holders (rx front, tx front, L2) | M4 in plate slots along the beam | +-{L.tr['holder_axial']:g} mm |\n"
-                "| Fold mirrors (rx and tx) | backer on a pivot ball + 2 push-pull M3 pairs | about +-1 deg tip and tilt |\n"
-                f"| Stop | clamp plate on 8 mm holes (X/Z); bracket foot in plate slots (axial) | +-{L.tr['stop_xz']:g} X/Z, "
-                f"+-{L.tr['stop_axial']:g} axial |\n"
-                f"| Sensor | foot in wide plate slots; board on 4.5 mm holes | focus +-{L.tr['sensor_focus']:g}, X "
-                f"+-{L.tr['sensor_x']:g}, roll about +-1 deg |\n"
-                f"| Slit (source) | clamp plate on 8 mm holes; bracket foot slots | +-{L.tr['stop_xz']:g} X/Z, focus "
-                f"+-{L.tr['source_focus']:g} |\n\n"
+                "| Fold mirrors (rx, tx) | backer on an integral pivot pad, pulled by 3 x M3 and pushed by 2 x M3 set "
+                "screws, all from outside with the cover on | about +-1 deg tip and tilt |\n"
+                f"| Stop | foil on the arm rib, 2 x M2.5 + DIN 9021 washers in 6 mm foil holes | +-{tr['stop_xz']:g} X/Z |\n"
+                f"| Sensor | carrier foot: 2 x M4 + washers in {4.5 + 2 * tr['sensor_x']:g} mm slots | focus "
+                f"+-{tr['sensor_focus']:g}, X +-{tr['sensor_x']:g}; roll on the board holes |\n"
+                f"| Slit | foil on the carrier face as the stop; carrier foot slots | +-{tr['stop_xz']:g} X/Z, focus "
+                f"+-{tr['source_focus']:g} |\n\n"
                 "Optics needs (strip-lenses study): stop X/Z +-1.5, rx fold +-1 deg, tx fold +-1 deg, sensor focus +-2, "
-                "X +-1, roll +-1 deg: all covered.\n\n")
-        f.write("## Parts\n\n| Body | Kind | Material | Size mm | Volume cm3 | Notes |\n|---|---|---|---|---|---|\n")
+                "X +-1, roll +-1 deg: all covered. Lens axial position is now fixed by the pockets (v2 had +-3 mm slots); "
+                "focus is taken up at the sensor.\n\n")
+        made = rep["made_parts"]
+        f.write(f"## Parts\n\n**{len(made)} made parts** (printed or machined; v2 had 19): "
+                + ", ".join(f"`{n}`" for n in made) + ".\n\n"
+                "| Body | Kind | Material | Size mm | Volume cm3 | Notes |\n|---|---|---|---|---|---|\n")
         for n, b in rep["bodies"].items():
             sz = " x ".join(str(v) for v in (b["size_mm"] or []))
             f.write(f"| `{n}` | {b['kind']} | {b['material']} | {sz} | {b['volume_cm3']} | {b['notes']} |\n")
         f.write(f"\nPrinted/machined parts: {rep['printed_volume_cm3']} cm3, about {m['petg_print']} g printed in PETG or "
                 f"{m['aluminium']} g in aluminium ({m['note']}; estimate). Parts longer than the {L.bed:g} mm bed: "
-                f"**{len(rep['parts_over_print_bed'])}** {', '.join(rep['parts_over_print_bed'])}.\n\n")
+                f"**{len(rep['parts_over_print_bed'])}** {', '.join(rep['parts_over_print_bed'])}.\n\n"
+                "Hardware (modelled: head + shank at tap-drill size, so threads do not count as overlap):\n\n"
+                "| Item | Qty |\n|---|---|\n")
+        for k, v in rep["hardware"].items():
+            f.write(f"| {k} | {v} |\n")
+        f.write("\nScrew head sizes ISO 4762, tap drills ISO 2306, clearance holes ISO 273 medium, washers ISO 7089 / "
+                "DIN 9021: values as commonly tabulated, standards texts not checked (**unverified**).\n\n")
         f.write("## Interference\n\n"
-                f"Poses: rest (beam plane Z {zb:g}) and chuck scan (beam plane Z {zs:g}, over the D100 chuck body). "
-                "Cross slide also at X -100 and +100 mm. Lathe = ModuLathe v2 bounding boxes, D100 chuck (assumed outline), "
-                "D100 x 200 workpiece.\n\n| Check | Overlaps |\n|---|---|\n")
-        rows = [("solid vs solid (head)", rep["solid_vs_solid"]), ("beam vs non-optical parts", bad_beam),
+                f"Poses: rest (beam plane Z {zb:g}, cross slide also at X -100 and +100) and a Z sweep with the head on the "
+                f"carriage: beam plane Z {', '.join(f'{z:g}' for z in rep['sweep_beam_plane_Z'])} (bed, spindle, D100 "
+                "chuck, D100 x 200 work and tailstock moved relative to the carriage). Lathe = ModuLathe v2 bounding "
+                "boxes, D100 chuck (assumed outline).\n\n| Check | Overlaps |\n|---|---|\n")
+        rows = [("solid vs solid (head, fasteners included)", rep["solid_vs_solid"]), ("beam vs non-optical parts", bad_beam),
                 ("head vs lathe, rest", rep["head_vs_lathe_rest"]), ("beam vs lathe, rest", rep["beam_vs_lathe_rest"]),
-                ("head vs lathe + D100 chuck, chuck-scan pose", rep["head_vs_lathe_chuck_scan"])]
+                ("head vs lathe, Z sweep", rep["head_vs_lathe_sweep"])]
         for k, v in rows:
             f.write(f"| {k} | **{len(v)}** {'; '.join(str(x.get('a', x.get('body'))) + ' / ' + str(x.get('b', x.get('beam'))) + ' ' + str(x['volume_mm3']) + ' mm3' for x in v)} |\n")
         f.write(f"\nIntended beam contacts (glass, foils, sensor): {len(rep['beam_contacts']) - len(bad_beam)}.\n\n")
-        for k, t in (("near_rest", "Nearest lathe parts, rest pose"), ("near_scan", "Nearest lathe parts, chuck-scan pose")):
+        for k, t in (("near_rest", "Nearest lathe parts, rest pose"), ("near_sweep", "Nearest lathe parts, Z sweep")):
             f.write(f"{t} (mm):\n\n")
             for x in rep[k][:8]:
                 f.write(f"- {x['a']} to {x['b']}: {x['d']}\n")
             f.write("\n")
         f.write("## Shortfalls\n\n"
-                "- No light-tight covers modelled yet (needed against ambient light on the line sensor).\n"
                 "- Inside corners modelled sharp; machining needs R >= 3 and dog-bone reliefs at the glass corners.\n"
-                "- Springs, screws, the pivot ball, silicone strips and the cable exits are not modelled.\n"
-                "- D100 chuck outline assumed (D100 x 66 body); check the owner's chuck.\n")
+                "- The parting face is a flat joint; a light-tight seal (black foam tape or a 1 mm labyrinth step) is not "
+                "modelled.\n"
+                "- Silicone strips, thread-locker and the cable itself are not modelled; the board's connector position "
+                "is assumed (exit slot in the arm end wall).\n"
+                "- Lens axial position is set by the pockets only (about 0.15 to 0.45 mm play before the silicone strip).\n"
+                "- D100 chuck outline assumed (D100 x 66 body); check the owner's chuck. Tailstock at its modelled "
+                "position.\n")
 
 
 def renders(L, H, B, LT, br, zb, zs):
@@ -691,28 +805,33 @@ def renders(L, H, B, LT, br, zb, zs):
         return 0.16, "#9aa0a8"
     W = t1.world
     head = [(n, P, W(M, zb), None, None) for n, P, M, g in H]
-    nob = [(n, P, W(M, zb), None, None) for n, P, M, g in H if not n.endswith("_b")]
+    nob = [(n, P, W(M, zb), None, None) for n, P, M, g in H if not n.endswith("_cover")]
     beam = [(P.name, P, W(mat(), zb), None, None) for P in B]
     chief = [x for x in beam if x[0] == "beam_chief"]
     brk = [(n, P, mat(), None, None) for n, P, g in br]
     lat = [(n, P, mat()) + lat_style(n) for n, P, g in LT]
-    lat_scan = [(n, P, t1.shift(zb - zs) if g in ("static", "spindle", "work", "tailstock") else mat()) + lat_style(n)
-                for n, P, g in LT if n != "work_d100"]
+
+    def lat_at(zp):
+        return [(n, P, t1.shift(zb - zp) if g in ("static", "spindle", "work", "tailstock") else mat()) + lat_style(n)
+                for n, P, g in LT if n != "work_d100" or zp > zs]
     c0 = [15, zb + 60, 10]
-    shoot("tls2v2_iso", head + beam + brk, cam(c0, 0.7, 0.55, 640))
+    shoot("tls2v2_iso", head + brk, cam(c0, 0.7, 0.55, 640))
     shoot("tls2v2_iso_open", nob + beam + brk, cam(c0, 2.5, 0.6, 640))
-    shoot("tls2v2_top", head + chief + [x for x in beam if x[0] != "beam_chief"], cam(c0, 0.0, 1.5707, 600), h=900)
+    shoot("tls2v2_top", nob + chief + [x for x in beam if x[0] != "beam_chief"], cam(c0, 0.0, 1.5707, 600), h=900)
     rx_c = [L.sf_rx - 20, zb + 70, 20]
-    shoot("tls2v2_rx_open", [x for x in nob if "rx" in x[0] or "L1" in x[0] or "L2" in x[0] or "stop" in x[0]
+    shoot("tls2v2_rx_open", [x for x in nob if "_rx" in x[0] or "L1" in x[0] or "L2" in x[0] or "stop" in x[0]
                              or "sensor" in x[0]] + beam, cam(rx_c, 2.3, 0.5, 330), w=1500, h=1000)
     tx_c = [L.sf_tx + 10, zb + 30, 20]
-    shoot("tls2v2_tx_open", [x for x in nob if "tx" in x[0] or "col" in x[0] or "slit" in x[0] or "source" in x[0]
+    shoot("tls2v2_tx_open", [x for x in nob if "_tx" in x[0] or "col" in x[0] or "slit" in x[0]
                              or "led" in x[0] or "diffuser" in x[0]] + beam, cam(tx_c, 0.8, 0.5, 260), w=1500, h=1000)
     shoot("tls2v2_lathe_rest", head + brk + lat, cam([0, zb + 20, -20], 0.75, 0.5, 1100), w=1700, h=1100)
-    shoot("tls2v2_lathe_scan", head + brk + lat_scan + chief, cam([0, zb - 40, 0], 0.75, 0.5, 800), w=1700, h=1100)
-    shoot("tls2v2_holder_half", [(n, P, mat(), None, None) for n, P, M, g in H if n == "tls2v2_rx_front_b"],
-          cam([90, 7, 23], 1.9, 0.5, 220), w=1300, h=900)
-
+    shoot("tls2v2_lathe_scan", head + brk + lat_at(zs) + chief, cam([0, zb - 40, 0], 0.75, 0.5, 800), w=1700, h=1100)
+    zmax = L.sweep[-1]
+    shoot("tls2v2_lathe_zmax", head + brk + lat_at(zmax) + chief, cam([0, zb + 40, 0], 0.75, 0.5, 900), w=1700, h=1100)
+    shoot("tls2v2_rx_tray", [(n, P, mat(), None, "#9aa3ae") for n, P, M, g in H if n == "tls2v2_rx_tray"],
+          cam([L.sf_rx - 20, 70, 0], 2.4, 0.75, 360), w=1400, h=1000)
+    shoot("tls2v2_rx_cover", [(n, P, mat(sclib.rotx(180)), None, "#9aa3ae") for n, P, M, g in H if n == "tls2v2_rx_cover"],
+          cam([L.sf_rx - 20, -70, -45], 2.4, 0.75, 360), w=1400, h=1000)
 
 if __name__ == "__main__":
     rep = run(render="--no-render" not in sys.argv)
