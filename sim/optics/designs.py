@@ -280,6 +280,18 @@ def _cfg_from_params(params, option):
                     cfg["L1"]["orient"] = v
                 elif key == "L2_orient":
                     cfg["L2"]["orient"] = v
+        # TLS-2 keys (params/tls2.yaml): pair layout, unequal L1 pair, sensor focus
+        for key, el, field, conv in (
+                ("L2_kind", "L2", "kind", str), ("L1_pair_gap_mm", "L1", "pair_gap", float),
+                ("L2_pair_gap_mm", "L2", "pair_gap", float), ("L1_f_ratio_b", "L1", "f_ratio_b", float),
+                ("L2_f_ratio_b", "L2", "f_ratio_b", float), ("L1_tc_b_mm", "L1", "tc_b", float),
+                ("L2_tc_b_mm", "L2", "tc_b", float), ("L1_D_mm", "L1", "D", float),
+                ("L2_D_mm", "L2", "D", float)):
+            v = r(key)
+            if v is not None:
+                cfg[el][field] = conv(v)
+        if r("sensor_shift_mm") is not None:
+            cfg["sensor"]["shift"] = float(r("sensor_shift_mm"))
         mat1 = r("L1_material")
         if mat1:
             cfg["L1"]["material"] = "PMMA" if "PMMA" in str(mat1).upper().split("(")[0] else \

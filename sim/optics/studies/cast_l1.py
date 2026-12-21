@@ -20,7 +20,7 @@ from .. import mc_builds as mc
 
 
 def main():
-    params = load_params()
+    params = load_params("tls1")
     cfg = mc._cfg(params, True)
     S0 = dz.TracedReceiver(params, {}, cfg=cfg)
     n = float(dz.material("K9").n(S0.lam))

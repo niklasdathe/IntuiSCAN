@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
-PARAMS_PATH = Path(os.environ.get("INTUISCAN_PARAMS", REPO / "params" / "tls1.yaml"))
+PARAMS_PATH = Path(os.environ.get("INTUISCAN_PARAMS", REPO / "params" / "tls2.yaml"))
 
 # Simulation-only parameters (tag: assumed unless stated).  Values in µm, mm, s.
 SIM_DEFAULTS = {

@@ -282,7 +282,7 @@ def main(argv=None):
     ap.add_argument("--dump", type=int, default=20)
     ap.add_argument("--sets", default="edmund,cheap_k9,cheap_k9_unaligned")
     a = ap.parse_args(argv)
-    params = load_params()
+    params = load_params("tls1")
     field = field_of(params)
     os.makedirs(OUTDIR, exist_ok=True)
     summ = dict(assumptions=ASSUMPTIONS, field=field, sets={})

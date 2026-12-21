@@ -63,7 +63,7 @@ CAL_SETS = {
 
 
 def make_cfg(spec, struct="aluminium_6060", mount="PETG", mount_ref=40.0):
-    c = dz._cfg_from_params(load_params(), "bitelecentric")
+    c = dz._cfg_from_params(load_params("tls1"), "bitelecentric")
     k1, f1, ca1, t1 = spec["L1"]
     k2, f2, ca2, t2 = spec["L2"]
     c["X_axis"] = spec["Xa"]
