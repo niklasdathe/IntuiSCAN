@@ -1,0 +1,135 @@
+{
+ "object_half_slice_mm": 0.094562807,
+ "m": 0.475874197,
+ "footprint": {
+  "window1": {
+   "max_abs_z_mm": 0.277644423,
+   "max_abs_x_mm": 27.760441179
+  },
+  "window2": {
+   "max_abs_z_mm": 0.281530458,
+   "max_abs_x_mm": 27.765969225
+  },
+  "L1.1": {
+   "max_abs_z_mm": 0.386988179,
+   "max_abs_x_mm": 27.9159872
+  },
+  "L1.2": {
+   "max_abs_z_mm": 0.390084889,
+   "max_abs_x_mm": 27.463530013
+  },
+  "L1.3": {
+   "max_abs_z_mm": 0.400994468,
+   "max_abs_x_mm": 25.869542404
+  },
+  "L1.4": {
+   "max_abs_z_mm": 0.39710232,
+   "max_abs_x_mm": 24.884137736
+  },
+  "stop": {
+   "max_abs_z_mm": 0.300000002,
+   "max_abs_x_mm": 0.300000006
+  },
+  "L2.1": {
+   "max_abs_z_mm": 0.323742475,
+   "max_abs_x_mm": 7.395342685
+  },
+  "L2.2": {
+   "max_abs_z_mm": 0.328060376,
+   "max_abs_x_mm": 8.498788574
+  },
+  "L2.3": {
+   "max_abs_z_mm": 0.23245166,
+   "max_abs_x_mm": 14.00128337
+  },
+  "L2.4": {
+   "max_abs_z_mm": 0.204315989,
+   "max_abs_x_mm": 13.914686153
+  },
+  "sensor": {
+   "max_abs_z_mm": 0.052089558,
+   "max_abs_x_mm": 13.204904274
+  }
+ },
+ "spherical_object_slice_mm": 0.189125615,
+ "cylinder_object_slice_mm": {
+  "stop_slit_0p6": 2.145713117,
+  "stop_slit_0p1": 0.525631148,
+  "geometry": {
+   "stop_y": 208.8727352348002,
+   "mask_y": 302.1126681169972
+  }
+ },
+ "fold_rx": {
+  "fold_y": 135.0,
+  "fold_to_stop_mm": 73.87273523480019,
+  "rows": [
+   {
+    "axis": "tilt in the fold plane",
+    "tilt_mrad": 0.5,
+    "focus_shift_at_stop_mm": 0.07387273523480019,
+    "chief_change_x_mrad": 1.0083e-05,
+    "chief_change_z_mrad": 0.725588656,
+    "depth_error_um_per_mm": 0.725588656,
+    "image_shift_um": 0.0,
+    "image_shift_spread_um": 0.013234338,
+    "chief_change_after_stop_recentre_mrad": 0.000105115
+   },
+   {
+    "axis": "tilt in the fold plane",
+    "tilt_mrad": 1.0,
+    "focus_shift_at_stop_mm": 0.14774547046960038,
+    "chief_change_x_mrad": 4.0334e-05,
+    "chief_change_z_mrad": 1.451179859,
+    "depth_error_um_per_mm": 1.451179859,
+    "image_shift_um": 0.0,
+    "image_shift_spread_um": 0.052937929,
+    "chief_change_after_stop_recentre_mrad": 0.000421427
+   },
+   {
+    "axis": "tilt in the fold plane",
+    "tilt_mrad": 2.0,
+    "focus_shift_at_stop_mm": 0.29549094093920075,
+    "chief_change_x_mrad": 0.000161356,
+    "chief_change_z_mrad": 2.902380089,
+    "depth_error_um_per_mm": 2.902380089,
+    "image_shift_um": 0.0,
+    "image_shift_spread_um": 0.211760952,
+    "chief_change_after_stop_recentre_mrad": 0.001693446
+   },
+   {
+    "axis": "tilt across the fold plane",
+    "tilt_mrad": 0.5,
+    "focus_shift_at_stop_mm": 0.07387273523480019,
+    "chief_change_x_mrad": 0.528758117,
+    "chief_change_z_mrad": 0.000181417,
+    "depth_error_um_per_mm": 0.528758117,
+    "image_shift_um": 34.906976776,
+    "image_shift_spread_um": 1.175264638,
+    "chief_change_after_stop_recentre_mrad": 0.219435431
+   },
+   {
+    "axis": "tilt across the fold plane",
+    "tilt_mrad": 1.0,
+    "focus_shift_at_stop_mm": 0.14774547046960038,
+    "chief_change_x_mrad": 1.057678973,
+    "chief_change_z_mrad": 0.000725751,
+    "depth_error_um_per_mm": 1.057678973,
+    "image_shift_um": 69.8140111,
+    "image_shift_spread_um": 2.357871494,
+    "chief_change_after_stop_recentre_mrad": 0.439770349
+   },
+   {
+    "axis": "tilt across the fold plane",
+    "tilt_mrad": 2.0,
+    "focus_shift_at_stop_mm": 0.29549094093920075,
+    "chief_change_x_mrad": 2.116013946,
+    "chief_change_z_mrad": 0.002903667,
+    "depth_error_um_per_mm": 2.116013946,
+    "image_shift_um": 139.628482612,
+    "image_shift_spread_um": 4.745417489,
+    "chief_change_after_stop_recentre_mrad": 0.883133404
+   }
+  ]
+ }
+}
