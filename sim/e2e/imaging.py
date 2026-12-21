@@ -32,6 +32,7 @@ from typing import Callable, Sequence
 
 import numpy as np
 from scipy import special
+from scipy.signal import czt
 
 # ---------------------------------------------------------------------------
 # Closed forms used as references (and as fast paths)
@@ -347,6 +348,16 @@ def mie_T(c, phi):
     return out
 
 
+def mie_T_grid(c, phi0, dphi, n):
+    """mie_T on the uniform grid phi0 + j*dphi (j < n) by the chirp-z transform:
+    sum c_m e^{i m phi} + sum c_m e^{-i m phi} - c_0.  O(N log N) instead of O(N n), which
+    makes kR = 6e5 (a 100 mm cylinder in green light) affordable.
+    Reference: Rabiner, Schafer & Rader, The Chirp z-Transform Algorithm (1969)."""
+    def half(s):
+        return czt(c, m=n, w=np.exp(1j * s * dphi), a=np.exp(-1j * s * phi0))
+    return half(1) + half(-1) - c[0]
+
+
 def mie_image(R, x, NA, lam_s, wl, th_s, ws, pol="E", m=None, defocus_mm=0.0,
               n_alpha=None, pupil_phase=None):
     """Object-referred image intensity of a cylinder of radius R (axis at x=0, Y=0)
@@ -369,7 +380,7 @@ def mie_image(R, x, NA, lam_s, wl, th_s, ws, pol="E", m=None, defocus_mm=0.0,
         span = np.arcsin(NA) + thmax + 1e-4
         step = min(1 / (16 * k * R), dal)
         phig = np.arange(-span, span + step, step)
-        Tg = mie_T(c, phig)
+        Tg = mie_T_grid(c, phig[0], step, len(phig))
         P = np.ones_like(al, complex)
         if defocus_mm:
             P *= np.exp(1j * k * (-defocus_mm) * (np.sqrt(1 - al ** 2) - 1))
@@ -377,19 +388,19 @@ def mie_image(R, x, NA, lam_s, wl, th_s, ws, pol="E", m=None, defocus_mm=0.0,
             P *= np.exp(1j * pupil_phase(al, lam))
         E = np.exp(1j * k * np.outer(x, al))              # (Nx, Na)
         cosa = np.cos(np.arcsin(al))
-        for th, w2 in zip(th_s, ws):
-            phi = np.arcsin(al) - th
+        th_a, w_a = np.asarray(th_s, float), np.asarray(ws, float)
+        for j0 in range(0, len(th_a), 50):               # illumination angles, 50 at a time
+            th, w2 = th_a[j0:j0 + 50], w_a[j0:j0 + 50]
+            phi = np.arcsin(al)[:, None] - th
             T = np.interp(phi, phig, Tg.real) + 1j * np.interp(phi, phig, Tg.imag)
-            A = T / (np.pi * cosa)
-            U = E @ (A * P) * dal
-            if abs(th) < NA:
-                P0 = 1.0
-                if defocus_mm:
-                    P0 = np.exp(1j * k * (-defocus_mm) * (np.sqrt(1 - th ** 2) - 1))
-                if pupil_phase is not None:
-                    P0 *= np.exp(1j * pupil_phase(np.array([th]), lam)[0])
-                U = U + P0 * np.exp(1j * k * th * x)
-            I += w1 * w2 * np.abs(U) ** 2
+            U = E @ (T / (np.pi * cosa[:, None]) * P[:, None]) * dal
+            P0 = (np.abs(th) < NA).astype(complex)
+            if defocus_mm:
+                P0 *= np.exp(1j * k * (-defocus_mm) * (np.sqrt(1 - th ** 2) - 1))
+            if pupil_phase is not None:
+                P0 *= np.exp(1j * pupil_phase(th, lam))
+            U += P0 * np.exp(1j * k * np.outer(x, th))
+            I += w1 * (np.abs(U) ** 2 @ w2)
     return I
 
 

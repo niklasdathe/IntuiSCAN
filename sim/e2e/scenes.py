@@ -225,10 +225,18 @@ class Part:
         """Radius vs z incl. turned feed marks (peak envelope = D/2)."""
         R = 0.5 * self.D_at(z)
         if self.surface == "turned" and self.feed_mm:
-            f, re = self.feed_mm, self.nose_r_mm
-            u = (np.mod(z, f) - f / 2)
-            R = R - (re - np.sqrt(np.clip(re ** 2 - u ** 2, 0, None)))
+            R = feed_mark_profile(z, R, self.feed_mm, self.nose_r_mm)
         return R
+
+
+def feed_mark_profile(z, R, feed_mm, nose_r_mm):
+    """Turned surface: the round tool nose leaves concave valleys (deepest at the middle of
+    each feed) that meet in sharp peaks at the envelope radius R, peak to valley
+    r - sqrt(r^2 - f^2/4) ~ f^2/(8 r).  Up to issue #93 the model was upside down (round
+    peaks, sharp valleys)."""
+    f, r = feed_mm, nose_r_mm
+    u = np.mod(z, f) - f / 2
+    return R - (np.sqrt(r ** 2 - u ** 2) - np.sqrt(r ** 2 - f ** 2 / 4))
 
 
 def turned_Ra_um(feed_mm, nose_r_mm):

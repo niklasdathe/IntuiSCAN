@@ -97,10 +97,10 @@ _TB = _thick_table()
 def physics_bias(R, surface="polished", material="steel"):
     """Outward shift (mm) of the 50 % edge of a real cylinder relative to the thin-screen
     model: thick-object (exact Mie / Leontovich) bias for polished metal, interpolated
-    in log D and extrapolated beyond the computed range with the fitted power law
-    (UNVERIFIED extrapolation, see report §2); 'matte' -> 0 (thin screen); 'turned:<Ra>'
+    in log D over the computed 0.1-100 mm and held constant beyond; 'matte' -> 0 (thin screen); 'turned:<Ra>'
     adds the optical edge depth below the peak envelope found in the 2-D feed-mark
-    model (edge ~ 1.32 Ra below the peaks, nose radius 0.4 mm)."""
+    model (edge at the mean line, 2.69 Ra below the peaks with Ra = f^2/(32 r), nose radius
+    0.4 mm)."""
     D = 2 * R
     b = 0.0
     surf = surface.split(":")[0]
@@ -108,15 +108,11 @@ def physics_bias(R, surface="polished", material="steel"):
         key = "Al unpolarised" if material.lower().startswith("al") else "steel unpolarised"
         Ds = np.array(_TB["D_mm"])
         v = np.array(_TB[key])
-        if D <= Ds[-1]:
-            b = float(np.interp(np.log(D), np.log(Ds), v))
-        else:
-            f = _TB["powerlaw_fit"][key]
-            b = float(v[-1] * (D / Ds[-1]) ** f["exponent"])
+        b = float(np.interp(np.log(D), np.log(Ds), v))
         b *= 1e-3
     if surf == "turned":
         Ra = float(surface.split(":")[1]) if ":" in surface else 1.6
-        b -= 1.32 * Ra * 1e-3
+        b -= 2.69 * Ra * 1e-3
     return b
 
 

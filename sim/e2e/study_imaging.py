@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing as mp
 import time
 
 import numpy as np
@@ -151,53 +152,25 @@ def defocus_and_na(res):
     save(fig, "imaging_defocus_na.png")
 
 
-def thick_object(res, quick):
-    """Mie (exact) vs Kirchhoff thin strip: bias of the 50 % edge vs diameter."""
+def thick_object(res, quick, jobs=4):
+    """Mie (exact) vs Kirchhoff thin strip: bias of the 50 % edge vs diameter, up to the
+    100 mm master (issue #16)."""
     NA = 0.003
-    lam, wl = im.spectrum_samples(LAM0, FWHM, 3)
-    th, ws = im.source_samples(NA, SIG, 120 if quick else 200)
-    Ds = [0.1, 0.3, 1.0, 3.0] if quick else [0.1, 0.2, 0.5, 1.0, 2.0, 3.0, 6.0]
-    mats = [("PEC E-pol", "E", None), ("PEC H-pol", "H", None),
-            ("steel E", "E", im.METALS["steel"]), ("steel H", "H", im.METALS["steel"]),
-            ("Al E", "E", im.METALS["aluminium"]), ("Al H", "H", im.METALS["aluminium"])]
-    out = {"D_mm": Ds, "kirchhoff_e50_minus_R_um": []}
-    for name, _, _ in mats:
-        out[name] = []
-    out["steel unpolarised"] = []
-    out["Al unpolarised"] = []
-    b = float(np.sum(ws[np.abs(th) < NA]))
-    t0 = time.time()
-    for D in Ds:
-        R = D / 2
-        x = np.linspace(R - 0.25, R + 0.25, 401)
-        Ik = im.kirchhoff_strip_image(R, x, NA, lam, wl, th, ws)
-        ek = im.edge_at(x, Ik / b, 0.5, R)
-        out["kirchhoff_e50_minus_R_um"].append((ek - R) * 1e3)
-        imgs = {}
-        for name, pol, m in mats:
-            imgs[name] = im.mie_image(R, x, NA, lam, wl, th, ws, pol=pol, m=m)
-            out[name].append((im.edge_at(x, imgs[name] / b, 0.5, R) - ek) * 1e3)
-        for mat in ("steel", "Al"):
-            Iu = 0.5 * (imgs[f"{mat} E"] + imgs[f"{mat} H"])
-            out[f"{mat} unpolarised"].append((im.edge_at(x, Iu / b, 0.5, R) - ek) * 1e3)
-        print(f"  thick object D={D} done ({time.time() - t0:.0f} s)", flush=True)
-    # power-law fit of the unpolarised steel / Al bias for extrapolation to D <= 100 mm
-    fits = {}
-    for mat in ("steel unpolarised", "Al unpolarised"):
-        sel = np.array(Ds) >= 0.5
-        pf = np.polyfit(np.log(np.array(Ds)[sel]), np.log(np.array(out[mat])[sel]), 1)
-        fits[mat] = {"exponent": float(pf[0]), "coef_um_at_1mm": float(np.exp(pf[1]))}
-    out["powerlaw_fit"] = fits
+    Ds = [0.1, 0.3, 1.0, 3.0, 10.0, 20.0, 30.0, 60.0, 100.0]
+    if not quick:
+        Ds = sorted(Ds + [0.2, 0.5, 2.0, 6.0, 45.0, 80.0])
+    n_src = 120 if quick else 200
+    with mp.get_context("fork").Pool(jobs) as pool:      # largest first: they take longest
+        rows = pool.map(_thick_one, [(D, NA, n_src) for D in reversed(Ds)], chunksize=1)[::-1]
+    out = {"D_mm": Ds}
+    for key in rows[0]:
+        out[key] = [r[key] for r in rows]
     res["thick_object"] = out
     fig, ax = plt.subplots(1, 2, figsize=(9, 3.3))
     for i, name in enumerate(["PEC E-pol", "PEC H-pol", "steel unpolarised", "Al unpolarised"]):
         ax[0].semilogx(Ds, out[name], "o-", ms=4, color=C[i], label=name)
-    Dx = np.logspace(np.log10(0.5), 2, 30)
-    for i, mat in enumerate(("steel unpolarised", "Al unpolarised")):
-        f = fits[mat]
-        ax[0].semilogx(Dx, f["coef_um_at_1mm"] * Dx ** f["exponent"], ":", color=C[2 + i], lw=1)
     ax[0].axhline(0, color=TEXT2, lw=0.8)
-    ax[0].set(title="thick cylinder vs thin screen: 50 % edge shift\n(exact Mie / Leontovich; dotted: power-law extrapolation)",
+    ax[0].set(title="thick cylinder vs thin screen: 50 % edge shift\n(exact Mie / Leontovich)",
               xlabel="diameter (mm)", ylabel="outward shift of edge (µm, radius)")
     ax[0].legend(fontsize=7)
     ax[1].semilogx(Ds, out["kirchhoff_e50_minus_R_um"], "o-", color=C[0])
@@ -205,9 +178,31 @@ def thick_object(res, quick):
               xlabel="diameter (mm)", ylabel="offset (µm)")
     save(fig, "imaging_thick_object.png")
     (OUT / "thick_bias.json").write_text(json.dumps({"D_mm": Ds, **{k: out[k] for k in
-                                                     ("steel unpolarised", "Al unpolarised")},
-                                                     "kirchhoff_e50_minus_R_um": out["kirchhoff_e50_minus_R_um"],
-                                                     "powerlaw_fit": fits}, indent=1))
+                                                     ("steel unpolarised", "Al unpolarised",
+                                                      "kirchhoff_e50_minus_R_um")}}, indent=1))
+
+
+def _thick_one(job):
+    """50 % edge shifts (µm, radius) of one cylinder diameter."""
+    D, NA, n_src = job
+    t0 = time.time()
+    lam, wl = im.spectrum_samples(LAM0, FWHM, 3)
+    th, ws = im.source_samples(NA, SIG, n_src)
+    b = float(np.sum(ws[np.abs(th) < NA]))
+    R = D / 2
+    x = R + np.linspace(-0.02, 0.03, 51)
+    out = {}
+    ek = im.edge_at(x, im.kirchhoff_strip_image(R, x, NA, lam, wl, th, ws) / b, 0.5, R)
+    out["kirchhoff_e50_minus_R_um"] = (ek - R) * 1e3
+    for name, m in (("PEC", None), ("steel", im.METALS["steel"]), ("Al", im.METALS["aluminium"])):
+        I = [im.mie_image(R, x, NA, lam, wl, th, ws, pol=pol, m=m) for pol in "EH"]
+        shift = [(im.edge_at(x, v / b, 0.5, R) - ek) * 1e3 for v in (*I, 0.5 * (I[0] + I[1]))]
+        if name == "PEC":
+            out["PEC E-pol"], out["PEC H-pol"] = shift[:2]
+        else:
+            out[f"{name} E"], out[f"{name} H"], out[f"{name} unpolarised"] = shift
+    print(f"  thick object D={D} done ({time.time() - t0:.0f} s)", flush=True)
+    return out
 
 
 def feed_marks(res, quick):
@@ -247,7 +242,7 @@ def feed_marks(res, quick):
     ref = run(lambda z: np.full_like(z, R0), 0.1)
     for Ra in Ras:
         f = S.feed_for_Ra(Ra, rn)
-        prof = lambda z, f=f: R0 - (rn - np.sqrt(rn ** 2 - (np.mod(z, f) - f / 2) ** 2))
+        prof = lambda z, f=f: S.feed_mark_profile(z, R0, f, rn)
         zz = np.linspace(0, f, 2001)
         dep = R0 - prof(zz)
         e = run(prof, f)

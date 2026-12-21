@@ -10,6 +10,7 @@
 //!                  [--dark DIR] [--flat DIR] [--created ISO8601]
 //! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
 //!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
+//!                  [--surface-ra UM]
 //! ```
 //!
 //! Reads raw-v1 directories (`meta.json`, `frames.u16`, `aux.csv`) and nothing else:
@@ -47,6 +48,8 @@ USAGE:
   intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
                    [--dz MM] [--min-n N] [--shoulder-um UM]
                    [--guideway UM/MM [--datum-z MM]]   straightness of the Z slide, e.g. 10/300
+                   [--surface-ra UM]                   Ra of a turned surface: report the
+                                                       offset to a micrometer reading
 ";
 
 struct Args {
@@ -586,6 +589,7 @@ fn cmd_profile(a: &Args) -> Res<()> {
         ))?);
     }
     o.datum_z_mm = a.num("datum-z")?;
+    o.surface_ra_um = a.num("surface-ra")?;
     let method = a.method()?.unwrap_or_else(|| {
         rows.first()
             .and_then(|r| Method::parse(&r.method))

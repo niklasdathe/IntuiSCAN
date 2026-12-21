@@ -67,9 +67,9 @@ part geometry + machine kinematics ──► physical-optics edge image ──�
 |---|---|
 | Scalar diffraction, paraxial pupil | NA 0.003: vector terms ~NA² ≈ 1e-5 of the field. Exact cylinder (Mie) used where polarisation matters (grazing reflection): E/H split ±0.3–0.5 µm, see §4.3. |
 | Thin screen + Mie correction added as a shift | Mie and Kirchhoff images agree to < 0.03 I0 away from the edge (test `test_mie_large_cylinder_approaches_kirchhoff_strip`); the correction is applied as a rigid shift of the edge, valid while the ESF shape change is small (the measured width change is < 2 %). |
-| Mie bias above D = 3 mm by power law (exponent 0.22 steel, 0.17 Al) | **unverified extrapolation**; D = 100 mm → 2.1 µm (steel). Uncertainty taken as ±100 % of the extrapolated part. Pins calibrate it for steel; residual enters only through material/finish differences. |
+| Mie bias of thick cylinders | Computed exactly up to D = 100 mm since issue #16 (§4.3; chirp-z sum, kR = 6·10⁵). Results of §7–§10 were rendered with the older power law above 3 mm (2.1 instead of 1.0 µm at 100 mm); pins calibrate the term, so it enters only through material/finish differences. Metal constants stay **unverified**. |
 | Same σ in Z as in X for 2-D images (σ_z = 3.0 in params, 3.56 used) | Z source fill changes only the Z blur of shoulders (≲ 5 µm on transition widths). |
-| Turned surface as a periodic cusp (nose radius 0.4 mm) | Real surfaces add side-flow burrs and random roughness; the edge depth below the envelope is ~1.35 Ra in the model, keep ±30 %. |
+| Turned surface as a periodic cusp (nose radius 0.4 mm) | Real surfaces add side-flow burrs and random roughness; the edge depth below the envelope is ~2.7 Ra in the model (1.35 Ra before issue #93: the marks were upside down), keep ±30 %. |
 | Window specks as Gaussian shadows in the flat | Depth/width from the wave model (`imaging_window_contamination.png`); bias numbers from the wave model. |
 | Optics map paraxial in Z, no vignetting in the flat | Flat falloff 15 % at the field ends (random per build), stray-light veil 0.2 %. |
 | PRNU 1 % rms instead of 3 % in the end-to-end runs | **Workaround for a runtime gap** (§9): at 3 % the runtime's contamination flag rejects most calibration edges. Flat-field correction removes PRNU to 0.1 µm (§5), so the choice does not change accuracy once the flag is fixed. |
@@ -120,23 +120,35 @@ calibrated ones; it is why the 0.1 mm wire needs the template or a two-edge mode
 ### 4.3 Thick cylinder and grazing reflection (exact Mie)
 Outward shift of the 50 % edge relative to the thin screen (`imaging_thick_object.png`):
 
-| D (mm) | 0.1 | 0.3 | 1 | 3 | 100 (extrapolated, unverified) |
-|---|---|---|---|---|---|
-| steel, unpolarised (µm) | 0.46 | 0.59 | 0.78 | 0.99 | 2.1 |
-| aluminium, unpolarised (µm) | 0.77 | 0.82 | 0.92 | 1.11 | 2.0 |
-| PEC E / H | ±0.33 | ±0.46 | ±0.65 | ±0.9 | — |
+| D (mm) | 0.1 | 0.3 | 1 | 3 | 10 | 20 | 30 | 60 | 100 |
+|---|---|---|---|---|---|---|---|---|---|
+| steel, unpolarised (µm) | 0.46 | 0.59 | 0.78 | 0.99 | 1.23 | 1.32 | 1.34 | 1.25 | 1.01 |
+| aluminium, unpolarised (µm) | 0.77 | 0.82 | 0.92 | 1.11 | 1.33 | 1.41 | 1.42 | 1.31 | 1.06 |
+| PEC, E (µm) | 0.33 | 0.46 | 0.63 | 0.83 | 1.05 | 1.13 | 1.14 | 1.02 | 0.76 |
+| PEC, H (µm) | −0.32 | −0.45 | −0.68 | −0.98 | −1.50 | −1.92 | −2.23 | −2.91 | −3.57 |
+
+The shift peaks near 30 mm and then falls: light reflected at grazing angles within the
+pupil comes from up to R·α²/2 inside the edge, which grows with R and works against the
+outward diffraction shift. Halving the angular step and refining the pupil grid changes the
+100 mm steel value by 0.001 µm, 120 instead of 200 source points the 10 mm value by
+0.0004 µm. The power law used before gave 2.1 µm at 100 mm.
 
 The LED is unpolarised; a polariser in the beam would change the bias by up to ±1 µm,
 so no polarising element may be added later without recalibrating. Steel vs aluminium
 differ by 0.1–0.3 µm (enters as a residual for parts of a material other than the pins).
 
 ### 4.4 Feed marks (2-D, Z slice 179 µm)
-The optical edge sits close to the **mean line**, not the peak envelope: 0.54 µm below
-the peaks at Ra 0.4, 1.08 at Ra 0.8, 2.15 at Ra 1.6, 4.43 µm at Ra 3.2 (radius;
-×2 on D), i.e. ≈ 1.35·Ra (`imaging_feed_marks.png`). The dependence on the phase of
+The optical edge sits at the **mean line**, not the peak envelope: 1.08 µm below
+the peaks at Ra 0.4, 2.15 at Ra 0.8, 4.31 at Ra 1.6, 8.82 µm at Ra 3.2 (radius;
+×2 on D), i.e. ≈ 2.7·Ra with Ra = f²/(32 r) (`imaging_feed_marks.png`). For the exact Ra of
+the profile the closed form is (3√3/2)·Ra = 2.60·Ra. (Half of that was reported before
+issue #93: the simulated marks had round peaks and sharp valleys.) The dependence on the phase of
 the slice against the feed marks is < 0.02 µm up to Ra 0.8 and 0.55 / 4.9 µm p-p at Ra
 1.6 / 3.2 (feed 0.14 / 0.20 mm ≈ the slice length). A micrometer measures the peak
-envelope: comparisons with a contact measurement must add ≈ 2.7·Ra on the diameter.
+envelope: comparisons with a contact measurement must add ≈ 5.2·Ra on the diameter
+(`intuiscan profile --surface-ra` writes the offset into the profile). Full chain on a
+TLS-2e build, Ø20 (`surface.png`, `study_surface.py`): polished −0.3, aluminium −0.1, matte
+−2.9, turned Ra 0.4 / 0.8 / 1.6 −2.4 / −4.6 / −8.7 µm on D.
 
 ### 4.5 Windows and contamination
 (`imaging_window_contamination.png`, windows at Y = ±62 mm.) Speck on the receiver
@@ -265,7 +277,8 @@ eccentric 50 µm (D 20): −0.6 / −0.2 / −0.6 (single frames show the 100 µ
 eccentric D 4.5 two-edge: −0.1 / −0.0 / −0.5; 3-lobe ±3 µm: +0.1 / +0.4 / −0.2;
 aluminium (calibrated on steel): +0.2 / +0.4 / −0.4; **matte steel: −3.2 / −3.5 /
 −3.8** (no grazing reflection, calibration made on polished pins — model-dependent,
-see §2); **turned Ra 1.6: −4.3 / −4.3 / −4.7** (mean line vs peak envelope, §4.4);
+see §2); **turned Ra 1.6: −4.3 / −4.3 / −4.7** (superseded: −8.7 µm with
+the marks the right way up, §4.4);
 100 µm speck on the window over the edge, present in the flat: +0.2 / +0.4 / −0.3;
 **arrived after the flat: +5.1 / +6.5 / +4.1** and not flagged by the runtime.
 
@@ -342,8 +355,8 @@ mismatch and runout fit gaps; costs ≈ 0.2–1 s per station.
 
 **What the head measures.** The optical edge is the support function of the section
 in the Z slice (projected width, silhouette), i.e. the radial envelope for a round
-part; on turned surfaces it sits ≈ 1.35·Ra below the peak envelope (§4.4), so a
-micrometer (peak envelope) reads ≈ 2.7·Ra larger on D. On non-round parts the one-edge
+part; on turned surfaces it sits ≈ 2.6·Ra below the peak envelope (§4.4), so a
+micrometer (peak envelope) reads ≈ 5.2·Ra larger on D. On non-round parts the one-edge
 θ-mean is the mean support radius, the two-point width is different (odd lobes
 invisible). **Unreliable regions** (to be flagged, profile-v1): shoulders and groove
 flanks ±0.25 mm (§10), edges within 8 px of the field ends, outside the calibrated u
@@ -477,7 +490,7 @@ use 0.25 mm/s at Δz = 0.1 mm (400 s per 100 mm) or stop-and-rotate at the featu
 | Recover an unknown stock envelope in one Z traverse, no CAD | stepped shaft, 0.3 mm groove, 2° taper: 0.5–1.3 µm rms on unflagged bins, shoulders flagged, no unflagged bin > 3 µm | §10 | Z-incoherent silhouette approximation; straightness must be mapped (else up to 20 µm) | T4 traverse on a stepped master | pass on the bench model **if X_c(z) is mapped** |
 | Unseen depths | ±0.5 mm: ±1.7–2.5 µm one-edge; ±2 mm: ±7 µm | §7 | telecentricity of the traced build | T5 depth sweep | head-to-axis Y must stay within ±0.4 mm of the calibration |
 | Unseen temperatures | −6.4 µm/K one edge; < 1 µm at +3 K two edges | §7, §8 | thermal model of the optics workstream | T1 | needs compensation |
-| Reflective vs matte, Al vs steel, turned | Al −0.4…+0.4 µm; matte −3.2…−3.8 µm; turned Ra 1.6 −4.3…−4.7 µm (mean line, not envelope) | §4.3–4.4, §7 | Mie extrapolation > 3 mm unverified; matte = thin screen assumed | T6 matte/turned/Al samples vs CMM | systematic offsets **beyond 3 µm for matte and turned surfaces**; report them as a definition (optical silhouette) or correct per finish |
+| Reflective vs matte, Al vs steel, turned | Al −0.4…+0.4 µm; matte −2.9 µm; turned Ra 0.4 / 0.8 / 1.6 −2.4 / −4.6 / −8.7 µm (mean line, not envelope) | §4.3–4.4, §7 | metal constants unverified; matte = thin screen assumed | T6 matte/turned/Al samples vs CMM | systematic offsets **beyond 3 µm for matte and turned surfaces**; defined as the optical silhouette (docs/formats/edges-v1.md), offset to a micrometer reported with `--surface-ra` |
 | Contamination, windows | speck in the flat ≤ 0.6 µm; speck after the flat 4–7 µm, not flagged; film: prism d(n−1)h′ (2.4 µm per 0.1 µm bump) | §4.5, §7 | | T7 dust test | **gap**: needs in-measurement contamination check; dry only |
 | Light at ~125 Hz | exposure 0.11–1.1 ms of 8 ms; ≥ 7× margin | §5 | transmissions assumed | T2 | pass |
 | 12-bit, 745 codes | no measurable loss at ≥ 50 % of full well | §5 | | T2 | pass (gain stage optional) |
@@ -527,8 +540,8 @@ To be filed as GitHub issues (each with the figure named):
 12. **Sim — 2-D Abbe image cannot converge** with affordable source sampling (8 per
     axis gave a 4 µm bias); replaced by the separable X-coherent/Z-incoherent model;
     corner diffraction at shoulders is approximate.
-13. **Sim — thick-object bias above D = 3 mm is extrapolated**; run the Mie series (or
-    Debye asymptotics) at 10–100 mm.
+13. **Sim — thick-object bias above D = 3 mm was extrapolated** (fixed, issue #16: exact up to
+    100 mm, §4.3).
 14. **Sim — the stepped-shaft table uses one defocus for both diameters** (≈ 1 µm).
 15. **Machine — carriage straightness** (10 µm/300 mm assumed) gives 20 µm on D unless
     X_c(z) is mapped (rod mapping: 0.27 µm rms demonstrated in simulation).
@@ -563,7 +576,7 @@ samples against a CMM or micrometer; T7 dust on the window before and after the 
   (calibration sets, scoring), `pipeline.py` (Rust CLI / bridge), `study_*.py`,
   `run_all.py`, `rust_bridge/` (fallback driver over intuiscan-core), `ref_estimator.py`
   (Python cross-check only), `tests/`.
-- Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc}.json`.
+- Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc,surface,field_end}.json`.
 - Figures: `docs/figures/sim/*.png` (all labelled "simulation (prediction)").
 - Example captures (raw-v1, 448 kB): `sim/e2e/examples/build1/` — dark/flat (8 frames
   each), `pin20` and `wire0.1` (16 frames, 120 r/min, with `truth.json`) and the frozen
