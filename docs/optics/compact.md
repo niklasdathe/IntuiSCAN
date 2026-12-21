@@ -30,8 +30,8 @@ head was rejected for that reason.
 | Same, with the cheap calibration set B | – | 0.71 / 1.19 µm |
 | Head temperature → datum on D | −5.6 µm/K | −5.5 µm/K (Al), −4.2 µm/K (PETG body) |
 | Datum drift over 2 h after warm-up, p95 | 4.2 µm (pin every 15 min) | **1.3 µm (chuck read before every scan)** |
-| Bench build, delivered DE incl. VAT | €1,085 | **€474** (€196 of it uncertain) |
-| Lathe build | €1,354 | **€531** (no Z glass scale, see §6) |
+| Bench build, delivered DE incl. VAT | €1,085 | **€471** (€196 of it uncertain) |
+| Lathe build | €1,354 | **€529** (no Z glass scale, see §6) |
 
 The shorter design is *better* optically, not just smaller: a pair of weak lenses has much
 less field curvature and pupil aberration than one strong singlet, so distortion drops from
@@ -139,7 +139,7 @@ for 2 h. Worst |D error| from the datum alone:
 - Limits: kinematic model, no image rendering; the per-scan chuck reading is taken as
   0.02 µm noise (125 frames × 0.2 µm edge noise from the MC).
 
-## 6. Calibration standards: €430 → €121
+## 6. Calibration standards: €430 → €119
 
 60 cheap-K9 builds of 2d, worst diameter error over −4 … 51 mm after calibration
 (2 max|ε|, the calibration share of the 3 µm budget):
@@ -147,7 +147,7 @@ for 2 h. Worst |D error| from the datum alone:
 | Set | p50 | p95 | ≤ 1 µm | Cost |
 |---|---|---|---|---|
 | A: pins Ø5/10/16 + 50 mm block, DAkkS | 0.61 | 0.99 | 95 % | €430 (TLS-1) |
-| **B: pin Ø10 + 50 mm block, standard certificate** | 0.71 | 1.19 | 90 % | **€121** |
+| **B: pin Ø10 + 50 mm block, standard certificate** | 0.71 | 1.19 | 90 % | **€119** |
 | C: 3 gauge-marked G10 balls + 50 mm block | 0.67 | 1.03 | 93 % | balls not priced |
 | E: same as B without certificates | 0.80 | 1.37 | 73 % | €95 |
 | D: 3 G10 balls only, no long reference | 1.05 | 2.11 | 48 % | balls not priced |
@@ -163,6 +163,9 @@ for 2 h. Worst |D error| from the datum alone:
   shop that does not state the gauge is a ±5 µm reference, which is useless here. A ball's
   silhouette is its diameter at any tilt, which is an advantage over pins. Balls still need a
   long reference (set D fails).
+- The cheapest balls found are "Grade 10" chrome steel balls at €3.55 each delivered (eBay
+  146621693212, Ø1–20 mm, read 2026-12-21). The grade is the seller's claim and no gauge is
+  stated, so they count as uncertified: useful as unseen test parts, not as set C.
 
 ## 7. What this does not change
 
