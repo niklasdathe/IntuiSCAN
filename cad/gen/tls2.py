@@ -469,9 +469,11 @@ def beams(L: Lay):
 # -------------------------------------------------------------------------------------------
 # lathe
 # -------------------------------------------------------------------------------------------
-def lathe(L: Lay):
+def lathe(L: Lay, plate=None):
     """(name, Part, group) in world: ModuLathe v2 bounding boxes (cad/gen/lathe_envelope.json,
-    as P2), the D100 chuck, the D125 chuck (TLS-1's) and a D100 x 200 workpiece."""
+    as P2), the D100 chuck, the D125 chuck (TLS-1's) and a D100 x 200 workpiece.
+    plate = (diameter, front face Z): a reference plate on the spindle flange (Z -80.3, issue #61);
+    the D100 chuck and the work then sit on its front face."""
     import assemblies as asm
     rows = json.load(open(os.path.join(HERE, "lathe_envelope.json")))["instances"]
     out = []
@@ -479,10 +481,17 @@ def lathe(L: Lay):
         out.append((P.name, P, g))
     c = L.p["chuck100"]
     Db, Lb = V(c["body_mm"])
-    zj = V(c["jaws_front_z_mm"])
+    z0 = -80.3
+    if plate is not None:
+        Dp, zf = plate
+        pl = Part("lathe_ref_plate", kind="lathe", color="#9aa3ad", opacity=0.6, material="steel reference plate")
+        pl.cyl([0, z0, 0], [0, 1, 0], Dp, zf - z0)
+        out.append((pl.name, pl, "spindle"))
+        z0 = zf
+    zj = V(c["jaws_front_z_mm"]) + (z0 + 80.3)
     ch = Part("lathe_chuck100", kind="lathe", color="#7d838b", opacity=0.6, material="chuck D100 (assumed outline)")
-    ch.cyl([0, -80.3, 0], [0, 1, 0], Db, Lb)
-    ch.cyl([0, -80.3 + Lb - EPS, 0], [0, 1, 0], Db, zj - (-80.3 + Lb) + EPS)
+    ch.cyl([0, z0, 0], [0, 1, 0], Db, Lb)
+    ch.cyl([0, z0 + Lb - EPS, 0], [0, 1, 0], Db, zj - (z0 + Lb) + EPS)
     out.append((ch.name, ch, "spindle"))
     wp = Part("work_d100", kind="lathe", color="#c9a86a", opacity=0.5, material="workpiece D100 x 200")
     wp.cyl([0, zj, 0], [0, 1, 0], 100.0, 200.0)

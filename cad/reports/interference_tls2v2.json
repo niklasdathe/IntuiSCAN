@@ -376,9 +376,10 @@
  "head_vs_lathe_rest": [],
  "beam_vs_lathe_rest": [],
  "sweep_beam_plane_Z": [
-  -20.0,
+  -62.0,
   -40.0,
   0.0,
+  2.0,
   40.0,
   80.0,
   120.0,
@@ -451,8 +452,38 @@
  ],
  "near_sweep": [
   {
+   "a": "tls2v2_tx_tray",
+   "b": "lathe_Spindle125_50_45_Z-62",
+   "d": 4.15
+  },
+  {
    "a": "tls2v2_rx_tray",
-   "b": "lathe_chuck100_Z-20",
+   "b": "lathe_Spindle125_50_45_Z-62",
+   "d": 4.15
+  },
+  {
+   "a": "tls2v2_rx_cover",
+   "b": "lathe_Spindle125_50_45_Z-62",
+   "d": 4.58
+  },
+  {
+   "a": "tls2v2_tx_cover",
+   "b": "lathe_Spindle125_50_45_Z-62",
+   "d": 4.58
+  },
+  {
+   "a": "tls2v2_window_tx",
+   "b": "lathe_Spindle125_50_45_Z-62",
+   "d": 8.3
+  },
+  {
+   "a": "tls2v2_window_rx",
+   "b": "lathe_Spindle125_50_45_Z-62",
+   "d": 8.3
+  },
+  {
+   "a": "tls2v2_rx_tray",
+   "b": "lathe_chuck100_Z-62",
    "d": 10.0
   },
   {
@@ -466,48 +497,18 @@
    "d": 10.0
   },
   {
+   "a": "tls2v2_rx_tray",
+   "b": "lathe_chuck100_Z+2",
+   "d": 10.0
+  },
+  {
    "a": "tls2v2_tx_tray",
-   "b": "lathe_chuck100_Z-20",
+   "b": "lathe_chuck100_Z-62",
    "d": 10.0
   },
   {
    "a": "tls2v2_tx_tray",
    "b": "lathe_chuck100_Z-40",
-   "d": 10.0
-  },
-  {
-   "a": "tls2v2_tx_tray",
-   "b": "lathe_chuck100_Z+0",
-   "d": 10.0
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "work_d100_Z+0",
-   "d": 10.0
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "work_d100_Z+40",
-   "d": 10.0
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "work_d100_Z+80",
-   "d": 10.0
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "work_d100_Z+120",
-   "d": 10.0
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "work_d100_Z+160",
-   "d": 10.0
-  },
-  {
-   "a": "tls2v2_rx_tray",
-   "b": "work_d100_Z+200",
    "d": 10.0
   }
  ],
