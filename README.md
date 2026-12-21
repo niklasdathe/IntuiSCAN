@@ -60,7 +60,7 @@ the centerline by about −3.2 µm/K. Details in `docs/sim/report.md` §8–9.
 
 Same principle, same sensor, still the full Ø100 chuck in the field. L1 becomes a pair of
 Ø75 f200 lenses (EFL 103) and L2 a pair of Ø40 f80 lenses with a 30 mm gap: object to
-sensor 302 mm instead of 444 mm, distortion 1.1 % instead of 4.3 %, field −6.75 … 53.75 mm
+sensor 303 mm instead of 444 mm, distortion 1.1 % instead of 4.3 %, field −6.75 … 53.75 mm
 (covers Ø100 in all 60 simulated cheap-lens builds, TLS-1 60 %). One printed body, cheap
 glass collimator, one certified pin and one gauge block (calibration p95 1.2 µm), and the
 chuck itself as a running datum (datum drift p95 1.3 µm over 2 h after warm-up, against
