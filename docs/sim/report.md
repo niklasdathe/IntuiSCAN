@@ -69,7 +69,7 @@ part geometry + machine kinematics ──► physical-optics edge image ──�
 | Thin screen + Mie correction added as a shift | Mie and Kirchhoff images agree to < 0.03 I0 away from the edge (test `test_mie_large_cylinder_approaches_kirchhoff_strip`); the correction is applied as a rigid shift of the edge, valid while the ESF shape change is small (the measured width change is < 2 %). |
 | Mie bias of thick cylinders | Computed exactly up to D = 100 mm since issue #16 (§4.3; chirp-z sum, kR = 6·10⁵). Results of §7–§10 were rendered with the older power law above 3 mm (2.1 instead of 1.0 µm at 100 mm); pins calibrate the term, so it enters only through material/finish differences. Metal constants stay **unverified**. |
 | Same σ in Z as in X for 2-D images (σ_z = 3.0 in params, 3.56 used) | Z source fill changes only the Z blur of shoulders (≲ 5 µm on transition widths). |
-| Turned surface as a periodic cusp (nose radius 0.4 mm) | Real surfaces add side-flow burrs and random roughness; the edge depth below the envelope is ~2.7 Ra in the model (1.35 Ra before issue #92: the marks were upside down), keep ±30 %. |
+| Turned surface as a periodic cusp (nose radius 0.4 mm) | Real surfaces add side-flow burrs and random roughness; the edge depth below the envelope is ~2.7 Ra in the model (1.35 Ra before issue #93: the marks were upside down), keep ±30 %. |
 | Window specks as Gaussian shadows in the flat | Depth/width from the wave model (`imaging_window_contamination.png`); bias numbers from the wave model. |
 | Optics map paraxial in Z, no vignetting in the flat | Flat falloff 15 % at the field ends (random per build), stray-light veil 0.2 %. |
 | PRNU 1 % rms instead of 3 % in the end-to-end runs | **Workaround for a runtime gap** (§9): at 3 % the runtime's contamination flag rejects most calibration edges. Flat-field correction removes PRNU to 0.1 µm (§5), so the choice does not change accuracy once the flag is fixed. |
@@ -142,7 +142,7 @@ The optical edge sits at the **mean line**, not the peak envelope: 1.08 µm belo
 the peaks at Ra 0.4, 2.15 at Ra 0.8, 4.31 at Ra 1.6, 8.82 µm at Ra 3.2 (radius;
 ×2 on D), i.e. ≈ 2.7·Ra with Ra = f²/(32 r) (`imaging_feed_marks.png`). For the exact Ra of
 the profile the closed form is (3√3/2)·Ra = 2.60·Ra. (Half of that was reported before
-issue #92: the simulated marks had round peaks and sharp valleys.) The dependence on the phase of
+issue #93: the simulated marks had round peaks and sharp valleys.) The dependence on the phase of
 the slice against the feed marks is < 0.02 µm up to Ra 0.8 and 0.55 / 4.9 µm p-p at Ra
 1.6 / 3.2 (feed 0.14 / 0.20 mm ≈ the slice length). A micrometer measures the peak
 envelope: comparisons with a contact measurement must add ≈ 5.2·Ra on the diameter
