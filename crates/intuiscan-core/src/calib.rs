@@ -1038,6 +1038,48 @@ mod tests {
         let u = inv(-1.5, -1.0);
         let (x, _, _) = cal.apply(Method::Fit, u, -1).unwrap();
         assert!((x + 1.5).abs() < 5e-5);
+        // Reference: docs/formats/calib-v1.md (issue #17) — every key the runtime writes
+        // is documented there, at the top level and in a map and an observation.
+        let doc = include_str!("../../../docs/formats/calib-v1.md");
+        let mut cal = cal;
+        cal.thermal = Some(Thermal {
+            temp_ref_head_c: 21.0,
+            captures: vec![],
+            coeffs: BTreeMap::new(),
+        });
+        let j: serde_json::Value = serde_json::from_str(&cal.to_json()).unwrap();
+        let mut keys: Vec<String> = j.as_object().unwrap().keys().cloned().collect();
+        keys.extend(j["maps"]["fit"].as_object().unwrap().keys().cloned());
+        keys.extend(
+            j["maps"]["fit"]["observations"][0]
+                .as_object()
+                .unwrap()
+                .keys()
+                .cloned(),
+        );
+        for k in keys {
+            assert!(doc.contains(&format!("`{k}`")), "calib-v1.md lacks `{k}`");
+        }
+    }
+
+    #[test]
+    fn artifacts_v1_doc_example_parses() {
+        // Reference: docs/formats/artifacts-v1.md (issue #17): the example in the format
+        // document must be accepted by the parser and mean what the table says.
+        let doc = include_str!("../../../docs/formats/artifacts-v1.md");
+        let a = doc.find("```json").unwrap() + 7;
+        let b = a + doc[a..].find("```").unwrap();
+        let set = ArtifactSet::parse(&doc[a..b]).unwrap();
+        assert_eq!(set.artifacts.len(), 2);
+        let p = set.get("p4.5").unwrap();
+        assert_eq!(
+            (p.kind.as_str(), p.diameter_mm, p.center_x_mm),
+            ("pin", 4.5012, 0.0)
+        );
+        let e = set.get("blade1").unwrap();
+        assert_eq!((e.kind.as_str(), e.x_mm, e.side), ("edge", 41.25, 1));
+        assert_eq!(set.captures["cal_p4.5"], "p4.5");
+        assert_eq!(set.orientation, Some(1));
     }
 
     #[test]

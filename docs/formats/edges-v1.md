@@ -18,7 +18,7 @@ frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags
 ## calib-v1.json (frozen calibration)
 
 Map from sensor `u_px` to object `X` and the centerline datum, with the data it was fitted
-on (artifact ids, certified sizes and uncertainties, temperatures, date, params version).
+on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artifacts-v1.md).
 
 ## profile-v1.json (for IntuiCAM)
 

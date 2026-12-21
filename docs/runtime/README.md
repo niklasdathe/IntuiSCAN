@@ -101,7 +101,7 @@ intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method 
   "diameter_mm","u_diameter_um","center_x_mm","certificate"}], "captures":{...}}`.
 * Exit status is non-zero on any error; warnings go to stderr.
 
-Formats: `docs/formats/{raw-v1,edges-v1}.md`. edges-v1 has three extra diagnostic
+Formats: `docs/formats/{raw-v1,edges-v1,calib-v1,artifacts-v1}.md`. edges-v1 has three extra diagnostic
 columns after the documented ten (`sigma_px,width_px,contrast`); readers find columns by
 name. Flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
 4 too many edges, 5 outside calibrated range, 6 contamination.
