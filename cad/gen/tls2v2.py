@@ -168,7 +168,7 @@ def fastener_cmds(kits, zb, covers=True):
 # face-seal groove for a cord gasket; deeper levels follow the pockets in a few steps. Every
 # inside corner is a cutter radius; glass seats get dogbone reliefs (cad/gen/dfm.py).
 # -------------------------------------------------------------------------------------------
-WALL, FLOOR, BOSS_D = 4.0, 3.0, 10.0
+WALL, FLOOR, BOSS_D = 3.0, 3.0, 10.0   # v2.4 and before: wall 4 (issue #76)
 TAB_Z = 10.0
 TB = 6.0                               # mirror backer thickness
 B_OUT = -(3.0 + TB + 1.5 + 10.0)       # outer 45 deg face: mirror 3 + backer + gap 1.5 + wall 10
@@ -176,7 +176,7 @@ FOIL_Z = (-24.0, 20.0)
 FOIL_SCREW_Z = -18.5
 CH_Y = 4.0         # beam channel half width in Z_m: rays use +-0.4 mm (docs/optics/strip-lenses.md)
 CH_ARM = 4.0       # arm channel half width: 8 mm slot, Ø8 cutter L/D 3.9 (v2.2: 3.0)
-FLANGE_H = 8.0     # flange band of tray and cover: the M3 cover screws clamp across it (v2.3: 12, issue #69)
+FLANGE_H = 6.0     # (v2.4: 8, issue #76) flange band of tray and cover: the M3 cover screws clamp across it (v2.3: 12, issue #69)
 FLANGE_W = 9.5     # least flange width from a pocket: groove (6.5 + 1.07) + 1.9 land
 BOSS_OFF = 10.5    # screw axis from the pocket edge: tap drill (r 1.25) 1.75 mm outside the groove
 # Face-seal groove for an AS568 0.070 in (1.78 mm) cord: gland depth 0.052 in, width 0.084 in
@@ -197,6 +197,53 @@ OUT_CLOSE = 22.0   # outline closing radius: fills the notches between screw lug
 # least width (Ø6 cutter, R3 corners).
 LIGHT_SKIN, LIGHT_RIM, LIGHT_WEB, LIGHT_MIN, LIGHT_DMIN = 3.0, 2.5, 2.5, 6.0, 4.0
 STOP_T = 5.0       # rx stop carrier plate (issue #66)
+
+
+# Saddle bracket (issue #76): post thickness along x and a taper to a wider foot, set by the
+# stiffness study (cad/gen/stiffness.py); v2.4 and before: a straight 10 mm post.
+BR_T = 30.0        # post thickness at the top (v2.4: 10)
+BR_TAPER = 20.0    # extra thickness at the foot
+BR_WIN = 2         # windows milled through the post along y: 0 none, 2 = two triangles either side of a diagonal
+BR_RIB = 8.0       # frame and diagonal width left around the windows
+# tx bracket: the source module carries no imaging optics (its motion only moves the
+# illumination), so a plain 20 mm post (f1 above 100 Hz for the heavier rx module) keeps its stock
+# at the v2.4 size: (post, taper, windows)
+BR_TX = (20.0, 0.0, 0)
+
+
+def bracket_shapes(L, s):
+    """The saddle bracket in module coordinates (y without the rest offset zb): base on the
+    saddle (z -160..-125), post up to the 12 mm top flange under the tray, flange; post inner
+    face at |x| 98, the post grows outwards. [("box", lo, hi) | ("xz", pts, y0, y1)]."""
+    zt, zbr = L.zt0, 52.0
+    y0, y1 = 86.0 - zbr, 110.0 - zbr
+    xi = 98.0
+    t, tp, win = (BR_T, BR_TAPER, BR_WIN) if s > 0 else BR_TX
+    sx = lambda a, b: tuple(sorted((s * a, s * b)))
+    out = []
+    b0, b1 = sx(xi, xi + 10.0)
+    out.append(("box", (b0, 35.0 - zbr, -160.0), (b1, y1, -125.0)))       # saddle base, 10 mm
+    if t + tp > 10.0:                                                    # foot under the post only
+        f0_, f1_ = sx(xi, xi + t + tp)
+        out.append(("box", (f0_, y0, -160.0), (f1_, y1, -125.0)))
+    post = [(xi, -125.0), (xi + t + tp, -125.0), (xi + t, zt - 12.0), (xi, zt - 12.0)]
+    out.append(("xz", [(s * x, z) for x, z in post], y0, y1))
+    if win:
+        # two windows either side of a diagonal from the inner foot to the outer top: the post
+        # becomes a triangulated frame (corners R3 for a Ø6 cutter)
+        import shapely.geometry as g
+        P = g.Polygon(post).buffer(-BR_RIB, join_style=2)
+        d = g.LineString([(xi, -125.0), (xi + t, zt - 12.0)]).buffer(BR_RIB / 2, cap_style=2)
+        W = P.difference(d)
+        for w in getattr(W, "geoms", [W]):
+            w = w.buffer(-3.0, join_style=2).buffer(3.0, join_style=1, quad_segs=3)
+            if w.area > 50.0:
+                out.append(("xzcut", [(s * x, z) for x, z in list(w.exterior.coords)[:-1]], y0, y1))
+    a0, a1 = sx(90.0, 98.0)
+    out.append(("box", (a0, 40.0 - zbr, -140.0), (a1, 75.0 - zbr, -125.0)))
+    f0, f1 = (78.0, max(110.0, xi + t)) if s > 0 else (-max(110.0, xi + t), -60.0)
+    out.append(("box", (f0, y0, zt - 12.0), (f1, y1, zt)))
+    return out
 
 
 class Rec:
@@ -907,17 +954,18 @@ def run(render=True):
         P.cmds = []
         P._started = False
         P.kind = "machined"
-        P.notes = "TLS-1 saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below)"
-        x0, x1 = sorted((s_ * 98.0, s_ * 108.0))
+        P.material = "aluminium 6082, milled from one block"
+        P.notes = ("saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below); "
+                   + ("30-50 mm tapered post with two windows and a diagonal (issue #76)" if s_ > 0 else
+                      "20 mm post (issue #76)"))
         z_top = L.zt0
-        P.box([x0, 35.0, -160.0], [x1, 110.0, -125.0])
-        P.box([x0, 86.0, -125.0], [x1, 110.0, z_top])
-        a0, a1 = sorted((s_ * 90.0, s_ * 98.0))
-        P.box([a0, 40.0, -140.0], [a1, 75.0, -125.0])
-        f0, f1 = sorted((s_ * 62.0, s_ * 110.0)) if s_ > 0 else (-110.0, -60.0)
-        if s_ > 0:
-            f0 = 78.0
-        P.box([f0, 86.0, z_top - 12.0], [f1, 110.0, z_top])
+        for sh in bracket_shapes(L, s_):
+            if sh[0] == "box":
+                P.box([sh[1][0], sh[1][1] + zb, sh[1][2]], [sh[2][0], sh[2][1] + zb, sh[2][2]])
+            else:                    # x-z polygon extruded along y (origin at y1, extrudes to -y)
+                k, pts, y0, y1 = sh
+                P.prism([0.0, y1 + zb, 0.0], [1, 0, 0], [0, 0, 1], pts, y1 - y0,
+                        op="cut" if k == "xzcut" else "join")
         for x, y in bolts:
             P.std_hole([x, y + zb, z_top - 12.0], [0, 0, 1], clearance="M5", depth=12.0)
         br.append((P.name, P, "frame"))
@@ -1128,11 +1176,11 @@ def write_md(L, rep, zb, zs):
     m = rep["mass_g_estimate"]
     tr = L.tr
     with open(p, "w") as f:
-        f.write("# TLS-2 v2.4 head: two sealed modules, tray + cover, strip lenses (CAD)\n\n"
+        f.write("# TLS-2 v2.5 head: two sealed modules, tray + cover, strip lenses (CAD)\n\n"
                 "Generated by `python3 cad/gen/tls2v2.py` (do not edit). Status: **modelled only**; nothing machined, "
                 "printed or fitted. Optics: TLS-2e, the 274 mm receiver of `docs/optics/short-path.md` (L1 D75 f200 + f150, "
                 "L2 gap 18), from `cad/reports/tls2_layout.json` (ray-trace predictions); strip sizes from "
-                "`docs/optics/strip-lenses.md`. Issues #32 (v2), #36 (v2.1: fewer parts, covered, fully modelled), #41 (v2.2: lighter, less stock, SolidCraft standard fasteners), #64 (v2.3: one clean machinable outline, cutter radii, gasket) and #66, #68, #69 (v2.4: stop carrier drilled from the parting face, spindle-housing clearance back to v2.2, 8 mm flange and core-out).\n\n"
+                "`docs/optics/strip-lenses.md`. Issues #32 (v2), #36 (v2.1: fewer parts, covered, fully modelled), #41 (v2.2: lighter, less stock, SolidCraft standard fasteners), #64 (v2.3: one clean machinable outline, cutter radii, gasket), #66, #68, #69 (v2.4: stop carrier drilled from the parting face, spindle-housing clearance back to v2.2, 8 mm flange and core-out) and #76 (v2.5: 3 mm walls, 6 mm flange, stiffer saddle brackets from the FE study in `docs/cad/stiffness.md`).\n\n"
                 "![both modules closed on the saddle brackets](../figures/cad/tls2v2_iso.png)\n\n"
                 "![covers off: trays with glass, mirrors, carriers and screws](../figures/cad/tls2v2_iso_open.png)\n\n"
                 "![top view, covers off, chief ray (red) through both folds](../figures/cad/tls2v2_top.png)\n\n"
@@ -1260,9 +1308,9 @@ def write_md(L, rep, zb, zs):
                 f.write(f"- {x['a']} to {x['b']}: {x['d']}\n")
             f.write("\n")
         f.write("## Shortfalls\n\n"
-                f"- Still heavier than v2.2 (v2.2: 578 cm3, about 1.56 kg in aluminium; v2.3: 979.6 cm3; v2.4: "
+                f"- Still heavier than v2.2 (v2.2: 578 cm3, about 1.56 kg in aluminium; v2.3: 979.6 cm3; v2.4: 830.4 cm3; v2.5: "
                 f"{rep['printed_volume_cm3']} cm3, about {m['aluminium'] / 1000:.2f} kg): the flange, the seal land and the "
-                "merged levels add material; the stiffness study (#76) sets the walls next.\n"
+                "merged levels add material. The stiffer rx bracket adds 17 EUR of bar stock (docs/cad/stiffness.md).\n"
                 "- The groove land is narrowest (about 1.4 mm) where the outline cleaning cuts a corner at the bay ends.\n"
                 "- Groove and cord dimensions are from a supplier table, not the standard (**unverified**); cord ends "
                 "butt onto the window gasket (a junction, not a closed ring). The IP rating is not tested.\n"

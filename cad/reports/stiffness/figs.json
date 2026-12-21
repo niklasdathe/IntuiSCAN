@@ -1,0 +1,3 @@
+{"labels": ["current", "w3", "t20", "t20p15", "t30p20w3", "t30p20w3win", "proposed"],
+ "names": ["v2.4 (10 mm post)", "walls 3 / flange 6 only", "20 mm post", "20 mm post, taper 15", "30 mm post, taper 20, walls 3", "  + windows, 6 mm ribs", "v2.5: + 8 mm ribs, slim base"],
+ "base": "current", "best": "proposed"}
