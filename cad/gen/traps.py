@@ -46,6 +46,28 @@ def top_traps(occ, h, min_depth=0.5):
     return float(trap.sum() * h * h), float(depth.max()), depth
 
 
+def tilted(occ, angle_deg):
+    """The voxel part turned about the y axis (machine Z, the spindle axis) by angle_deg: on a
+    slant bed the carriage, and with it the head, is tilted by the bed angle (x across the bed
+    rises by the angle). Nearest-voxel resampling."""
+    from scipy import ndimage
+    if abs(angle_deg) < 1e-9:
+        return np.asarray(occ, bool)
+    return ndimage.rotate(np.asarray(occ, np.uint8), angle_deg, axes=(0, 2), order=0, reshape=True,
+                          prefilter=False) > 0
+
+
+def module_traps(log, mod, brackets=(), h=1.0, angles=(0.0,)):
+    """Pour test of a closed module (tray + cover, and its bracket shapes) at each tilt angle."""
+    import stiffness as S
+    occ, _, _ = S.voxelise(log, [f"tls2v2_{mod}_tray", f"tls2v2_{mod}_cover"], list(brackets), h)
+    out = {}
+    for a in angles:
+        ar, d, dep = top_traps(tilted(occ, a), h)
+        out[f"{a:g}"] = dict(trap_area_mm2=round(ar, 1), trap_depth_max_mm=round(d, 2))
+    return out
+
+
 def cover_traps(log, parts, h=1.0):
     """Pour test of each part in `parts` (names in the prism log of stiffness.capture)."""
     import stiffness as S
