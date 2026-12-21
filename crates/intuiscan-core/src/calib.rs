@@ -179,9 +179,190 @@ pub struct Calibration {
     pub artifacts: Vec<Artifact>,
     #[serde(default)]
     pub warnings: Vec<String>,
+    /// Head temperature coefficient of the centerline (issue #7); absent in older files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal: Option<Thermal>,
 }
 
+/// Head temperature coefficient of the centerline, fitted from a thermal step on a
+/// datum pin (both edges in view): `X ← X − k·(T_head − T_ref)` for every edge.
+///
+/// Model: the dominant predicted error of the one-edge reading is the datum (the
+/// mid-point of the head's view of the spindle axis) moving with head temperature
+/// (docs/sim/report.md §8: −3.2 µm/K on X, −6.4 µm/K on D); the scale change is an
+/// order of magnitude smaller and not modelled. The mid-point of a pin's two edges is
+/// independent of its diameter, so its drift is the centerline drift. `k` is the slope
+/// of an ordinary least-squares line through (mean head temperature, mean mid-point)
+/// of each thermal capture (two or more captures).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Thermal {
+    /// Head temperature of the map (mean over the calibration observations), °C.
+    pub temp_ref_head_c: f64,
+    /// Capture names of the thermal step.
+    pub captures: Vec<String>,
+    /// Per method: coefficient and the data it was fitted on.
+    pub coeffs: BTreeMap<String, ThermalCoef>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ThermalCoef {
+    /// dX_mid/dT_head (mm/K).
+    pub k_mm_per_k: f64,
+    /// Standard uncertainty of k (mm/K); absent with only two captures.
+    #[serde(default)]
+    pub u_k_mm_per_k: Option<f64>,
+    /// Per capture: mean head temperature (°C) and mean two-edge mid-point (mm).
+    pub temps_c: Vec<f64>,
+    pub mids_mm: Vec<f64>,
+}
+
+/// Smallest head temperature span of a thermal step (K). Assumed: 10× the 0.1 K
+/// resolution of the head sensor (params/tls1.yaml), so that k is good to ~10 %.
+pub const THERMAL_MIN_SPAN_K: f64 = 1.0;
+
 impl Calibration {
+    /// Centerline correction (mm) to subtract from X at head temperature `temp_c`:
+    /// `k·(T − T_ref)`; 0 without a thermal term, NaN when the temperature is unknown.
+    pub fn thermal_offset_mm(&self, m: Method, temp_c: f64) -> f64 {
+        let Some(th) = &self.thermal else {
+            return 0.0;
+        };
+        let key = if th.coeffs.contains_key(m.as_str()) {
+            m.as_str()
+        } else {
+            "fit"
+        };
+        match th.coeffs.get(key) {
+            Some(c) => c.k_mm_per_k * (temp_c - th.temp_ref_head_c),
+            None => 0.0,
+        }
+    }
+
+    /// Mean two-edge mid-point X (mm) of a capture under this calibration, and its mean
+    /// head temperature: frames with exactly two clean edges of opposite polarity.
+    /// Used by the thermal step and the re-zero on a datum pin. No thermal correction.
+    pub fn capture_midpoint(&self, m: Method, frames: &[FrameEdges]) -> Option<(f64, f64, usize)> {
+        let mut mids = Vec::new();
+        let mut temps = Vec::new();
+        for f in frames {
+            let es: Vec<&Edge> = f.edges.iter().filter(|e| e.flags == 0).collect();
+            if es.len() != 2 || es[0].polarity == es[1].polarity {
+                continue;
+            }
+            let (Some(a), Some(b)) = (
+                self.apply(m, es[0].u_px, es[0].polarity),
+                self.apply(m, es[1].u_px, es[1].polarity),
+            ) else {
+                continue;
+            };
+            if !(a.2 && b.2) {
+                continue;
+            }
+            mids.push(0.5 * (a.0 + b.0));
+            if f.temp_head_c.is_finite() {
+                temps.push(f.temp_head_c);
+            }
+        }
+        if mids.is_empty() {
+            return None;
+        }
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        let t = if temps.is_empty() {
+            f64::NAN
+        } else {
+            mean(&temps)
+        };
+        Some((mean(&mids), t, mids.len()))
+    }
+
+    /// Fit the thermal term from captures of one datum pin at two or more head
+    /// temperatures (each `(name, edges per method)`), and recompute the id.
+    pub fn fit_thermal(
+        &mut self,
+        steps: &[(String, BTreeMap<Method, Vec<FrameEdges>>)],
+    ) -> Result<(), String> {
+        let t_ref = {
+            let v: Vec<f64> = self
+                .maps
+                .values()
+                .flat_map(|m| m.observations.iter().map(|o| o.temp_head_c))
+                .filter(|t| t.is_finite())
+                .collect();
+            if v.is_empty() {
+                return Err("thermal: calibration captures carry no head temperature".into());
+            }
+            v.iter().sum::<f64>() / v.len() as f64
+        };
+        if steps.len() < 2 {
+            return Err("thermal: at least two captures at different head temperatures".into());
+        }
+        let mut coeffs = BTreeMap::new();
+        for key in self.maps.keys().cloned().collect::<Vec<_>>() {
+            let Some(m) = Method::parse(&key) else {
+                continue;
+            };
+            let mut ts = Vec::new();
+            let mut xs = Vec::new();
+            for (name, per) in steps {
+                let frames = per
+                    .get(&m)
+                    .ok_or(format!("thermal: {name}: no {key} edges"))?;
+                let (x, t, _) = self.capture_midpoint(m, frames).ok_or(format!(
+                    "thermal: {name}: no frame with two clean edges ({key})"
+                ))?;
+                if !t.is_finite() {
+                    return Err(format!("thermal: {name}: no head temperature in aux.csv"));
+                }
+                ts.push(t);
+                xs.push(x);
+            }
+            let n = ts.len() as f64;
+            let tm = ts.iter().sum::<f64>() / n;
+            let xm = xs.iter().sum::<f64>() / n;
+            let stt: f64 = ts.iter().map(|t| (t - tm).powi(2)).sum();
+            let span = ts.iter().cloned().fold(f64::NEG_INFINITY, f64::max)
+                - ts.iter().cloned().fold(f64::INFINITY, f64::min);
+            if span < THERMAL_MIN_SPAN_K {
+                return Err(format!(
+                    "thermal: head temperature span {span:.2} K < {THERMAL_MIN_SPAN_K} K"
+                ));
+            }
+            let k: f64 = ts
+                .iter()
+                .zip(&xs)
+                .map(|(t, x)| (t - tm) * (x - xm))
+                .sum::<f64>()
+                / stt;
+            let u_k = if ts.len() > 2 {
+                let rss: f64 = ts
+                    .iter()
+                    .zip(&xs)
+                    .map(|(t, x)| (x - xm - k * (t - tm)).powi(2))
+                    .sum();
+                Some((rss / (n - 2.0) / stt).sqrt())
+            } else {
+                None
+            };
+            coeffs.insert(
+                key,
+                ThermalCoef {
+                    k_mm_per_k: k,
+                    u_k_mm_per_k: u_k,
+                    temps_c: ts,
+                    mids_mm: xs,
+                },
+            );
+        }
+        self.thermal = Some(Thermal {
+            temp_ref_head_c: t_ref,
+            captures: steps.iter().map(|s| s.0.clone()).collect(),
+            coeffs,
+        });
+        let id_src = serde_json::to_string(&(&self.maps, &self.thermal)).unwrap_or_default();
+        self.id = format!("cal-{:016x}", fnv1a(id_src.as_bytes()));
+        Ok(())
+    }
+
     pub fn parse(s: &str) -> Result<Self, String> {
         let c: Calibration = serde_json::from_str(s).map_err(|e| format!("calib.json: {e}"))?;
         if c.format != CALIB_FORMAT {
@@ -751,6 +932,7 @@ pub fn calibrate(
         noise,
         artifacts: set.artifacts.clone(),
         warnings,
+        thermal: None,
     })
 }
 
@@ -840,6 +1022,7 @@ mod tests {
             noise: None,
             artifacts: vec![],
             warnings: vec![],
+            thermal: None,
         };
         for u in (100..3380).step_by(50) {
             let u = u as f64;

@@ -17,7 +17,7 @@ use intuiscan_acq::capture_io::read_capture;
 use intuiscan_core::calib::{calibrate, ArtifactSet, CalCapture, Calibration};
 use intuiscan_core::edge::{DetectOptions, Method, Template};
 use intuiscan_core::edges_io;
-use intuiscan_core::pipeline::{process_capture, to_rows, FrameEdges};
+use intuiscan_core::pipeline::{process_capture, to_rows_with, FrameEdges};
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel};
 use intuiscan_core::profile::{self, ProfileOptions};
 use intuiscan_core::raw::Capture;
@@ -34,8 +34,10 @@ USAGE:
   intuiscan info <capture-dir>
   intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                    [--dark DIR] [--flat DIR] [--max-edges N]
+                   [--rezero DATUM-DIR [--rezero-center MM]]
   intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                    [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
+                   [--thermal DATUM-DIR,DATUM-DIR[,...]]
   intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
                    [--dz MM] [--min-n N] [--shoulder-um UM]
 ";
@@ -213,7 +215,36 @@ fn cmd_replay(a: &Args) -> Res<()> {
     }
     let opts = detect_opts(noise, method, max_edges);
     let frames = process_capture(&cap, &corr, &opts, template.as_ref(), None);
-    let rows = to_rows(&frames, calib.as_ref(), method);
+    if let Some(c) = &calib {
+        if c.thermal.is_some() && frames.iter().any(|f| !f.temp_head_c.is_finite()) {
+            warns.push("calibration has a head temperature term but frames have no temp_head_C: not applied to those frames".into());
+        }
+    }
+    // Re-zero on a datum pin (issue #7): its two-edge mid-point gives the centerline now.
+    let rezero = match a.get("rezero") {
+        None => 0.0,
+        Some(d) => {
+            let c = calib.as_ref().ok_or("--rezero needs --calib")?;
+            let dd = Path::new(d);
+            let (dc, mut dw) = load(dd)?;
+            let (mut dcorr, _) = corrector_for(dd, &dc, a.get("dark"), a.get("flat"), &mut dw)?;
+            dcorr.noise = noise;
+            warns.extend(dw.into_iter().map(|w| format!("{d}: {w}")));
+            let df = process_capture(&dc, &dcorr, &opts, template.as_ref(), None);
+            let (mid, t, nf) = c
+                .capture_midpoint(method, &df)
+                .ok_or(format!("--rezero {d}: no frame with two clean edges"))?;
+            let th = c.thermal_offset_mm(method, t);
+            let centre = a.num::<f64>("rezero-center")?.unwrap_or(0.0);
+            let off = mid - if th.is_finite() { th } else { 0.0 } - centre;
+            eprintln!(
+                "replay: re-zero on {d}: mid-point {mid:.5} mm over {nf} frames, offset {:.2} um",
+                off * 1e3
+            );
+            off
+        }
+    };
+    let rows = to_rows_with(&frames, calib.as_ref(), method, rezero);
     std::fs::write(out, edges_io::encode(&rows)).map_err(|e| format!("{out}: {e}"))?;
     let n_edges: usize = frames.iter().map(|f| f.edges.len()).sum();
     eprintln!(
@@ -226,6 +257,12 @@ fn cmd_replay(a: &Args) -> Res<()> {
         eprintln!("warning: {w}");
     }
     Ok(())
+}
+
+fn warns_print(ctx: &str, w: &[String]) {
+    for x in w {
+        eprintln!("warning: {ctx}: {x}");
+    }
 }
 
 fn iso_now() -> String {
@@ -360,7 +397,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
         .collect();
     let m0 = &items[0].cap.meta;
     let created = a.get("created").map(String::from).unwrap_or_else(iso_now);
-    let cal = calibrate(
+    let mut cal = calibrate(
         &caps,
         &set,
         m0.active_count,
@@ -370,6 +407,48 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
         &created,
         warns,
     )?;
+    if let Some(list) = a.get("thermal") {
+        // Thermal step (issue #7): one datum pin at two or more head temperatures.
+        let mut steps = Vec::new();
+        for d in list.split(',').filter(|s| !s.is_empty()) {
+            let dir = Path::new(d);
+            let (cap, w) = load(dir)?;
+            warns_print(d, &w);
+            let mut cw = Vec::new();
+            let (mut corr, _) = corrector_for(dir, &cap, a.get("dark"), a.get("flat"), &mut cw)?;
+            warns_print(d, &cw);
+            corr.noise = noise;
+            let mut per = BTreeMap::new();
+            for m in [Method::Fit, Method::Thr, Method::Tpl] {
+                if !cal.maps.contains_key(m.as_str()) {
+                    continue;
+                }
+                let o = detect_opts(noise, m, max_edges);
+                let t = if m == Method::Tpl {
+                    cal.template.as_ref()
+                } else {
+                    None
+                };
+                per.insert(m, process_capture(&cap, &corr, &o, t, None));
+            }
+            let name = dir
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| d.to_string());
+            steps.push((name, per));
+        }
+        cal.fit_thermal(&steps)?;
+        if let Some(th) = &cal.thermal {
+            for (k, c) in &th.coeffs {
+                eprintln!(
+                    "  thermal {k}: {:.3} um/K on X ({:.3} um/K on D), T_ref {:.2} C",
+                    c.k_mm_per_k * 1e3,
+                    2.0 * c.k_mm_per_k * 1e3,
+                    th.temp_ref_head_c
+                );
+            }
+        }
+    }
     std::fs::write(out, cal.to_json()).map_err(|e| format!("{out}: {e}"))?;
     eprintln!(
         "calibrate: {} captures -> {out} (id {}, methods: {})",
