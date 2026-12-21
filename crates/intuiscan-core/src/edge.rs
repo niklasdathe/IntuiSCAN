@@ -1303,7 +1303,7 @@ mod tests {
         // centred 1–14 px on the dark side: its shadow covers the transition from the
         // dark side and ends within 10 px into the bright side, where the real ESF wing
         // still rises, and one frame cannot tell it from a shifted edge (fitted width
-        // changes < 3 %; follow-up issue). Without a speck
+        // changes < 3 %; issue #38: caught across frames by crate::temporal). Without a speck
         // and with shot noise of 0.3 % (≈ 1e5 e⁻ open beam, the predicted full well) the
         // flag may fire in at most 1 % of frames.
         let n = 400;

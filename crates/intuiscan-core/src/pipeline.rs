@@ -5,6 +5,10 @@ use crate::edge::{detect, esf_samples, flags, DetectOptions, Edge, Method, Templ
 use crate::edges_io::EdgeRow;
 use crate::preprocess::Corrector;
 use crate::raw::{aux_flags, Capture};
+use crate::temporal::SpeckMap;
+
+/// Normalised ESF samples `(d, t)` of one edge.
+type EsfSamples = Vec<(f64, f64)>;
 
 /// Edges of one frame plus its auxiliary data.
 #[derive(Debug, Clone)]
@@ -20,27 +24,35 @@ pub struct FrameEdges {
     pub edges: Vec<Edge>,
 }
 
-/// Run the edge detector on every frame. When `esf` is given, normalised ESF samples of
-/// every clean, unpaired `fit` edge are appended to it (template building).
+/// Run the edge detector on every frame, then the temporal speck check over all frames
+/// ([`crate::temporal`], issue #38). When `esf` is given, normalised ESF samples of
+/// every clean, unpaired `fit` edge are appended to it (template building); edges that
+/// the temporal check flags are left out.
 pub fn process_capture(
     cap: &Capture,
     corr: &Corrector,
     opts: &DetectOptions,
     template: Option<&Template>,
-    mut esf: Option<&mut Vec<(f64, f64)>>,
+    esf: Option<&mut Vec<(f64, f64)>>,
 ) -> Vec<FrameEdges> {
     let mut out = Vec::with_capacity(cap.frames.len());
+    let mut map = SpeckMap::new(cap.meta.active_count);
+    // ESF samples per (frame, edge), kept until the temporal check has run.
+    let mut pending: Vec<(usize, usize, EsfSamples)> = Vec::new();
     for (i, f) in cap.frames.iter().enumerate() {
         let c = corr.apply(&cap.meta, f);
         let mut edges = detect(&c, opts, template, &corr.contamination);
+        map.add(&c.t, &edges);
         let a = cap.aux[i];
         if a.flags & aux_flags::SATURATED != 0 {
             edges.iter_mut().for_each(|e| e.flags |= flags::SATURATED);
         }
-        if let Some(buf) = esf.as_deref_mut() {
-            for e in &edges {
+        if esf.is_some() {
+            for (j, e) in edges.iter().enumerate() {
                 if e.flags == 0 && !e.paired && e.method == Method::Fit {
-                    esf_samples(&c.t, e, opts.window(), buf);
+                    let mut v = Vec::new();
+                    esf_samples(&c.t, e, opts.window(), &mut v);
+                    pending.push((i, j, v));
                 }
             }
         }
@@ -54,6 +66,17 @@ pub fn process_capture(
             aux_flags: a.flags,
             edges,
         });
+    }
+    let mask = map.finish();
+    for f in out.iter_mut() {
+        mask.flag(&mut f.edges);
+    }
+    if let Some(buf) = esf {
+        for (i, j, v) in pending {
+            if out[i].edges[j].flags == 0 {
+                buf.extend(v);
+            }
+        }
     }
     out
 }

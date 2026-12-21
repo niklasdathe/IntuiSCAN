@@ -13,7 +13,7 @@ frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags
 - `method`: `fit` (edge-spread model fit) or `thr` (interpolated 50 % threshold).
 - `flags`: bit 0 saturated, bit 1 low contrast, bit 2 fit did not converge, bit 3 edge
   within 8 px of the field end, bit 4 more edges than expected, bit 5 outside
-  calibrated field, bit 6 contamination suspected (flat-field deviation near the edge).
+  calibrated field, bit 6 contamination suspected (flat-field deviation near the edge, a dip of the open beam next to it in the frame, or a fixed dip found across the frames of the capture).
 
 ## calib-v1.json (frozen calibration)
 

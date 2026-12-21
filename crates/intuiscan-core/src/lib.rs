@@ -8,6 +8,7 @@
 //! * [`profile`] — Z binning, θ aggregation, runout, shoulder detection (profile-v1)
 //! * [`edges_io`] — edges-v1 CSV
 //! * [`harmonic`] — first-harmonic (eccentricity) fit
+//! * [`temporal`] — fixed specks found across the frames of a capture (issue #38)
 //! * [`pipeline`] — capture → edges glue used by the CLI and the tests
 
 pub mod calib;
@@ -19,3 +20,4 @@ pub mod pipeline;
 pub mod preprocess;
 pub mod profile;
 pub mod raw;
+pub mod temporal;

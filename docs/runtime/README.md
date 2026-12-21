@@ -90,7 +90,17 @@ intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method 
   on each edge's bright side, 2 ESF widths to 80 px out, t is fitted with the smooth
   wing model `p + q/d + r d`; a 5-px mean residual beyond max(1 %, 5 sigma) is flagged.
   A speck whose shadow covers the edge from the dark side (centre 0.02-0.22 mm into the
-  shadow) is not detected and biases the edge by up to 5 um (geometric model).
+  shadow) is not detected in one frame and biases the edge by up to 5 um (geometric
+  model).
+* After all frames of a capture, a temporal check (`temporal`, issue #38) looks for
+  such fixed specks: each pixel is averaged over the frames in which it is open beam
+  (>= 40 px from every edge, t > 0.5; each frame divided by the median of its open
+  pixels), compared with its running median over +-50 px, and a 5-px mean dip or bump
+  beyond max(1 %, 5 robust sigma) marks it; every edge within 40 px of a marked pixel
+  gets bit 6 in every frame. It needs the pixels under the speck to be open in at
+  least 5 frames: the edge has to move by about 1 mm (a shoulder in the Z traverse) or
+  the part has to leave the beam (empty-beam frames). A plain cylinder scanned at one
+  diameter without empty-beam frames leaves those pixels unchecked.
 * Without a flat, t is normalised by the frame's smooth bright envelope (running median
   of the bright pixels), which follows vignetting and the LED profile.
 * `calibrate` assigns an artifact to each capture through `artifacts.json`
@@ -155,6 +165,8 @@ thermal drift) are the subject of the simulation workstream (`docs/sim/`).
 * The Pico 2 theta/Z stream and its merge by ICG frame counter (`Merged`) is exercised
   only with in-memory streams; no serial transport for it exists yet.
 * Sustained throughput, USB latency and dropped-frame handling.
+* The temporal speck check constants (open beam >= 40 px from an edge, >= 5 open
+  frames, 40 px reach) are assumptions without an outside reference.
 * The contamination test constants (`CONTAMINATION_K` = 5, floor 0.5 %, 5-px box), the
   dark-in-flat limit (50 %, 3 px, 8 px margin) and the shoulder threshold (20 um) are
   assumptions without an outside reference.
