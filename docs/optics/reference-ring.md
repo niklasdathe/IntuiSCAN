@@ -96,8 +96,54 @@ What changes against the rules in the table:
 If the chuck front is not at Z −14 on the real lathe, keep the band within 10 mm of the
 chuck's front face and inside the head's reach.
 
+## 3b. Two references: chuck band plus spindle flange (owner, 2026-12-21)
+
+The owner's refinement: a second reference behind the chuck, on the spindle flange, that
+never changes, and the chuck band in front of it. Reading both and comparing their
+runout tables gives three uses. The simulation (`run_two` in
+`sim/e2e/study_chuck_datum.py`, part D40, flange 50 mm behind the band, the flange
+warming by an assumed 50–100 % of the chuck rise) gives these p95 values for the worst
+|D error| over 2 h. They are predictions:
+
+| X_c taken from | after 4 h warm-up | after 1 h | from cold |
+|---|---|---|---|
+| **chuck band only** | **1.21 µm** | **2.12 µm** | 11.8 µm |
+| flange reference only | 1.28 µm | 2.89 µm | 18.6 µm |
+| two-point fit (band + flange, tilt removed) | 2.80 µm | 3.13 µm | **9.1 µm** |
+
+![Two references](../figures/sim/tls2_two_references.png)
+
+What the second reference is good for:
+
+1. **A master that survives chuck changes.** After a chuck change, read both for one
+   revolution each. The flange gives `X_c(θ)`, so the new band table is
+   `R_band(θ) = X_band(θ) − X_c(θ)`, with no gauge pin needed. The pin is needed only once,
+   to calibrate the flange.
+2. **Checking chuck seating.** The difference of the two runout tables is the chuck's
+   eccentricity and wobble on the spindle. A change of more than 2 µm after re-mounting
+   means the chuck was not seated or there is a chip on the register.
+3. **A warm-up indicator.** The difference of the two mean readings follows the axis tilt.
+   Scanning can start once it changes by less than 0.5 µm per 10 min (threshold assumed).
+
+What it is not good for: correcting every scan with a two-point fit. Extrapolating
+from the two readings to the part removes the tilt but adds the difference of the two
+growths and straightness residuals. Once the machine is warm this costs more than it
+removes (2.8 µm against 1.2 µm). From cold it helps (9.1 µm against 11.8 µm) but still
+misses the 3 µm budget. So the band is used for each scan, and the flange is used for
+calibration and checks.
+
+**Reach.** The flange directly behind the chuck is not reachable (issue #53: at Z −88 the
+module windows hit the Ø125 housing). It becomes reachable as a **reference plate**:
+a steel plate about 15 mm thick between the spindle flange and the chuck, with its OD
+(about Ø96, radius 48, inside the field) turned in place. This moves the chuck 15 mm toward
+the tailstock, so the plate's rim lies at about Z −80 … −65, inside the head's reach. It
+costs 15 mm of Z travel and adds one more joint in the chuck stack, and the plate must be
+as stiff as a back plate (unverified, to check in CAD).
+
 ## 4. Scan sequence
 
+0. After a chuck change: read the flange plate and the band, rebuild `R_band(θ)` from the
+   flange (3b.1), and check the seating (3b.2).
 1. Move the head to the ring Z and read it for one revolution (125 frames at 60 r/min, about 1 s).
 2. `X_c(θ) = X_ring(θ) − R_ring(θ)`; check the mean against the last reading. A jump above
    2 µm flags a dirty ring or a bumped head.

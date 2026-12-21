@@ -139,6 +139,77 @@ def figure(out, summ):
     save(fig, "tls2_chuck_datum.png")
 
 
+def run_two(n, seed0=0, R_part=20.0, warm_s=4 * 3600.0, dz_flange=50.0, R_band=49.8, R_flange=48.0):
+    """Owner's two-reference idea (2026-12-21 11:01): a band on the chuck rim AND a flange
+    reference behind it on the spindle (a reference plate between spindle flange and chuck),
+    both read before every scan.  Three ways to use them:
+      band only            X_c from the chuck band (as reference-ring.md)
+      flange only          X_c from the flange reference, dz_flange further from the part
+      two-point (tilt)     linear extrapolation of the two axis readings to the part Z,
+                           which removes the axis tilt but amplifies the growth difference
+    Same kinematic model and assumed ranges as run(); the flange warms by a random
+    fraction (0.5-1, assumed) of the chuck rise."""
+    p = P.load()
+    b = S.Build.__dataclass_fields__
+    bracket = b["bracket_um_per_K"].default
+    sens = b["sensor_lat_um_per_K"].default * 2
+    o0, o50 = tls2_optics_um_per_K()
+    st = P.v(p, "machine.carriage_straightness_um_per_300mm")
+    t = np.arange(0.0, 7200.0 + 1, 60.0)
+    z_band, z_part = -5.0, -60.0
+    z_fl = z_band + dz_flange
+    names = ["chuck band only", "flange reference only", "two-point: band + flange, tilt removed"]
+    out = {k: [] for k in names}
+    for k in range(n):
+        r = np.random.default_rng(seed0 + k)
+        hs = r.uniform(2.0, 30.0)
+        tilt_frac = r.uniform(0.0, 0.5)
+        dTc_max = r.uniform(1.0, 6.0)
+        fl_frac = r.uniform(0.5, 1.0)              # [assumed] flange rise / chuck rise
+        drift = r.uniform(0.2, 3.0) * np.sign(r.normal())
+        st_res = r.normal(0, 0.3e-3)
+        m = S.Machine(seed=k, straight_um_per_300=st, headstock_drift_um=hs, t_since_start_s=warm_s)
+        rise = lambda tt: m.headstock(tt) - m.headstock(0.0)
+        axis = lambda tt, z: rise(tt) * (1 + tilt_frac * z / 150.0)
+        Tc = dTc_max * (np.exp(-warm_s / 1800.0) - np.exp(-(warm_s + t) / 1800.0))
+        Th = drift * t / 3600.0
+        e = lambda X: (o0 + (o50 - o0) * X / 50.0 + sens - bracket) * 1e-3
+        n1 = r.normal(0, 0.02e-3, len(t))
+        n2 = r.normal(0, 0.02e-3, len(t))
+        st2 = r.normal(0, 0.3e-3)
+        x_band = axis(t, z_band) + R_band * STEEL * Tc + e(R_band) * Th + n1 + st_res
+        x_fl = axis(t, z_fl) + R_flange * STEEL * Tc * fl_frac + e(R_flange) * Th + n2 + st2
+        lever = (z_part - z_band) / (z_band - z_fl)
+        x_two = x_band + (x_band - x_fl) * lever
+        truth = axis(t, z_part) + e(R_part) * Th
+        for name, est in zip(names, (x_band, x_fl, x_two)):
+            out[name].append(float(np.max(np.abs(2 * (truth - est))) * 1e3))
+    return {k: dict(p50=float(np.percentile(v, 50)), p95=float(np.percentile(v, 95))) for k, v in out.items()}
+
+
+def two_sweep(n=150):
+    res = {}
+    for warm in (4 * 3600.0, 3600.0, 0.0):
+        res[f"{warm/3600:g} h"] = run_two(n, warm_s=warm)
+    return res
+
+
+def figure_two(res):
+    names = list(next(iter(res.values())))
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    w = 0.26
+    x = np.arange(len(res))
+    for i, nm in enumerate(names):
+        ax.bar(x + (i - 1) * w, [res[h][nm]["p95"] for h in res], w, label=nm, color=C[i])
+    ax.axhline(3.0, color=C[1], ls="--", lw=1)
+    ax.set_yscale("log")
+    ax.set_xticks(x, [f"after {h} of spindle running" for h in res])
+    ax.set_ylabel("p95 worst |D error| over 2 h (um)")
+    ax.set_title("Chuck band + flange reference: the two-point fit helps only from cold", fontsize=9)
+    ax.legend(fontsize=7, frameon=False)
+    save(fig, "tls2_two_references.png")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=300)
@@ -147,8 +218,11 @@ def main(argv=None):
     _, summ_cold, _ = run(a.n, warm_s=0.0)
     dzs, sweep = ring_sweep()
     figure_ring(dzs, sweep)
+    two = two_sweep()
+    figure_two(two)
     res = dict(inputs=inp, n=a.n, summary_after_4h_warmup=summ, summary_from_cold_start=summ_cold,
-               ring_sweep=dict(ring_dz_mm=dzs, p95_um_part_D40=sweep))
+               ring_sweep=dict(ring_dz_mm=dzs, p95_um_part_D40=sweep),
+               two_references_part_D40=two)
     (OUT / "tls2_chuck_datum.json").write_text(json.dumps(res, indent=1))
     figure(out, summ)
     print(json.dumps(res, indent=1))
