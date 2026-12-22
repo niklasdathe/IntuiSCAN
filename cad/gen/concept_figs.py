@@ -57,11 +57,16 @@ def concept_parts(C, flip=False):
     return parts
 
 
-def bracket_parts(L, flip=False, dy=0.0):
+def bracket_parts(L, flip=False, dy=0.0, zbot=None):
     out = []
     for s, nm in ((1, "pos"), (-1, "neg")):
         P = Part(f"c_bracket_{nm}", kind="machined", material="aluminium 6082")
-        for sh in K.bracket(L, s):
+        z0 = L.zt0
+        if zbot:
+            L.zt0 = zbot["rx" if s > 0 else "tx"]
+        shapes = K.bracket(L, s)
+        L.zt0 = z0
+        for sh in shapes:
             if sh[0] == "box":
                 lo, hi = list(sh[1]), list(sh[2])
                 lo[1] += dy
@@ -161,22 +166,36 @@ def main():
     opt = optics(L)
     B = [P for P in T.beams(L) if P.name == "beam_chief"]
     zb = T.V(L.p["beam_plane_rest_z_mm"])
-    for key in [k for k in ("K1", "K3", "K2") if k in sys.argv[1:] or len(sys.argv) == 1]:
+    for key in [k for k in ("K1", "K1s", "K3", "K2") if k in sys.argv[1:] or len(sys.argv) == 1]:
         L = K.layout()
         C = K.build(key, L)
+        if key == "K1s":       # collimator strips cut to COL_CROP along the field
+            import copy
+            opt_k = []
+            for n, P, M in opt:
+                if "col_" in n:
+                    P = copy.deepcopy(P)
+                    hc = K.COL_CROP / 2
+                    P.box([-500, -500, hc], [500, 500, 200], op="cut")
+                    P.box([-500, -500, -200], [500, 500, -hc], op="cut")
+                opt_k.append((n, P, M))
+        else:
+            opt_k = opt
         cp = concept_parts(C)
         items = [(n, P, mat()) + style(n) for n, P in cp.items()]
-        items += [(P.name, P, mat(), "#5b6470", 1.0) for P in bracket_parts(L)]
-        items += [(n, P, M, None, None) for n, P, M in opt]
+        items += [(P.name, P, mat(), "#5b6470", 1.0) for P in bracket_parts(L, zbot=C.zbot)]
+        items += [(n, P, M, None, None) for n, P, M in opt_k]
         items += [(P.name, P, mat(), "#d0312d", 1.0) for P in B]
         shoot(f"{key}_iso", items, cam([0, 70, 0], 0.75, 0.55, 620))
     # folded back toward the headstock: ModuLathe at the plate-land scan and the lathe
     # thread's cartridge layout at its master-land scan (beam Z -8)
+    if "fold" not in sys.argv[1:] and len(sys.argv) > 1:
+        return
     L = K.layout()
-    C = K.build("K1", L)
+    C = K.build("K1s", L)
     cp = concept_parts(C, flip=True)
     fold = [(n, P, mat()) + style(n) for n, P in cp.items()]
-    fold += [(P.name, P, mat(), "#5b6470", 1.0) for P in bracket_parts(L, flip=True)]
+    fold += [(P.name, P, mat(), "#5b6470", 1.0) for P in bracket_parts(L, flip=True, zbot=C.zbot)]
     mods = [(n, P, mat()) + style(n) for n, P in cp.items()]
     shoot("K1_folded_cartridge", mods + cartridge_lathe(-8.0), cam([0, -90, -10], 2.2, 0.45, 700), w=1700, h=1100)
     shoot("K1_folded_cartridge_end", mods + cartridge_lathe(-8.0), cam([0, -90, -10], 0.0, 0.0, 600), w=1400, h=1000)

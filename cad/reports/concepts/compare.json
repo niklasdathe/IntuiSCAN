@@ -23,6 +23,18 @@
   "cartridge_folded": 6.03
  },
  {
+  "name": "K1s, illuminator 80x80",
+  "al_g": 2557.0,
+  "stock_eur": 90.0,
+  "f1": 119.7,
+  "dX": 3.128,
+  "made": 17,
+  "trap45": 0.0,
+  "trap60": 0.0,
+  "clearance": 4.001879672682932,
+  "cartridge_folded": 6.03
+ },
+ {
   "name": "K3 bare tube",
   "al_g": 2529.0,
   "stock_eur": 87.0,

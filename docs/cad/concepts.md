@@ -19,9 +19,11 @@ setups, sealed by a cord gasket around a long flange with 22 cover screws. Most 
 material and machining only makes a closed box around the light path. A closed box can be
 bought: an EN 755-9 rectangular aluminium tube.
 
-- **Receiver**: 100 x 100 x 2 tube, 209 mm long. **Illuminator**: 100 x 60 x 2 tube, 148 mm.
-  Both sizes are listed by German stockists cut to length (100 x 100 x 2/3/4/5, 100 x 60 x 2/3;
-  prices not read, so the same assumed EUR 12/kg as the plate).
+- **Receiver**: 100 x 100 x 2 tube, 209 mm long. **Illuminator**: 80 x 80 x 2 tube, 148 mm (K1s,
+  see below; the first study used 100 x 60 x 2, which is not a listed size).
+  Listed sizes: a German eBay stockist cuts 100 x 100 x 2/3/4/5, 100 x 60 x 3/4 and 80 x 80 x 3/4
+  to length; Lemu lists 80 x 80 x 2 (EN AW-6060/6063). Prices not read, so the same assumed
+  EUR 12/kg as the plate.
 - Inside each tube a **flat optics plate** (10 mm floor; lens seat rails left standing from
   14 mm plate), bolted through the tube floor to the saddle bracket. All optics are mounted and
   aligned on the plate on the bench, then the plate slides into the tube.
@@ -49,10 +51,33 @@ Three ways to build the box were modelled:
 ![K3](../figures/concepts/K3_iso.png)
 ![K2](../figures/concepts/K2_iso.png)
 
+## K1s: the illuminator in 80 x 80 x 2 (issue #99)
+
+The 100 mm height was set by the Ø75 lenses and the 75 x 35 sensor board standing upright.
+The lenses only use the telecentric field: the receiver ray trace passes every field point down
+to a 60 mm aperture and cuts the field edges at 58 mm (`sim/optics/tests/test_l1_crop.py`), so a
+Ø75 strip cut to **66 mm** along the field keeps 3 mm a side. The illuminator has no sensor board,
+so with its collimator strips cut to 66 mm it fits an 80 x 80 x 2 tube (76 mm inside). Its parts:
+mirror (56 tall), slit carrier, diffuser and the 40 x 40 heatsink all fit.
+
+- Result: 58 g less aluminium, the illuminator 20 mm lower and 20 mm narrower, still dry to
+  60°, 4.0 mm on the ModuLathe sweep and 6.0 mm beside the D110 cartridge folded back. The
+  receiver module, and with it the FE result, is K1's unchanged.
+- The receiver does **not** fit 80 x 80 x 2 with the current sensor board: 35 mm wide it reaches
+  x 146 against 144.5 inside, and 75 mm tall it leaves no room in 76. The TCD1304 package is
+  41.6 mm long, so a board of about 50 x 25 mm would fit; a smaller SMD board exists (hackaday.io
+  project 9829) but its size was not found. Until then the receiver stays 100 x 100 x 2.
+- 80 x 80 x 3, the size most shops list, weighs 2.49 kg/m against 2.12 kg/m for 100 x 100 x 2,
+  so it saves nothing.
+
+![K1s](../figures/concepts/K1s_iso.png)
+
 ## Requirements and results
 
 All designs: field -6.75 .. 53.75 mm radial (TLS-1: -4.4 .. 51.4), same optics as v2.7 except
 where TLS-1 and TLS-2 v1 had their own.
+
+K1s is K1 with the 80 x 80 x 2 illuminator: 2557 g, otherwise as K1 below.
 
 | Requirement | TLS-1 | TLS-2 v1 (printed U) | v2.7 machined trays | **K1 tube + plate** | K3 bare tube | K2 plate + U lid |
 |---|---|---|---|---|---|---|
