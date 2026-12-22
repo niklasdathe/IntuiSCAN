@@ -24,11 +24,11 @@
   240.0
  ],
  "volumes_cm3": {
-  "tls2v3_rx_tube": 109.6,
-  "tls2v3_rx_plate": 51.4,
+  "tls2v3_rx_tube": 111.3,
+  "tls2v3_rx_plate": 51.9,
   "tls2v3_L2_bar": 13.5,
   "tls2v3_stop_carrier": 8.1,
-  "tls2v3_sensor_carrier": 9.2,
+  "tls2v3_sensor_carrier": 9.0,
   "tls2v3_mirror_mount_rx": 4.6,
   "tls2v3_rx_cap_front": 25.5,
   "tls2v3_rx_cap_rear": 25.0,
@@ -41,8 +41,8 @@
   "tls2v3_bracket_pos": 137.5,
   "tls2v3_bracket_neg": 101.3
  },
- "aluminium_g": 1839.0,
- "aluminium_g_without_brackets": 1194.0,
+ "aluminium_g": 1845.0,
+ "aluminium_g_without_brackets": 1200.0,
  "made_parts": [
   "tls2v3_rx_tube",
   "tls2v3_rx_plate",
@@ -119,14 +119,14 @@
  "stock": {
   "parts": [
    {
-    "part": "rx tube 80x80x2 x 180",
-    "kg": 0.303,
-    "eur": 3.64
+    "part": "rx tube 80x80x2 x 183",
+    "kg": 0.308,
+    "eur": 3.7
    },
    {
-    "part": "rx plate 7 x 76 x 180",
-    "kg": 0.259,
-    "eur": 3.1
+    "part": "rx plate 7 x 76 x 183",
+    "kg": 0.263,
+    "eur": 3.15
    },
    {
     "part": "rx 2 caps 4 x 80 x 80",
@@ -169,11 +169,11 @@
     "eur": 0.35
    }
   ],
-  "kg_without_brackets": 1.43,
-  "eur_without_brackets": 17.1,
+  "kg_without_brackets": 1.44,
+  "eur_without_brackets": 17.2,
   "brackets_eur": 53.4,
   "note": "EUR 12/kg (assumption, not a quote) for tube, plate, angle and bar alike; brackets: the v2.7 stock (EUR 22.9 + 30.5); machining not included",
-  "eur": 70.0
+  "eur": 71.0
  },
  "pour_rx": {
   "0": {
@@ -279,7 +279,7 @@
    ],
    "y": [
     -20.8,
-    169.2
+    172.2
    ],
    "z": [
     -16.8,
@@ -308,7 +308,7 @@
     148.2
    ],
    "y": [
-    -169.2,
+    -172.2,
     20.8
    ],
    "z": [
@@ -333,7 +333,7 @@
  },
  "cartridge_folded_back": {
   "-8": [
-   11.86,
+   9.41,
    "belt guard"
   ],
   "0": [

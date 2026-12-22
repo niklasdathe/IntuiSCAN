@@ -149,6 +149,9 @@ with a 5 V buck — keep the LED return separate from the CCD analogue ground.
 
 ## 9. Later custom head PCB (outline only)
 
+The CCD part of this outline is now designed: [sensor-board.md](sensor-board.md) (26 × 50 mm, sockets, 4 V
+clock drivers, OS buffer and gain stage). The ADC, LED driver and counters stay outside the head.
+
 TCD1304 socket + 74HC04 clock buffers (as Rossel), OS → offset-and-gain amplifier →
 16-bit SAR ADC (SPI) read by the STM32 or by the Pico's PIO, LED CC sink with current
 monitor, two quadrature input buffers (TTL and EIA-422), I²C header for TMP117s, heater
