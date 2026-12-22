@@ -69,6 +69,7 @@ TUBE_RO, TUBE_RI = 1.0, 0.5        # tube corner radii (EN 755-9 allows up to ~1
 SLOT_W, SLOT_H = 20.0, 62.0       # window slot (y, z): field z -6.75..53.75 (params/tls2.yaml), +0.5 each side
 WIN = (24.0, 66.0, 2.0)           # window (y, z, t): 2 mm bond lands all round the slot
 RELIEF_D = 2.0                     # dogbone cutter for the lens slots
+NUT_CB_D, NUT_CB_H, NUT_M = 9.0, 2.0, 1.8   # rear-cap counterbore (fits a 5.5 mm nut driver, OD about 8) and thin-nut height
 ROD_D = 3.0                        # M3 A2 threaded rod
 ROD_IN = 3.25                      # rod axis from the inner walls: clears the window and the cropped lenses (0.25 mm)
 BOARD = (SB.BOARD_W, SB.BOARD_H, SB.BOARD_T)   # TCD1304 board (x, z, thickness), electronics/sensor_board
@@ -158,10 +159,16 @@ def caps(L, mod, s, kit, gland_xz):
                                                 ("rear", y1 + GASKET_T, y1 + GASKET_T + CAP_T, y1, y1 + GASKET_T))):
         C = VPart(f"tls2v3_{mod}_cap_{nm}", kind="machined", color="#8e98a5",
                   material="aluminium EN AW-5083 4 mm plate, laser or waterjet cut",
-                  notes="80 x 80 x 4, 4 holes for the tie rods" + (", M12 gland hole" if nm == "rear" else ""))
+                  notes="80 x 80 x 4, " + ("4 x M3 tapped through for the tie rods (threadlocker): nothing stands proud of "
+                                           "the front, the side toward the tool" if nm == "front" else
+                                           f"4 holes for the tie rods with Ø{NUT_CB_D:g} x {NUT_CB_H:g} counterbores for thin nuts, M12 gland hole"))
         C.vxz(rect(a, b, ZB, ZB + TUBE[1]), ya, yb)
         for x, z in rods:
-            C.thru([x, ya - 1, z], [0, 1, 0], 3.4, CAP_T + 2)
+            if nm == "front":
+                C.std_hole([x, ya - 0.01, z], [0, 1, 0], thread="M3", depth=CAP_T)
+            else:                    # thin nut sunk in a counterbore: nothing stands proud of the rear face
+                C.thru([x, ya - 1, z], [0, 1, 0], 3.4, CAP_T + 2)
+                C.cyl([x, yb + 0.01, z], [0, -1, 0], NUT_CB_D, NUT_CB_H + 0.01, op="cut")
         if nm == "rear":
             C.thru([gland_xz[0], ya - 1, gland_xz[1]], [0, 1, 0], 12.5, CAP_T + 2)
         G = Part(f"tls2v3_{mod}_gasket_{nm}", kind="bought", color="#1b1b1b",
@@ -183,12 +190,14 @@ def rods(L, mod, s):
     ya, yb = y0 - GASKET_T - CAP_T, y1 + GASKET_T + CAP_T
     out = []
     for i, (x, z) in enumerate(rod_xz(s)):
-        R = Part(f"tls2v3_{mod}_rod_{i}", kind="bought", color="#c0c4c8", material="M3 A2 threaded rod")
-        R.cyl([x, ya - 3.0, z], [0, 1, 0], ROD_D, yb - ya + 6.0)
+        R = Part(f"tls2v3_{mod}_rod_{i}", kind="bought", color="#c0c4c8",
+                 material="M3 A2 threaded rod, screwed into the front cap and cut flush with both cap faces, thin nut sunk at the rear")
+        R.cyl([x, ya, z], [0, 1, 0], ROD_D, yb - ya)               # cut flush with both cap faces
         out.append(R)
-        for j, yy in enumerate((ya - 2.4, yb)):
-            N = Part(f"tls2v3_{mod}_nut_{i}{j}", kind="bought", color="#c0c4c8", material="M3 domed nut A2 (DIN 1587)")
-            N.cyl([x, yy, z], [0, 1, 0], 5.5, 2.4)
+        for j, yy in enumerate((yb - NUT_CB_H,)):
+            N = Part(f"tls2v3_{mod}_nut_{i}{j}", kind="bought", color="#c0c4c8",
+                     material="M3 thin hex nut A2 (ISO 4035 / DIN 439, m 1.8, s 5.5), in the rear-cap counterbore")
+            N.cyl([x, yy, z], [0, 1, 0], 6.0, NUT_M)
             out.append(N)
     return out
 
@@ -645,7 +654,7 @@ def report(L, R, parts, opt, br, made, zb, sweep):
     rep["solid_vs_solid"] = [dict(a=lab(x, "a"), b=lab(x, "b"), volume_mm3=round(x["volume_mm3"], 2))
                              for x in ss.get("interferences", [])
                              if x["volume_mm3"] >= 1.0 and not str(x.get("intent", "")).startswith("intended")
-                             and not ("_rod_" in lab(x, "a") + lab(x, "b") and "_nut_" in lab(x, "a") + lab(x, "b"))]
+                             and not ("_rod_" in lab(x, "a") + lab(x, "b") and ("_nut_" in lab(x, "a") + lab(x, "b") or "cap_front" in lab(x, "a") + lab(x, "b")))]
     rep["thread_engagements"] = ss.get("thread_engagements")
     rep["fasteners"] = R["fasteners"].get("summary", R["fasteners"]) if isinstance(R["fasteners"], dict) else R["fasteners"]
     bv = R["beam_vs_head"].get("interferences", [])
@@ -672,7 +681,7 @@ def report(L, R, parts, opt, br, made, zb, sweep):
             key = f"{it['family']} {it['size']}" + (f" x {it['length']}" if "length" in it else "")
             hw[key] = hw.get(key, 0) + 1
     hw["M3 A2 threaded rod"] = 8
-    hw["M3 domed nut"] = 16
+    hw["M3 thin nut"] = 8
     rep["hardware"] = hw
     rep["machinability"] = {}
     for k, r in R.items():
