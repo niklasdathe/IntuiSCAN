@@ -145,8 +145,13 @@ def summarise(builds):
 
 
 def _job(a):
-    p, seed, quick = a
-    return one_build(p, seed, quick, np.random.default_rng(5000 + seed))
+    p, seed, quick, resume = a
+    done = ROOT / f"build{seed}.json"
+    if resume and done.exists():
+        return json.loads(done.read_text())
+    b = one_build(p, seed, quick, np.random.default_rng(5000 + seed))
+    done.write_text(json.dumps(b, default=float))
+    return b
 
 
 def main(argv=None):
@@ -154,6 +159,7 @@ def main(argv=None):
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--n", type=int, default=None)
     ap.add_argument("--jobs", type=int, default=1, help="builds computed side by side")
+    ap.add_argument("--resume", action="store_true", help="keep the builds an interrupted run finished")
     ap.add_argument("--plot-only", action="store_true")
     a = ap.parse_args(argv)
     p = P.load()
@@ -163,7 +169,7 @@ def main(argv=None):
         return plot(d["builds"], d["summary"], len(d["builds"]))
     builds = []
     with mp.get_context("fork").Pool(a.jobs) as pool:
-        for b in pool.imap(_job, [(p, seed, a.quick) for seed in range(1, n + 1)]):
+        for b in pool.imap(_job, [(p, seed, a.quick, a.resume) for seed in range(1, n + 1)]):
             builds.append(b)
             print(f"[mc] build {b['seed']} done ({b['runtime_s']:.0f} s)", flush=True)
             (OUT / f"{TAG}.json").write_text(json.dumps({"backend": PL._backend(), "builds": builds,
