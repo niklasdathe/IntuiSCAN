@@ -99,8 +99,20 @@ pub fn to_rows_with(
     method: Method,
     rezero_mm: f64,
 ) -> Vec<EdgeRow> {
+    to_rows_datum(frames, calib, method, &|_| rezero_mm)
+}
+
+/// As [`to_rows_with`], with a centerline that depends on the spindle angle: `x_c(θ)` (mm)
+/// is subtracted from every X of a frame at θ (NaN without an encoder).
+pub fn to_rows_datum(
+    frames: &[FrameEdges],
+    calib: Option<&Calibration>,
+    method: Method,
+    x_c: &dyn Fn(f64) -> f64,
+) -> Vec<EdgeRow> {
     let mut rows = Vec::new();
     for f in frames {
+        let rezero_mm = x_c(f.theta_rad);
         for e in &f.edges {
             let mut fl = e.flags;
             let (x, slope) = match calib {

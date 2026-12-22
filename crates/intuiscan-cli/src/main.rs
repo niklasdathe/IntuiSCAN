@@ -21,11 +21,12 @@ use intuiscan_acq::capture_io::{read_capture, write_capture};
 use intuiscan_core::calib::{calibrate, ArtifactSet, CalCapture, Calibration};
 use intuiscan_core::edge::{DetectOptions, Method, Template};
 use intuiscan_core::edges_io;
-use intuiscan_core::pipeline::{process_capture, to_rows_with, FrameEdges};
+use intuiscan_core::pipeline::{process_capture, to_rows_datum, FrameEdges};
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel};
 use intuiscan_core::profile::{self, ProfileOptions};
 use intuiscan_core::ptc;
 use intuiscan_core::raw::{aux_flags, combine_sources, Capture};
+use intuiscan_core::reference::{self, Reference};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -44,6 +45,18 @@ USAGE:
   intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                    [--dark DIR] [--flat DIR] [--max-edges N]
                    [--rezero DATUM-DIR [--rezero-center MM]]
+                   [--ref ref.json --band DIR [--band-after DIR] [--ref-out ref.json]]
+                                                       centerline from the chuck band, read for
+                                                       one turn before (and after) the scan
+  intuiscan reference flange <DIR> --calib calib.json --out ref.json [--pin DIR [--pin-center MM]]
+                                                       record the plate on the spindle flange,
+                                                       once, against a gauge pin
+  intuiscan reference band <DIR> --flange DIR --ref ref.json --calib calib.json --out ref.json
+                                                       record the chuck band, after every chuck
+                                                       change; says if the chuck sits as before
+  intuiscan reference check <BAND-DIR> --flange DIR --ref ref.json --calib calib.json
+                   [--minutes T] [--out ref.json]      seating, and warm enough to scan? T: time
+                                                       since the last check
   intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                    [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
                    [--thermal DATUM-DIR,DATUM-DIR[,...]]
@@ -295,15 +308,151 @@ fn detect_opts(noise: Option<NoiseModel>, method: Method, max_edges: usize) -> D
     }
 }
 
+fn read_calib(p: &str) -> Res<Calibration> {
+    Calibration::parse(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?)
+}
+
+/// Edges of a further capture (gauge pin, band, flange), found as those of the scan are.
+fn aux_edges(
+    a: &Args,
+    dir: &str,
+    calib: &Calibration,
+    noise: Option<NoiseModel>,
+    opts: &DetectOptions,
+    warns: &mut Vec<String>,
+) -> Res<(Vec<FrameEdges>, Option<String>)> {
+    let dd = Path::new(dir);
+    let (cap, mut w) = load(dd)?;
+    let (mut corr, own) = corrector_for(dd, &cap, a.get("dark"), a.get("flat"), &mut w)?;
+    let noise = noise.or(own);
+    corr.noise = noise;
+    warns.extend(w.into_iter().map(|w| format!("{dir}: {w}")));
+    let opts = DetectOptions {
+        noise,
+        ..opts.clone()
+    };
+    let frames = process_capture(&cap, &corr, &opts, calib.template.as_ref(), None);
+    Ok((frames, cap.meta.source().map(String::from)))
+}
+
+fn cmd_reference(a: &Args) -> Res<()> {
+    const WHAT: &str = "reference: flange, band or check and a capture directory required";
+    let [what, dir] = a.pos.as_slice() else {
+        return Err(WHAT.into());
+    };
+    let calib = read_calib(a.need("calib")?)?;
+    let method = a.method()?.unwrap_or(Method::Fit);
+    if calib.map(method).is_none() {
+        return Err(format!("--calib has no map for method {}", method.as_str()));
+    }
+    let max_edges = a.num::<usize>("max-edges")?.unwrap_or(2);
+    let opts = detect_opts(calib.noise, method, max_edges);
+    let mut warns = Vec::new();
+    let mut sources = vec![calib.source.clone()];
+    let mut read = |d: &str, warns: &mut Vec<String>| -> Res<reference::Reading> {
+        let (f, s) = aux_edges(a, d, &calib, calib.noise, &opts, warns)?;
+        sources.push(s);
+        let r = reference::read(&f, &calib, method).map_err(|e| format!("{d}: {e}"))?;
+        eprintln!(
+            "reference: {d}: Z {:.2} mm, mean X {:.5} mm, runout up to {:.2} um, {} frames ({} left out), rest {:.2} um rms",
+            r.z_mm, r.x.mean_mm, r.x.max_runout() * 1e3, r.n, r.outliers, r.rms_mm * 1e3
+        );
+        if r.extrapolated {
+            warns.push(format!(
+                "{d}: outside the calibrated field; harmless for the axis as long as the table is used with this calibration"
+            ));
+        }
+        Ok(r)
+    };
+    let first = read(dir, &mut warns)?;
+    let old = || -> Res<Reference> {
+        let p = a.need("ref")?;
+        let r = Reference::parse(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?)?;
+        r.belongs_to(&calib, method)?;
+        Ok(r)
+    };
+    let mut out = a.get("out");
+    let mut r = match what.as_str() {
+        "flange" => {
+            out = Some(a.need("out")?);
+            let x_c = match a.get("pin") {
+                None => {
+                    warns.push(
+                        "no --pin: the axis is taken to be where the calibration left it".into(),
+                    );
+                    0.0
+                }
+                Some(d) => {
+                    let (f, s) = aux_edges(a, d, &calib, calib.noise, &opts, &mut warns)?;
+                    sources.push(s);
+                    let (mid, t, _) = calib
+                        .capture_midpoint(method, &f)
+                        .ok_or(format!("--pin {d}: no frame with two clean edges"))?;
+                    let th = calib.thermal_offset_mm(method, t);
+                    mid - if th.is_finite() { th } else { 0.0 }
+                        - a.num::<f64>("pin-center")?.unwrap_or(0.0)
+                }
+            };
+            eprintln!("reference: axis at {:+.2} um", x_c * 1e3);
+            Reference::from_flange(&calib, method, &first, x_c)
+        }
+        "band" | "check" => {
+            let mut r = old()?;
+            let flange = read(a.need("flange")?, &mut warns)?;
+            let c = if what == "band" {
+                out = Some(a.need("out")?);
+                r.record_band(&first, &flange)?
+            } else {
+                let c = r.check(&first, &flange)?;
+                r.last_step_mm = Some(c.step_mm);
+                r.last_x_c_mm = r.band.as_ref().map(|b| first.x.mean_mm - b.r.mean_mm);
+                Some(c)
+            };
+            if let Some(c) = c {
+                println!(
+                    "seating      {} (runout against the flange changed by {:.2} um, limit {:.0})",
+                    if c.seated() { "as before" } else { "CHANGED" },
+                    c.runout_change_mm * 1e3,
+                    reference::RUNOUT_LIMIT_MM * 1e3
+                );
+                if !c.seated() {
+                    warns.push("the chuck does not sit as before: look for a chip on the register, or a different chuck".into());
+                }
+                if what == "check" {
+                    println!(
+                        "warm-up      band against flange moved by {:+.2} um since the last check",
+                        c.step_change_mm * 1e3
+                    );
+                    if let Some(t) = a.num::<f64>("minutes")? {
+                        println!(
+                            "ready        {}",
+                            match c.warm(t) {
+                                Some(true) => "yes",
+                                Some(false) => "no, still warming up",
+                                None => "unknown: wait at least 5 min between two checks",
+                            }
+                        );
+                    }
+                }
+            }
+            r
+        }
+        _ => return Err(WHAT.into()),
+    };
+    sources.push(r.source.clone());
+    r.source = combine_sources(sources.iter().map(|s| s.as_deref()));
+    if let Some(p) = out {
+        std::fs::write(p, r.to_json()).map_err(|e| format!("{p}: {e}"))?;
+        eprintln!("reference: -> {p}");
+    }
+    warns_print("reference", &warns);
+    Ok(())
+}
+
 fn cmd_replay(a: &Args) -> Res<()> {
     let dir = Path::new(a.pos.first().ok_or("replay: capture directory required")?);
     let out = a.need("out")?;
-    let calib = match a.get("calib") {
-        Some(p) => Some(Calibration::parse(
-            &std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
-        )?),
-        None => None,
-    };
+    let calib = a.get("calib").map(read_calib).transpose()?;
     let method = a.method()?.unwrap_or(Method::Fit);
     let max_edges = a.num::<usize>("max-edges")?.unwrap_or(2);
     let (cap, mut warns) = load(dir)?;
@@ -326,18 +475,16 @@ fn cmd_replay(a: &Args) -> Res<()> {
     // Re-zero on a datum pin (issue #7): its two-edge mid-point gives the centerline now.
     let mut info = edges_io::EdgesInfo {
         source: cap.meta.source().map(String::from),
-        datum_z_mm: None,
+        ..Default::default()
     };
+    if a.get("rezero").is_some() && a.get("ref").is_some() {
+        return Err("--rezero and --ref both set the centerline: use one".into());
+    }
     let rezero = match a.get("rezero") {
         None => 0.0,
         Some(d) => {
             let c = calib.as_ref().ok_or("--rezero needs --calib")?;
-            let dd = Path::new(d);
-            let (dc, mut dw) = load(dd)?;
-            let (mut dcorr, _) = corrector_for(dd, &dc, a.get("dark"), a.get("flat"), &mut dw)?;
-            dcorr.noise = noise;
-            warns.extend(dw.into_iter().map(|w| format!("{d}: {w}")));
-            let df = process_capture(&dc, &dcorr, &opts, template.as_ref(), None);
+            let (df, source) = aux_edges(a, d, c, noise, &opts, &mut warns)?;
             let (mid, t, nf) = c
                 .capture_midpoint(method, &df)
                 .ok_or(format!("--rezero {d}: no frame with two clean edges"))?;
@@ -346,7 +493,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
             let z: f64 = df.iter().map(|f| f.z_mm).sum::<f64>() / df.len() as f64;
             info.datum_z_mm = z.is_finite().then_some(z);
             // The datum pin takes part in every X: a simulated one makes the edges simulated.
-            info.source = combine_sources([info.source.as_deref(), dc.meta.source()]);
+            info.source = combine_sources([info.source.as_deref(), source.as_deref()]);
             let off = mid - if th.is_finite() { th } else { 0.0 } - centre;
             eprintln!(
                 "replay: re-zero on {d}: mid-point {mid:.5} mm over {nf} frames, offset {:.2} um",
@@ -355,7 +502,55 @@ fn cmd_replay(a: &Args) -> Res<()> {
             off
         }
     };
-    let rows = to_rows_with(&frames, calib.as_ref(), method, rezero);
+    // Centerline from the chuck band, angle by angle (issue #143).
+    let axis = match a.get("ref") {
+        None => None,
+        Some(p) => {
+            let c = calib.as_ref().ok_or("--ref needs --calib")?;
+            let mut r =
+                Reference::parse(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?)?;
+            r.belongs_to(c, method)?;
+            let mut read = |d: &str| -> Res<reference::Reading> {
+                let (f, s) = aux_edges(a, d, c, noise, &opts, &mut warns)?;
+                info.source = combine_sources([info.source.as_deref(), s.as_deref()]);
+                reference::read(&f, c, method).map_err(|e| format!("{d}: {e}"))
+            };
+            let before = read(a.need("band").map_err(|_| "--ref needs --band")?)?;
+            let after = a.get("band-after").map(read).transpose()?;
+            info.source = combine_sources([info.source.as_deref(), r.source.as_deref()]);
+            let ax = r.axis(&before, after.as_ref())?;
+            info.datum_z_mm = Some(ax.z_mm);
+            info.datum_drift_um = ax.drift_mm.map(|d| d * 1e3);
+            if !ax.problems.is_empty() {
+                info.datum_invalid = Some(ax.problems.join("; "));
+                warns.extend(ax.problems.iter().map(|w| format!("datum not valid: {w}")));
+            }
+            if frames.iter().any(|f| !f.theta_rad.is_finite()) {
+                warns.push("frames without a spindle angle use the mean centerline".into());
+            }
+            eprintln!(
+                "replay: centerline from the band: {:+.2} um{}",
+                ax.x_c.mean_mm * 1e3,
+                info.datum_drift_um
+                    .map_or(String::new(), |d| format!(", {d:+.2} um during the scan"))
+            );
+            if let Some(p) = a.get("ref-out") {
+                // A reading that failed a check must not become the new normal.
+                if ax.problems.is_empty() {
+                    let t = r.band.as_ref().expect("axis() needs the band table");
+                    let last = after.as_ref().unwrap_or(&before);
+                    r.last_x_c_mm = Some(last.x.mean_mm - t.r.mean_mm);
+                    std::fs::write(p, r.to_json()).map_err(|e| format!("{p}: {e}"))?;
+                } else {
+                    warns.push(format!("{p} not written: the band reading failed a check"));
+                }
+            }
+            Some(ax)
+        }
+    };
+    let rows = to_rows_datum(&frames, calib.as_ref(), method, &|th| {
+        axis.as_ref().map_or(rezero, |ax| ax.at(th))
+    });
     std::fs::write(out, edges_io::encode_with(&rows, &info)).map_err(|e| format!("{out}: {e}"))?;
     let n_edges: usize = frames.iter().map(|f| f.edges.len()).sum();
     eprintln!(
@@ -693,6 +888,7 @@ fn run() -> Res<()> {
         "replay" => cmd_replay(&a),
         "calibrate" => cmd_calibrate(&a),
         "profile" => cmd_profile(&a),
+        "reference" => cmd_reference(&a),
         "ptc" => cmd_ptc(&a),
         other => Err(format!("unknown command {other:?}\n{USAGE}")),
     }

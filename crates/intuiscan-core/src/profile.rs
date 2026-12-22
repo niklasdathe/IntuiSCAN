@@ -36,7 +36,8 @@ pub mod flags {
     pub const LOW_COUNT: u32 = 1 << 2;
     /// Contamination suspected (edges-v1 bit 6).
     pub const CONTAMINATION: u32 = 1 << 3;
-    /// Datum not valid: an edge outside the calibrated field, or no calibration given.
+    /// Datum not valid: an edge outside the calibrated field, no calibration given, or a
+    /// failed check of the reference band (one-edge samples).
     pub const INVALID_DATUM: u32 = 1 << 4;
     /// θ coverage insufficient for the run-out fit (no encoder or < ¾ revolution).
     pub const NO_RUNOUT_FIT: u32 = 1 << 5;
@@ -353,6 +354,14 @@ pub fn build_with(
         ra => ra.map(Surface::turned),
     };
     let guideway = guideway_of(info, opts, calib, method)?;
+    if let Some(why) = &info.datum_invalid {
+        warnings.push(format!(
+            "datum not valid, one-edge samples are flagged: {why}"
+        ));
+    }
+    // The axis moved by d between the two readings and their mean was used: it is off by at
+    // most d/2, rectangular distribution, u = d/(2√3) (GUM, JCGM 100:2008, 4.3.7).
+    let u_drift = info.datum_drift_um.unwrap_or(0.0).abs() * 1e-3 / (2.0 * 3f64.sqrt());
     let source = match calib {
         // A calibration from before issue #84 does not say; the frames still do.
         Some(c) if c.source.is_some() => {
@@ -387,6 +396,8 @@ pub fn build_with(
                 calib,
                 method,
                 guideway.as_ref(),
+                info.datum_invalid.is_some(),
+                u_drift,
             ),
         ));
         i = j;
@@ -435,6 +446,7 @@ pub fn build_with(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn bin_sample(
     z: f64,
     bin: &[&FrameSample],
@@ -442,6 +454,8 @@ fn bin_sample(
     calib: Option<&Calibration>,
     method: Method,
     guideway: Option<&Guideway>,
+    datum_invalid: bool,
+    u_drift: f64,
 ) -> Sample {
     let n = bin.len();
     let two_edge = bin.iter().all(|f| f.x_bot.is_some());
@@ -467,6 +481,9 @@ fn bin_sample(
         fl |= flags::CONTAMINATION;
     }
     if edge_or & ef::OUTSIDE_CALIBRATION != 0 || calib.is_none() {
+        fl |= flags::INVALID_DATUM;
+    }
+    if datum_invalid && !two_edge {
         fl |= flags::INVALID_DATUM;
     }
     if n < opts.min_n {
@@ -554,7 +571,8 @@ fn bin_sample(
         Some(g) if !two_edge => g.u_mm(z),
         _ => 0.0,
     };
-    let u_r = (se * se + u_cal * u_cal + u_guide * u_guide).sqrt();
+    let u_drift = if two_edge { 0.0 } else { u_drift };
+    let u_r = (se * se + u_cal * u_cal + u_guide * u_guide + u_drift * u_drift).sqrt();
     let u95_um = 2.0 * 2.0 * u_r * 1e3;
     Sample {
         z,
@@ -689,6 +707,37 @@ mod tests {
             .map(|s| s.z)
             .collect();
         assert_eq!(flagged.len(), 2);
+    }
+
+    #[test]
+    fn a_failed_reference_check_flags_one_edge_samples_only() {
+        // Reference: docs/optics/reference-ring.md §4 (a jump flags the scan); two-edge
+        // samples do not use the centerline. Drift term: mean of two readings d apart,
+        // rectangular ±d/2, so u95 of the diameter is 2·2·d/(2√3) (GUM 4.3.7).
+        let rows = |two: bool| -> Vec<EdgeRow> {
+            (0..40)
+                .flat_map(|k| {
+                    let th = k as f64 * TAU / 40.0;
+                    let mut v = vec![row(k, 0.0, th, 1.0)];
+                    if two {
+                        v.push(row(k, 0.0, th, -1.0));
+                    }
+                    v
+                })
+                .collect()
+        };
+        let info = EdgesInfo {
+            datum_drift_um: Some(-1.5),
+            datum_invalid: Some("axis moved".into()),
+            ..Default::default()
+        };
+        let o = ProfileOptions::default();
+        let one = build_with(&rows(false), &info, &o, None, Method::Fit).unwrap();
+        let two = build_with(&rows(true), &info, &o, None, Method::Fit).unwrap();
+        assert!((one.samples[0].u95_um - 2.0 * 1.5 / 3f64.sqrt()).abs() < 1e-6);
+        assert!(two.samples[0].u95_um < 1e-6);
+        assert!(one.warnings.iter().any(|w| w.ends_with("axis moved")));
+        assert!(one.samples[0].flags & flags::INVALID_DATUM != 0);
     }
 
     #[test]

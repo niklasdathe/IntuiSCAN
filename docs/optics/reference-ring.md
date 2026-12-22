@@ -2,6 +2,8 @@
 
 Status 2026-12-21: kinematic simulation (`sim/e2e/study_chuck_datum.py`, results in
 `sim/e2e/out/tls2_chuck_datum.json`) plus closed-form estimates. Nothing built.
+The scan sequence of §4 is in the runtime since 2026-12-22 (issue #143):
+`docs/formats/reference-v1.md`.
 
 Owner's concept: a reference surface sits directly on the spindle, behind the chuck where
 chips and tools never touch it, so it never changes. The head scans it every time, its
@@ -157,10 +159,21 @@ as stiff as a back plate (unverified, to check in CAD).
 4. At the end, read the ring again. Use the mean of the two readings, and flag the scan if
    they differ by more than 1 µm (drift during the scan).
 
+`intuiscan reference` and `replay --ref --band --band-after` do these steps. A rendered run
+of two hours with a head that warms by 3 K, a rising headstock and one chuck change
+(`sim/e2e/study_reference.py`, real runtime, axis tilt and chuck growth left out) keeps
+a Ø40 rod within 0.31 … 0.65 µm; with the centerline frozen at the calibration the error grows to
+15.4 µm. Prediction.
+
+![Chuck band in the runtime](../figures/sim/reference_band_tls2.png)
+
 ## 5. Gaps
 
 - The axis tilt and spindle-nose warm-up ranges are assumptions; the bench test should
   measure them with a rod and a thermometer at the spindle nose.
 - The band is on the chuck, so chips and coolant can reach it; the 2 µm jump check is the
   only guard (a cover is impossible on a rotating chuck).
-- The θ-table subtraction is not yet in the Rust runtime (`crates/`).
+- `R_flange(θ)` is recorded against a mean axis position, so it also holds the error motion
+  that the spindle repeats every turn. What the runtime removes from the part angle by angle is
+  the *change* since the table was made, not the repeatable error motion itself, as §1 says. Separating
+  the two needs a reversal test. The mean diameter is not affected.
