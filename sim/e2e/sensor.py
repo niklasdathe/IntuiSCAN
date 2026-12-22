@@ -1,13 +1,19 @@
 """Toshiba TCD1304DG line-CCD model: pixel integration, exposure, motion blur, photon
 budget, shot/read/dark noise, PRNU/DSNU, saturation, inverted video output, ADC.
 
-Datasheet numbers (Toshiba TCD1304DG datasheet, typical values; transcription from the
-2019 edition, UNVERIFIED — check against the datasheet in hand):
+Datasheet numbers (Toshiba TCD1304DG datasheet, typical values; checked against rev. 1.5 of
+2026-05-20, p. 3, issue #141):
   3694 output elements: D0..D31 (32 dummy, of which 13 light-shielded, D16..D28 used as
   optical black here), S1..S3648 active, D32..D45 (14 dummy); pitch 8 µm, height 200 µm;
   sensitivity R = 160 V/(lx s) (2856 K source), saturation output voltage 600 mV,
   saturation exposure 0.004 lx s, dark signal 2 mV (25 C, t_INT = 10 ms), PRNU ≤ 10 %,
-  output DC level ~2.5 V; output voltage FALLS with light (signal subtracts from OS DC).
+  output DC level ~2.5 V; output voltage FALLS with light (signal subtracts from OS DC);
+  total transfer efficiency 92 % min, 95 % typ; odd/even register imbalance <= 3 %; image
+  lag of the electronic shutter <= 10 mV at t_INT = 100 us.
+Two shift registers, odd and even elements, are read out alternately.  A packet of element
+i makes (i // 2) + 1 transfers.  Charge left behind joins the next packet of the *same*
+register, two elements later, so an edge moves toward the end of the line (Janesick,
+Scientific Charge-Coupled Devices, SPIE 2001, ch. 5: deferred charge).
 The conversion gain (µV/e) is not in the datasheet.  It is estimated below from the
 sensitivity and an illuminant-A photon count and carried as a range.
 """
@@ -67,6 +73,12 @@ class TCD1304:
     dark_ref: tuple = (16, 28)
     temp_C: float = 25.0
     seed: int = 0
+    tte: float = 1.0                  # total transfer efficiency, first to last element
+    loss_exponent: float = 1.0        # 1: loss proportional to the packet; 0: fixed charge
+    imbalance: float = 0.0            # (mean odd - mean even) / mean
+    lag_mV: float = 0.0               # charge the shutter leaves from the interval before
+    lag_trap: bool = False            # False: lag_mV at full well, proportional to the light
+                                      # before; True: lag_mV wherever that much was collected
 
     @classmethod
     def from_params(cls, p, **kw):
@@ -83,13 +95,20 @@ class TCD1304:
             adc_bits=P.v(p, "sensor.adc_bits"), adc_vref_mV=s["adc_vref_mV"],
             analog_gain=s["analog_gain"], dark_level_counts=s["dark_level_counts"],
             dark_ref=tuple(s["dark_ref_pixels"]),
+            loss_exponent=s["transfer_loss_exponent"],
         )
+        q = p["sensor"]                       # not in params/tls1.yaml, the TLS-1 record
+        if "transfer_efficiency" in q:
+            base.update(tte=P.v(p, "sensor.transfer_efficiency"),
+                        imbalance=P.v(p, "sensor.register_imbalance_pct") / 100.0,
+                        lag_mV=P.v(p, "sensor.shutter_lag_mV"))
         base.update(kw)
         return cls(**base)
 
     def __post_init__(self):
         r = np.random.default_rng(self.seed)
         self.prnu = 1 + self.prnu_rms * r.standard_normal(self.elements)
+        self.prnu *= 1 + self.imbalance / 2 * np.where(np.arange(self.elements) % 2, 1, -1)
         self.dsnu_e = np.abs(self.dsnu_mV * 1e3 / self.cg_uV_per_e * r.standard_normal(self.elements))
         self.lsb_mV = self.adc_vref_mV / 2 ** self.adc_bits
         # scale analog gain so that saturation still fits the ADC (leave 2 % headroom)
@@ -108,15 +127,49 @@ class TCD1304:
         base = self.dark_mV_per_10ms * 1e3 / self.cg_uV_per_e / 0.010
         return base * 2 ** ((self.temp_C - 25.0) / self.dark_doubling_K)
 
-    def expose(self, mean_e_active, exposure_s, rng, mean_e_dummy=None):
+    def transfer(self, e):
+        """Charge packets (e, all elements) after the shift registers.  Each packet leaves
+        Poisson(L) quanta of its charge j packets behind, L = -ln(TTE) times its share of the
+        full number of transfers (linear loss, many transfers); with loss_exponent b the loss
+        scales as (e / full well)^(b - 1).  Charge is conserved; what passes the last element
+        is lost to the readout."""
+        if self.tte >= 1:
+            return e
+        n = np.arange(self.elements) // 2 + 1
+        L = -np.log(self.tte) * n / n[-1]
+        if self.loss_exponent != 1:
+            fill = np.clip(e / self.full_well_e, 1e-3, 1)
+            L = np.minimum(L * fill ** (self.loss_exponent - 1), 1.0)
+        out, term = np.zeros_like(e), e * np.exp(-L)
+        for j in range(8):
+            out[2 * j:] += term[:self.elements - 2 * j]
+            term = term * L / (j + 1)
+        return out
+
+    def lag(self, e_before):
+        """Charge left in the photodiodes from the shutter interval before (e)."""
+        full = self.lag_mV * 1e3 / self.cg_uV_per_e
+        before = np.minimum(e_before, self.full_well_e)
+        return np.minimum(before, full) if self.lag_trap else before * (full / self.full_well_e)
+
+    def expose(self, mean_e_active, exposure_s, rng, mean_e_dummy=None, before_e_active=None):
         """Electrons -> counts for one frame.  mean_e_active: expected photo-electrons
-        per active pixel (already integrated over pixel area and exposure)."""
+        per active pixel (already integrated over pixel area and exposure).
+        before_e_active: the same for the shutter interval before (default: equal light)."""
         e = np.zeros(self.elements)
         e[self.active] = np.clip(mean_e_active, 0, None) * self.prnu[self.active]
         if mean_e_dummy is not None:
             e[self.active_first + self.active_count:] = mean_e_dummy
+        if self.lag_mV:
+            b = e
+            if before_e_active is not None:
+                b = np.zeros(self.elements)
+                b[self.active] = np.clip(before_e_active, 0, None) * self.prnu[self.active]
+            e = e + self.lag(b)
         dark = (self.dark_e_per_s() * exposure_s + self.dsnu_e)
-        sig = rng.poisson(e + dark).astype(float)
+        # moving expected charge and then drawing Poisson numbers is exact: independent
+        # Poisson counts stay Poisson when each electron is passed on at random
+        sig = rng.poisson(self.transfer(e + dark)).astype(float)
         sig = np.minimum(sig, self.full_well_e)
         v_mV = sig * self.cg_uV_per_e * 1e-3 + self.read_noise_mV * rng.standard_normal(self.elements)
         counts = self.dark_level_counts - v_mV * self.analog_gain / self.lsb_mV
@@ -147,7 +200,7 @@ class Photometry:
     led_flux_W: float = 0.18
     diffuser_T: float = 0.40
     spot_diam_mm: float = 4.0
-    optics_T: float = 0.80
+    optics_T: float = 0.80               # TLS-1; from_params takes the value of the design
     window_T: float = 0.92
     lam_nm: float = 525.0
     NA_x: float = 0.003

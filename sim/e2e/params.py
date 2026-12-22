@@ -27,7 +27,8 @@ SIM_DEFAULTS = {
     "dx_um": 1.0,
     "window_mm": 16.384,
     # Sensor model (TCD1304DG). Datasheet values marked 'sourced' are transcribed from
-    # the Toshiba TCD1304DG datasheet (2019 ed.), typical values; UNVERIFIED transcription.
+    # the Toshiba TCD1304DG datasheet, typical values, checked against rev. 1.5 (2026-05-20)
+    # p. 3 on 2026-12-22 (issue #141).
     "sensor": {
         "elements": 3694,                 # sourced: 32 dummy + 3648 active + 14 dummy
         "active_first": 32,               # sourced (D0..D31 dummy/shielded outputs)
@@ -42,12 +43,14 @@ SIM_DEFAULTS = {
         "prnu_pct_rms": 3.0,              # params.sensor.prnu_pct (assumed); datasheet max is 10 % p-p
         "dsnu_mV_rms": 0.5,               # assumed
         "adc_vref_mV": 3300.0,            # STM32 ADC full scale (assumed)
-        "video_offset_mV": 2500.0,        # sourced typ OS DC level ~2.5 V (unverified)
+        "video_offset_mV": 2500.0,        # sourced typ OS DC level ~2.5 V (range 1.5-3.5)
         # Baseline read-out = Esben Rossel STM32F401 board (docs/electronics/design.md §3):
         # unity-gain follower into the 3.3 V 12-bit ADC; OS DC ~2.5 V -> 3103 counts dark,
         # 600 mV swing = 745 codes.  Option (design.md §3): gain-4 offset stage + 16-bit ADC.
         "analog_gain": 1.0,               # sourced (board topology), unverified gain accuracy
         "dark_level_counts": 3103,        # calculated: 2500 mV / 0.806 mV
+        "transfer_loss_exponent": 1.0,    # assumed: 1 = lost charge proportional to the packet,
+                                          # 0 = a fixed charge per transfer (sensor.py)
     },
     "photometry": {
         "led_flux_W": 0.27,               # sourced: Luminus SST-10-G, 270 [190, 350] mW at 350 mA
@@ -56,7 +59,7 @@ SIM_DEFAULTS = {
         "led_current_mA": 350.0,
         "diffuser_transmission": 0.40,    # assumed (opal PMMA 2 mm)
         "diffuser_spot_diam_mm": 4.0,     # assumed spot of the LED on the opal
-        "optics_transmission": 0.80,      # assumed: 4 uncoated surfaces collimator+windows+L1+L2
+        "optics_transmission": 0.80,      # TLS-1: 4 uncoated surfaces; TLS-2e value in params/tls2.yaml
         "window_transmission": 0.92,      # assumed, two uncoated glass windows ~0.96 each
     },
     "timing": {
