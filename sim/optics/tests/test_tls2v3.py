@@ -63,3 +63,17 @@ def test_everything_inside_the_tube():
                 pts = np.asarray(pts)
                 assert pts[:, 0].min() >= a + V3.TW - 1e-6 and pts[:, 0].max() <= b - V3.TW + 1e-6, P.name
                 assert z0 >= V3.ZF - 1e-6 and z1 <= V3.ZT + 1e-6, P.name
+
+
+def test_receiver_cable_leaves_through_the_floor():
+    # Reference: the lathe's layout limits recorded in issue #117: gland and bend within 172 mm of the
+    # beam plane, at least 80 mm from the spindle axis (headstock box ends at 73.5 mm), at most 55 mm
+    # below the tube. Gland size: LAPP SKINTOP ST-M 12x1.5 catalogue page (30 mm long, 8 mm thread, 15 AF).
+    V3, L, parts = _v3()
+    e = V3.cable_envelope(L)
+    assert e["y"][1] <= 172.0 and e["x"][0] >= 80.0 and V3.ZB - e["z"][0] <= 55.0
+    # the locknut inside clears the rods, the plate arm and sensor carrier foot, and the rear gasket
+    r, yc = V3.GLAND_NUT[0] / 2, V3.cable_y(L.y_pix - V3.PIX_DEPTH + V3.CCD_FRONT)
+    assert V3.GLAND_X - r > V3.rod_xz(1)[0][0] + V3.ROD_D / 2
+    assert V3.GLAND_X + r < L.sf_rx - 14.0
+    assert yc + r < V3.ext(L, 1)[3] - 3.0
