@@ -46,7 +46,11 @@ XW = 66.5          # window face |x|: the spindle housing (D125, r 62.5) and the
 #                    (lathe thread) are passed radially with 4 mm, so the module front is free
 #                    along Z (v2.7: x 60 and the front held at Y -14.3 ahead of the housing)
 TUBE = (100.0, 100.0, 2.0)    # EN 755-9 rectangular tube, w x h x t (listed sizes 100x100x2..5, 100x60x2/3)
-TUBE_TX_W = 60.0              # illuminator: 100 high x 60 wide (its optics need |x| 66.5..123)
+TUBE_TX_W = 60.0              # K1/K2/K3 illuminator: 100 high x 60 wide (its optics need |x| 66.5..123);
+#                               note: 100 x 60 is listed in 3 and 4 mm walls only (eBay size list, 2026-12-22)
+TX_SMALL = (80.0, 80.0, 2.0)  # K1s illuminator: 80 x 80 x 2 (Lemu ARK5802, EN AW-6060/6063)
+COL_CROP = 66.0               # K1s collimator strips cut to 66 mm along the field (the receiver's L1
+#                               ray trace passes the full field down to a 60 mm aperture, sim/optics designs)
 Z_BOT = -27.5                 # tube underside: lens Ø75 bottom at za - 37.5 = -14 above a 10 mm plate
 TX_SHIFT = 3.5                # illuminator collimator moved out by 3.5 mm to clear the window;
 #                               the slit moves 3.5 mm along the arm to keep its focus
@@ -85,16 +89,19 @@ def layout():
     return L
 
 
-def tube(C, part, x0, x1, y0, y1, t=None):
+def tube(C, part, x0, x1, y0, y1, t=None, zb=None, hgt=None):
     t = TUBE[2] if t is None else t
-    zb, zt = Z_BOT, Z_BOT + TUBE[1]
+    zb = Z_BOT if zb is None else zb
+    zt = zb + (TUBE[1] if hgt is None else hgt)
     C.xz(part, rect(x0, x1, zb, zt), y0, y1)
     C.xz(part, rect(x0 + t, x1 - t, zb + t, zt - t), y0 - 1, y1 + 1, "cut")
 
 
-def caps(C, mod, x0, x1, y0, y1):
+def caps(C, mod, x0, x1, y0, y1, zb=None, hgt=None):
+    zb = Z_BOT if zb is None else zb
+    zt = zb + (TUBE[1] if hgt is None else hgt)
     for nm, a, b in ((f"{mod}_cap_front", y0 - CAP_T, y0), (f"{mod}_cap_rear", y1, y1 + CAP_T)):
-        C.xz(nm, rect(x0, x1, Z_BOT, Z_BOT + TUBE[1]), a, b)
+        C.xz(nm, rect(x0, x1, zb, zt), a, b)
 
 
 def rx_holders(C, L, part, zf, plate):
@@ -141,14 +148,14 @@ def rx_holders(C, L, part, zf, plate):
     return yu + 28
 
 
-def tx_holders(C, L, part, zf, plate):
+def tx_holders(C, L, part, zf, plate, crop=None):
     za, xt = L.za, L.sf_tx
     ya = L.y_srcA + TX_SHIFT
     zf = zf - 2.0
     foot = 0.0 if plate else 6.0
     a = min(T.box_x(e, L.pc)[0] for e in L.COL) - TX_SHIFT - 4
     b = max(T.box_x(e, L.pc)[1] for e in L.COL) - TX_SHIFT + 4
-    zl = za - L.D75 / 2 - L.pc
+    zl = za - (L.D75 if crop is None else crop) / 2 - L.pc
     C.box(part + ":col", (a, -L.w75 / 2 - 6, zf), (b, L.w75 / 2 + 6, zl))
     for s in (-1, 1):
         y0, y1 = sorted((s * (L.w75 / 2 + L.pc), s * (L.w75 / 2 + 5)))
@@ -179,7 +186,7 @@ def optics_mass(L, mod):
 
 def build(key, L):
     za = L.za
-    C = Concept(key, {"K1": "extrusion tube + optics plate", "K3": "bare extrusion tube, bolt-in holders",
+    C = Concept(key, {"K1": "extrusion tube + optics plate", "K1s": "K1, illuminator in 80 x 80 x 2", "K3": "bare extrusion tube, bolt-in holders",
                       "K2": "flat plate + U lid"}[key])
     w, h, t = TUBE
     if key == "K3" and t < 3.0:
@@ -187,7 +194,25 @@ def build(key, L):
     x0r, x1r = XW, XW + w
     x0t, x1t = -XW - TUBE_TX_W, -XW
     y0 = -21.0
-    if key == "K1":
+    C.zbot = {"rx": Z_BOT, "tx": Z_BOT}
+    if key == "K1s":
+        wt, ht, tt = TX_SMALL
+        zbt = za - ht / 2
+        C.zbot["tx"] = zbt
+        x0t = -XW - wt
+        zp1 = Z_BOT + t + 10.0
+        yr = rx_holders(C, L, "rx_hold", zp1, True) + 3
+        zpt = za - COL_CROP / 2 - L.pc                 # collimator bottoms; plate top here
+        yt = tx_holders(C, L, "tx_hold", zpt, True, crop=COL_CROP) + 3
+        tube(C, "rx_tube", x0r, x1r, y0, yr, t)
+        tube(C, "tx_tube", x0t, x1t, y0, yt, tt, zb=zbt, hgt=ht)
+        sf = L.sf_rx
+        C.z("rx_plate", rect(x0r + t + 3, x1r - t - 3, y0, 22.0), Z_BOT + t, zp1)
+        C.z("rx_plate", rect(sf - 25, sf + 25, 21.0, yr), Z_BOT + t, zp1)
+        C.z("tx_plate", rect(x0t + tt + 1, x1t - tt - 1, y0, yt), zbt + tt, zpt)
+        caps(C, "rx", x0r, x1r, y0, yr)
+        caps(C, "tx", x0t, x1t, y0, yt, zb=zbt, hgt=ht)
+    elif key == "K1":
         zp1 = Z_BOT + t + 10.0                 # plate top (lens bottoms at -14.15)
         yr = rx_holders(C, L, "rx_hold", zp1, True) + 3
         yt = tx_holders(C, L, "tx_hold", zp1, True) + 3
@@ -304,7 +329,10 @@ def parts_of(C, mod):
 
 
 def voxels(C, L, mod, h, with_bracket=True):
+    z0 = L.zt0
+    L.zt0 = getattr(C, "zbot", {}).get(mod, z0)      # bracket flange top at this module's tube underside
     br = bracket(L, 1 if mod == "rx" else -1) if with_bracket else []
+    L.zt0 = z0
     return voxelise(C.log, parts_of(C, mod), br, h)
 
 
@@ -512,7 +540,7 @@ def fe(C, L, h=2.0):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("keys", nargs="*", default=["K1", "K3", "K2"])
+    ap.add_argument("keys", nargs="*", default=["K1", "K1s", "K3", "K2"])
     ap.add_argument("--fe", action="store_true")
     ap.add_argument("--wall", type=float, default=None, help="tube wall override (mm), label suffix tW")
     ap.add_argument("--pad-dy", type=float, default=0.0, help="move the bracket along y (label suffix padN)")
@@ -529,7 +557,11 @@ def main(argv=None):
         C = build(key, L)
         rep = dict(key=key, title=C.title, volumes_cm3=masses(C, L))
         rep["al_g"] = round(sum(rep["volumes_cm3"].values()) * 2.70, 0)
-        rep["bracket_cm3"] = {m: round(voxelise({}, [], bracket(L, s), 1.0)[0].sum() / 1e3, 1) for m, s in (("rx", 1), ("tx", -1))}
+        rep["bracket_cm3"] = {}
+        for m, s_ in (("rx", 1), ("tx", -1)):
+            L.zt0 = C.zbot[m]
+            rep["bracket_cm3"][m] = round(voxelise({}, [], bracket(L, s_), 1.0)[0].sum() / 1e3, 1)
+        L.zt0 = Z_BOT
         rep["al_with_brackets_g"] = round(rep["al_g"] + sum(rep["bracket_cm3"].values()) * 2.70, 0)
         for mod in ("rx", "tx"):
             rep[f"pour_{mod}"] = pour(C, L, mod, sign=1)

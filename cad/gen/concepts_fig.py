@@ -43,6 +43,11 @@ def concept(key, v27s):
     t = d.get("tube_wall_mm", K.TUBE[2])
     ln = {m: C.y_end[m] - C.y0 for m in ("rx", "tx")}
     kg = 0.0
+    if key == "K1s":
+        w_, h_, t_ = K.TX_SMALL
+        kg += tube_kg_m(100, 100, t) * ln["rx"] / 1e3 + tube_kg_m(w_, h_, t_) * ln["tx"] / 1e3
+        kg += 2 * 100 * 100 * K.CAP_T * RHO / 1e3 + 2 * w_ * h_ * K.CAP_T * RHO / 1e3
+        kg += (90 * ln["rx"] * 14 + (w_ - 2 * t_ - 2) * ln["tx"] * 8) * RHO / 1e3
     if key in ("K1", "K3"):
         kg += tube_kg_m(100, 100, t) * ln["rx"] / 1e3 + tube_kg_m(K.TUBE_TX_W, 100, t) * ln["tx"] / 1e3
         kg += 4 * 100 * 100 * K.CAP_T * RHO / 1e3 * 0.5 + 4 * 100 * 100 * K.CAP_T * RHO / 1e3 * 0.5 * K.TUBE_TX_W / 100
@@ -57,9 +62,11 @@ def concept(key, v27s):
     eur = kg * EUR + sum(v27s[p] for p in same)
     if key == "K3":     # plain holders from bar instead of a plate: L1, L2, collimator saddles
         eur += 3 * 1.5
-    made = {"K1": 8 + 7 + 2, "K3": 9 + 7 + 2, "K2": 8 + 7 + 2}[key]     # rx + tx + brackets (listed in docs/cad/concepts.md)
+    made = {"K1": 8 + 7 + 2, "K1s": 8 + 7 + 2, "K3": 9 + 7 + 2, "K2": 8 + 7 + 2}[key]     # rx + tx + brackets (listed in docs/cad/concepts.md)
     fe = d.get("fe")
-    return dict(name={"K1": "K1 tube + plate", "K3": "K3 bare tube", "K2": "K2 plate + U lid"}[key],
+    if fe is None and key == "K1s":     # the receiver module (the FE model) is K1's, unchanged
+        fe = json.load(open(os.path.join(REP, "concepts", "K1.json")))["fe"]
+    return dict(name={"K1": "K1 tube + plate", "K1s": "K1s, illuminator 80x80", "K3": "K3 bare tube", "K2": "K2 plate + U lid"}[key],
                 al_g=d["al_with_brackets_g"], stock_eur=round(eur, 0),
                 f1=fe["modes_hz"][0] if fe else None, dX=fe["load"]["x"]["dX_max_um"] if fe else None, made=made,
                 trap45=d["pour_rx"]["45"]["trap_area_mm2"] + d["pour_tx"]["45"]["trap_area_mm2"],
@@ -70,7 +77,7 @@ def concept(key, v27s):
 
 def main():
     a = v27()
-    rows = [a] + [concept(k, a["stock_parts"]) for k in ("K1", "K3", "K2")]
+    rows = [a] + [concept(k, a["stock_parts"]) for k in ("K1", "K1s", "K3", "K2")]
     for r in rows:
         r.pop("stock_parts", None)
     os.makedirs(os.path.join(REP, "concepts"), exist_ok=True)
@@ -94,7 +101,7 @@ def main():
                 ax.text(0.02, yi, "not computed", va="center", color=ink2, fontsize=8,
                         transform=ax.get_yaxis_transform())
                 continue
-            ax.barh(yi, v, height=0.56, color=blue if r["name"].startswith("K1") else grey)
+            ax.barh(yi, v, height=0.56, color=blue if r["name"].startswith("K1s") else grey)
             ax.text(v, yi, f" {v:.3g}" if isinstance(v, float) and v < 10 else f" {v:g}", va="center", color=ink, fontsize=8)
         if req:
             ax.axvline(req, color=ink2, lw=1, ls="--")
@@ -106,7 +113,7 @@ def main():
         ax.tick_params(axis="x", labelsize=7, colors=ink2)
         mx = max(v for v in vals if v is not None) if any(v is not None for v in vals) else 1
         ax.set_xlim(0, max(mx * 1.25, (req or 0) * 1.25, 1))
-    fig.suptitle("TLS-2e housings: v2.7 against the extrusion concepts (predictions from the models; K1 highlighted)",
+    fig.suptitle("TLS-2e housings: v2.7 against the extrusion concepts (predictions from the models; K1s highlighted)",
                  fontsize=10, color=ink, x=0.01, ha="left")
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     out = os.path.join(HERE, "..", "..", "docs", "figures", "concepts", "compare.png")
