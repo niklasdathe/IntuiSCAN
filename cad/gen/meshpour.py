@@ -109,7 +109,11 @@ def pour(paths, h=0.5, angles=(0.0, 30.0, 45.0, 60.0), sign=1.0):
 
 
 def export_cmds(bodies, folder):
-    """SolidCraft commands that write one STL per body into folder."""
+    """SolidCraft commands that write one STL per body into folder (the folder's old STLs are
+    removed first: a body that no longer exists must not stay in the pour test)."""
     os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder):
+        if f.endswith(".stl"):
+            os.remove(os.path.join(folder, f))
     return [{"command": "file.export", "params": {"format": "stl", "path": os.path.join(folder, b + ".stl"),
                                                   "bodies": [b], "quality": "fine"}} for b in bodies]
