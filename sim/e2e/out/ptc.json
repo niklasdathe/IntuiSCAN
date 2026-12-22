@@ -1,0 +1,752 @@
+{
+ "2.9": {
+  "format": "intuiscan-ptc-v1",
+  "source": "sim",
+  "gain_dn_per_e": 0.003630543038807225,
+  "u_gain_dn_per_e": 2.376579609856023e-05,
+  "read_noise_e": 341.6014947140379,
+  "saturation_dn": 683.6547159539474,
+  "full_well_e": 188306.4623243124,
+  "u_full_well_e": 1232.6676587508841,
+  "saturated": true,
+  "plateau_e": 204953.63289835383,
+  "linearity_error_pct": 0.05242793952676682,
+  "levels": [
+   {
+    "exposure_us": 20.0,
+    "frames": 40,
+    "signal_dn": 35.98432565789455,
+    "variance_dn2": 0.13570457226020438,
+    "variance_total_dn2": 1.7571312882930374,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 40.0,
+    "frames": 40,
+    "signal_dn": 72.03237571271835,
+    "variance_dn2": 0.24464839441281439,
+    "variance_total_dn2": 1.866450902035367,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 80.0,
+    "frames": 40,
+    "signal_dn": 144.05995197368193,
+    "variance_dn2": 0.5129220743401937,
+    "variance_total_dn2": 2.1354761651421854,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 120.0,
+    "frames": 40,
+    "signal_dn": 215.99861650219378,
+    "variance_dn2": 0.7832061647724347,
+    "variance_total_dn2": 2.4065118387538655,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 180.0,
+    "frames": 40,
+    "signal_dn": 323.8968648026316,
+    "variance_dn2": 1.1869707342944749,
+    "variance_total_dn2": 2.8114037830450647,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 240.0,
+    "frames": 40,
+    "signal_dn": 431.79431814692737,
+    "variance_dn2": 1.5722102828965572,
+    "variance_total_dn2": 3.1977707064163057,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 300.0,
+    "frames": 40,
+    "signal_dn": 539.7974800986798,
+    "variance_dn2": 1.9547811787190532,
+    "variance_total_dn2": 3.5814689770079604,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 340.0,
+    "frames": 40,
+    "signal_dn": 611.8571492872856,
+    "variance_dn2": 2.1889547798511746,
+    "variance_total_dn2": 3.816394161319521,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 360.0,
+    "frames": 40,
+    "signal_dn": 647.8438300986838,
+    "variance_dn2": 2.3312708426661564,
+    "variance_total_dn2": 3.959086015724222,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 380.0,
+    "frames": 40,
+    "signal_dn": 683.6547159539474,
+    "variance_dn2": 2.4703317760482957,
+    "variance_total_dn2": 4.098522740696081,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 400.0,
+    "frames": 40,
+    "signal_dn": 716.0246615679825,
+    "variance_dn2": 1.9142324272402358,
+    "variance_total_dn2": 3.542799183477741,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 440.00000000000006,
+    "frames": 40,
+    "signal_dn": 742.6220980263134,
+    "variance_dn2": 0.2428974467805194,
+    "variance_total_dn2": 1.8722157861974638,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 520.0,
+    "frames": 40,
+    "signal_dn": 744.09298519737,
+    "variance_dn2": -0.005704090591587052,
+    "variance_total_dn2": 1.6251174151842356,
+    "in_fit": false
+   }
+  ],
+  "warnings": [],
+  "true": {
+   "full_well_e": 206896.55172413794,
+   "gain_dn_per_e": 0.0035995151515151513,
+   "read_noise_e": 344.82758620689657
+  }
+ },
+ "4": {
+  "format": "intuiscan-ptc-v1",
+  "source": "sim",
+  "gain_dn_per_e": 0.00499488348919401,
+  "u_gain_dn_per_e": 4.441747096375951e-05,
+  "read_noise_e": 248.014078608789,
+  "saturation_dn": 683.643508607456,
+  "full_well_e": 136868.7598192147,
+  "u_full_well_e": 1217.1183128230941,
+  "saturated": true,
+  "plateau_e": 148969.5716411927,
+  "linearity_error_pct": 0.0345511657943958,
+  "levels": [
+   {
+    "exposure_us": 20.0,
+    "frames": 40,
+    "signal_dn": 35.867480811403794,
+    "variance_dn2": 0.18634719937863564,
+    "variance_total_dn2": 1.8043095065909593,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 40.0,
+    "frames": 40,
+    "signal_dn": 71.89057450657779,
+    "variance_dn2": 0.3891251549605561,
+    "variance_total_dn2": 2.00770719603931,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 80.0,
+    "frames": 40,
+    "signal_dn": 143.91553108552674,
+    "variance_dn2": 0.7049420997175702,
+    "variance_total_dn2": 2.3247636085291847,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 120.0,
+    "frames": 40,
+    "signal_dn": 215.8293582785071,
+    "variance_dn2": 1.0760364833560427,
+    "variance_total_dn2": 2.697097459900518,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 180.0,
+    "frames": 40,
+    "signal_dn": 323.8221659539473,
+    "variance_dn2": 1.5950836130618624,
+    "variance_total_dn2": 3.2180037912056285,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 240.0,
+    "frames": 40,
+    "signal_dn": 431.75557121710693,
+    "variance_dn2": 2.1737512322151202,
+    "variance_total_dn2": 3.798530611958177,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 300.0,
+    "frames": 40,
+    "signal_dn": 539.8139148026274,
+    "variance_dn2": 2.7114484682787463,
+    "variance_total_dn2": 4.338087049621094,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 340.0,
+    "frames": 40,
+    "signal_dn": 611.8439563596463,
+    "variance_dn2": 3.028981577354323,
+    "variance_total_dn2": 4.656859626429531,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 360.0,
+    "frames": 40,
+    "signal_dn": 647.7732932017548,
+    "variance_dn2": 3.2104944993892413,
+    "variance_total_dn2": 4.83899228233088,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 380.0,
+    "frames": 40,
+    "signal_dn": 683.643508607456,
+    "variance_dn2": 3.3543934121106025,
+    "variance_total_dn2": 4.983510928918672,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 400.0,
+    "frames": 40,
+    "signal_dn": 716.0830633771936,
+    "variance_dn2": 2.7062618480566254,
+    "variance_total_dn2": 4.335999098731125,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 440.00000000000006,
+    "frames": 40,
+    "signal_dn": 742.638392763155,
+    "variance_dn2": 0.31518985297761004,
+    "variance_total_dn2": 1.9461665713849698,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 520.0,
+    "frames": 40,
+    "signal_dn": 744.0856537828977,
+    "variance_dn2": -0.005518852179888567,
+    "variance_total_dn2": 1.6279368016931923,
+    "in_fit": false
+   }
+  ],
+  "warnings": [],
+  "true": {
+   "full_well_e": 150000.0,
+   "gain_dn_per_e": 0.004964848484848485,
+   "read_noise_e": 250.0
+  }
+ },
+ "5": {
+  "format": "intuiscan-ptc-v1",
+  "source": "sim",
+  "gain_dn_per_e": 0.006237362324506748,
+  "u_gain_dn_per_e": 1.601815306812883e-05,
+  "read_noise_e": 198.6012759380933,
+  "saturation_dn": 683.6688088815789,
+  "full_well_e": 109608.64117119309,
+  "u_full_well_e": 281.4856505884676,
+  "saturated": true,
+  "plateau_e": 119314.16953961867,
+  "linearity_error_pct": 0.08300814215275519,
+  "levels": [
+   {
+    "exposure_us": 20.0,
+    "frames": 40,
+    "signal_dn": 36.03268914473629,
+    "variance_dn2": 0.22384492178485393,
+    "variance_total_dn2": 1.8416751503467723,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 40.0,
+    "frames": 40,
+    "signal_dn": 71.9399201206148,
+    "variance_dn2": 0.43927860536116325,
+    "variance_total_dn2": 2.057463442402373,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 80.0,
+    "frames": 40,
+    "signal_dn": 144.00594457236727,
+    "variance_dn2": 0.8952108963365195,
+    "variance_total_dn2": 2.514104950336313,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 120.0,
+    "frames": 40,
+    "signal_dn": 215.84834649122806,
+    "variance_dn2": 1.3554334403073738,
+    "variance_total_dn2": 2.9750367112657505,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 180.0,
+    "frames": 40,
+    "signal_dn": 323.9095473684217,
+    "variance_dn2": 2.0260437492786334,
+    "variance_total_dn2": 3.6467108456748853,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 240.0,
+    "frames": 40,
+    "signal_dn": 431.9260730811412,
+    "variance_dn2": 2.688806550858815,
+    "variance_total_dn2": 4.310537472692942,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 300.0,
+    "frames": 40,
+    "signal_dn": 539.9291256578962,
+    "variance_dn2": 3.3736106633772067,
+    "variance_total_dn2": 4.996405410649208,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 340.0,
+    "frames": 40,
+    "signal_dn": 611.8352816885937,
+    "variance_dn2": 3.824433701235004,
+    "variance_total_dn2": 5.447937665465589,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 360.0,
+    "frames": 40,
+    "signal_dn": 647.8330691337727,
+    "variance_dn2": 3.979431988673833,
+    "variance_total_dn2": 5.60329056138371,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 380.0,
+    "frames": 40,
+    "signal_dn": 683.6688088815789,
+    "variance_dn2": 4.184561435008874,
+    "variance_total_dn2": 5.808774616198042,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 400.0,
+    "frames": 40,
+    "signal_dn": 716.1584685855249,
+    "variance_dn2": 3.373627668083567,
+    "variance_total_dn2": 4.998195457752027,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 440.00000000000006,
+    "frames": 40,
+    "signal_dn": 742.7445793859655,
+    "variance_dn2": 0.45024439403831096,
+    "variance_total_dn2": 2.0755214006653544,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 520.0,
+    "frames": 40,
+    "signal_dn": 744.2057058662281,
+    "variance_dn2": 0.0011414430852645374,
+    "variance_total_dn2": 1.6278368836294745,
+    "in_fit": false
+   }
+  ],
+  "warnings": [],
+  "true": {
+   "full_well_e": 120000.0,
+   "gain_dn_per_e": 0.0062060606060606064,
+   "read_noise_e": 200.0
+  }
+ },
+ "7": {
+  "format": "intuiscan-ptc-v1",
+  "source": "sim",
+  "gain_dn_per_e": 0.008706264690803538,
+  "u_gain_dn_per_e": 3.5287793924460173e-05,
+  "read_noise_e": 142.86660834798593,
+  "saturation_dn": 683.6182370614033,
+  "full_well_e": 78520.2680299293,
+  "u_full_well_e": 318.25439904903624,
+  "saturated": true,
+  "plateau_e": 85471.81551208673,
+  "linearity_error_pct": 0.11449934274701168,
+  "levels": [
+   {
+    "exposure_us": 20.0,
+    "frames": 40,
+    "signal_dn": 35.91195586622815,
+    "variance_dn2": 0.31528566744995024,
+    "variance_total_dn2": 1.945743283465227,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 40.0,
+    "frames": 40,
+    "signal_dn": 72.03662598684076,
+    "variance_dn2": 0.6191177464460225,
+    "variance_total_dn2": 2.2497625959730527,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 80.0,
+    "frames": 40,
+    "signal_dn": 144.05746430921056,
+    "variance_dn2": 1.2480111209248135,
+    "variance_total_dn2": 2.8790304374753504,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 120.0,
+    "frames": 40,
+    "signal_dn": 216.0412549342101,
+    "variance_dn2": 1.8564786492298144,
+    "variance_total_dn2": 3.487872432803858,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 180.0,
+    "frames": 40,
+    "signal_dn": 324.0080832785094,
+    "variance_dn2": 2.8247205052125777,
+    "variance_total_dn2": 4.456675989321881,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 240.0,
+    "frames": 40,
+    "signal_dn": 431.8662356359673,
+    "variance_dn2": 3.798800091163881,
+    "variance_total_dn2": 5.4313172758084445,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 300.0,
+    "frames": 40,
+    "signal_dn": 539.8016495065734,
+    "variance_dn2": 4.685758320513926,
+    "variance_total_dn2": 6.318837205693749,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 340.0,
+    "frames": 40,
+    "signal_dn": 611.9144834429786,
+    "variance_dn2": 5.33643226990516,
+    "variance_total_dn2": 6.96988562210849,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 360.0,
+    "frames": 40,
+    "signal_dn": 647.7787985745592,
+    "variance_dn2": 5.696385525083475,
+    "variance_total_dn2": 7.330026110798558,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 380.0,
+    "frames": 40,
+    "signal_dn": 683.6182370614033,
+    "variance_dn2": 5.803341407422216,
+    "variance_total_dn2": 7.437169226649052,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 400.0,
+    "frames": 40,
+    "signal_dn": 716.064562883771,
+    "variance_dn2": 4.592034224067136,
+    "variance_total_dn2": 6.2260492768057265,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 440.00000000000006,
+    "frames": 40,
+    "signal_dn": 742.7498337719309,
+    "variance_dn2": 0.5954021852276403,
+    "variance_total_dn2": 2.229791704989737,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 520.0,
+    "frames": 40,
+    "signal_dn": 744.1402494517548,
+    "variance_dn2": -0.006725429489123691,
+    "variance_total_dn2": 1.6284130243199861,
+    "in_fit": false
+   }
+  ],
+  "warnings": [],
+  "true": {
+   "full_well_e": 85714.28571428571,
+   "gain_dn_per_e": 0.008688484848484848,
+   "read_noise_e": 142.85714285714286
+  }
+ },
+ "9": {
+  "format": "intuiscan-ptc-v1",
+  "source": "sim",
+  "gain_dn_per_e": 0.011218683788427159,
+  "u_gain_dn_per_e": 4.965520506821768e-05,
+  "read_noise_e": 110.72095647202921,
+  "saturation_dn": 683.660303618421,
+  "full_well_e": 60939.43964475258,
+  "u_full_well_e": 269.72507910633414,
+  "saturated": true,
+  "plateau_e": 66315.26432529125,
+  "linearity_error_pct": 0.044220157483516855,
+  "levels": [
+   {
+    "exposure_us": 20.0,
+    "frames": 40,
+    "signal_dn": 36.11395559210534,
+    "variance_dn2": 0.40953117936526895,
+    "variance_total_dn2": 2.0357847374011615,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 40.0,
+    "frames": 40,
+    "signal_dn": 72.05504473684213,
+    "variance_dn2": 0.8309477897646362,
+    "variance_total_dn2": 2.4573633646590816,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 80.0,
+    "frames": 40,
+    "signal_dn": 144.01774660087762,
+    "variance_dn2": 1.6319777032957474,
+    "variance_total_dn2": 3.2587173119072985,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 120.0,
+    "frames": 40,
+    "signal_dn": 216.0999317434214,
+    "variance_dn2": 2.4024897400071543,
+    "variance_total_dn2": 4.029553382335811,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 180.0,
+    "frames": 40,
+    "signal_dn": 323.9758787280715,
+    "variance_dn2": 3.6058755144010615,
+    "variance_total_dn2": 5.233425207305377,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 240.0,
+    "frames": 40,
+    "signal_dn": 431.8587610197327,
+    "variance_dn2": 4.854817204286993,
+    "variance_total_dn2": 6.482852947766967,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 300.0,
+    "frames": 40,
+    "signal_dn": 539.8178631579005,
+    "variance_dn2": 6.127236088628246,
+    "variance_total_dn2": 7.755757882683878,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 340.0,
+    "frames": 40,
+    "signal_dn": 611.8285913377183,
+    "variance_dn2": 6.803070419143394,
+    "variance_total_dn2": 8.431916246916131,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 360.0,
+    "frames": 40,
+    "signal_dn": 647.858729276315,
+    "variance_dn2": 7.319130750296996,
+    "variance_total_dn2": 8.948138594928286,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 380.0,
+    "frames": 40,
+    "signal_dn": 683.660303618421,
+    "variance_dn2": 7.488231319793099,
+    "variance_total_dn2": 9.117401181282943,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 400.0,
+    "frames": 40,
+    "signal_dn": 715.9914558114056,
+    "variance_dn2": 5.926384397482884,
+    "variance_total_dn2": 7.55571627583128,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 440.00000000000006,
+    "frames": 40,
+    "signal_dn": 742.5935011513141,
+    "variance_dn2": 0.7629348727042378,
+    "variance_total_dn2": 2.39259078476974,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 520.0,
+    "frames": 40,
+    "signal_dn": 743.9699808114069,
+    "variance_dn2": -0.00019211515200079354,
+    "variance_total_dn2": 1.6301118643477128,
+    "in_fit": false
+   }
+  ],
+  "warnings": [],
+  "true": {
+   "full_well_e": 66666.66666666667,
+   "gain_dn_per_e": 0.011170909090909092,
+   "read_noise_e": 111.11111111111111
+  }
+ },
+ "12": {
+  "format": "intuiscan-ptc-v1",
+  "source": "sim",
+  "gain_dn_per_e": 0.014793338896942279,
+  "u_gain_dn_per_e": 5.364378643923872e-05,
+  "read_noise_e": 84.45375656047419,
+  "saturation_dn": 683.6995679276316,
+  "full_well_e": 46216.71771941556,
+  "u_full_well_e": 167.5916270515074,
+  "saturated": true,
+  "plateau_e": 50297.61405974538,
+  "linearity_error_pct": 0.09551719847688633,
+  "levels": [
+   {
+    "exposure_us": 20.0,
+    "frames": 40,
+    "signal_dn": 35.98489446271946,
+    "variance_dn2": 0.5143974246432785,
+    "variance_total_dn2": 2.1586137813287625,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 40.0,
+    "frames": 40,
+    "signal_dn": 72.06047741228069,
+    "variance_dn2": 1.0523063689669117,
+    "variance_total_dn2": 2.696308490803692,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 80.0,
+    "frames": 40,
+    "signal_dn": 143.92957779605493,
+    "variance_dn2": 2.1197268890277297,
+    "variance_total_dn2": 3.7633005411671028,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 120.0,
+    "frames": 40,
+    "signal_dn": 215.98857675438637,
+    "variance_dn2": 3.1872361495844848,
+    "variance_total_dn2": 4.830381332026451,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 180.0,
+    "frames": 40,
+    "signal_dn": 323.84067510965076,
+    "variance_dn2": 4.813149911090433,
+    "variance_total_dn2": 6.455652388986289,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 240.0,
+    "frames": 40,
+    "signal_dn": 431.91673865131656,
+    "variance_dn2": 6.430186998628759,
+    "variance_total_dn2": 8.072046771978505,
+    "in_fit": true
+   },
+   {
+    "exposure_us": 300.0,
+    "frames": 40,
+    "signal_dn": 539.9515809758801,
+    "variance_dn2": 8.10251278715263,
+    "variance_total_dn2": 9.743729855956264,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 340.0,
+    "frames": 40,
+    "signal_dn": 611.6919395833314,
+    "variance_dn2": 9.140199868348894,
+    "variance_total_dn2": 10.780988467455122,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 360.0,
+    "frames": 40,
+    "signal_dn": 647.8648703947381,
+    "variance_dn2": 9.595563971276002,
+    "variance_total_dn2": 11.236138335533527,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 380.0,
+    "frames": 40,
+    "signal_dn": 683.6995679276316,
+    "variance_dn2": 9.984452671690436,
+    "variance_total_dn2": 11.624812801099257,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 400.0,
+    "frames": 40,
+    "signal_dn": 716.161588651317,
+    "variance_dn2": 8.07836369755898,
+    "variance_total_dn2": 9.718509592119098,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 440.00000000000006,
+    "frames": 40,
+    "signal_dn": 742.6024406798234,
+    "variance_dn2": 0.9868958569884576,
+    "variance_total_dn2": 2.6266132818511676,
+    "in_fit": false
+   },
+   {
+    "exposure_us": 520.0,
+    "frames": 40,
+    "signal_dn": 744.0696504934222,
+    "variance_dn2": -0.026374926134098864,
+    "variance_total_dn2": 1.612485559333797,
+    "in_fit": false
+   }
+  ],
+  "warnings": [],
+  "true": {
+   "full_well_e": 50000.0,
+   "gain_dn_per_e": 0.014894545454545455,
+   "read_noise_e": 83.33333333333333
+  }
+ }
+}

@@ -69,8 +69,11 @@ intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
 intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method ...]
                  [--dz MM] [--min-n N] [--shoulder-um UM]
                  [--guideway UM/MM [--datum-z MM]] [--surface-ra UM]
+intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
 ```
 
+* `ptc`: conversion gain, read noise and full well of the sensor by photon transfer from
+  flats at several exposures (`docs/formats/ptc-v1.md`, bench procedure §4).
 * `record` (**untested on hardware**, Unix only) starts the line sensor board (Rossel
   protocol) and merges the θ/Z lines of the sync board by frame number
   (`docs/formats/aux-stream-v1.md`). A frame whose line was lost is kept with flag bit 3

@@ -53,8 +53,20 @@ uncertainty budget.
 
 ## 4. Sensor test (T2, photon transfer)
 
-Flat captures at 10 exposures from 2 % to 95 % of saturation, 100 frames each: mean vs
-variance gives the conversion gain and full well (EMVA 1288 method). Pass: full well
+Nothing in the beam, LED current fixed, only the exposure changes. Flat captures of 40
+frames at about 5, 10, 20, 30, 45, 60, 75, 85, 90, 95, 100, 110 and 130 % of saturation,
+and a dark capture of 100 frames at the shortest and the longest exposure. **The series
+must go past saturation**: the full well is read at the variance peak, and a series that
+stops at 95 % only gives a lower bound.
+
+```
+intuiscan ptc flat_*/ --dark dark_short,dark_long --out ptc.json
+```
+
+This gives the conversion gain, read noise and full well (EMVA 1288 method,
+`docs/formats/ptc-v1.md`). `plateau_e` is the full well of the mean pixel; in simulation
+it comes out within 2 % (`docs/figures/sim/ptc.png`, `sim/e2e/study_ptc.py`). Then set `sensor.conversion_uV_per_e` in `params/tls2.yaml` to
+`gain_dn_per_e` × 806 µV (the 12-bit step at 3.3 V). Pass: `plateau_e`
 ≥ 100 k e⁻ for the single-frame repeatability target with one edge (simulation: 0.50 µm
 median at the estimated full well; 54 k–210 k e⁻ range). Below that, plan on averaging.
 

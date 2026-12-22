@@ -11,6 +11,7 @@
 //! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
 //!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
 //!                  [--surface-ra UM]
+//! intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
 //! ```
 //!
 //! Reads raw-v1 directories (`meta.json`, `frames.u16`, `aux.csv`) and nothing else:
@@ -23,6 +24,7 @@ use intuiscan_core::edges_io;
 use intuiscan_core::pipeline::{process_capture, to_rows_with, FrameEdges};
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel};
 use intuiscan_core::profile::{self, ProfileOptions};
+use intuiscan_core::ptc;
 use intuiscan_core::raw::{aux_flags, combine_sources, Capture};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -50,6 +52,9 @@ USAGE:
                    [--guideway UM/MM [--datum-z MM]]   straightness of the Z slide, e.g. 10/300
                    [--surface-ra UM]                   Ra of a turned surface: report the
                                                        offset to a micrometer reading
+  intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
+                   photon transfer: conversion gain, read noise and full well of the
+                   sensor from flats at 5 or more exposures, up to past saturation
 ";
 
 struct Args {
@@ -608,6 +613,42 @@ fn cmd_profile(a: &Args) -> Res<()> {
     Ok(())
 }
 
+fn cmd_ptc(a: &Args) -> Res<()> {
+    let out = a.need("out")?;
+    let load_all = |dirs: &mut dyn Iterator<Item = &str>, kind: &str| -> Res<Vec<Capture>> {
+        dirs.filter(|s| !s.is_empty())
+            .map(|d| {
+                let (c, w) = load(Path::new(d))?;
+                warns_print(d, &w);
+                if c.meta.kind != kind {
+                    return Err(format!("{d}: kind {:?}, expected {kind:?}", c.meta.kind));
+                }
+                Ok(c)
+            })
+            .collect()
+    };
+    let darks = load_all(&mut a.need("dark")?.split(','), "dark")?;
+    let flats = load_all(&mut a.pos.iter().map(String::as_str), "flat")?;
+    let p = ptc::analyse(&darks, &flats)?;
+    std::fs::write(out, p.to_json()).map_err(|e| format!("{out}: {e}"))?;
+    eprintln!(
+        "ptc: gain {:.5} ± {:.5} DN/e-, read noise {:.0} e-, full well {}{:.0} ± {:.0} e- -> {out}",
+        p.gain_dn_per_e,
+        p.u_gain_dn_per_e,
+        p.read_noise_e,
+        if p.saturated { "" } else { "at least " },
+        p.full_well_e,
+        p.u_full_well_e
+    );
+    if let Some(e) = p.plateau_e {
+        eprintln!("ptc: signal levels off at {e:.0} e- (full well of the mean pixel)");
+    }
+    for w in &p.warnings {
+        eprintln!("warning: {w}");
+    }
+    Ok(())
+}
+
 fn run() -> Res<()> {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = argv.first() else {
@@ -625,6 +666,7 @@ fn run() -> Res<()> {
         "replay" => cmd_replay(&a),
         "calibrate" => cmd_calibrate(&a),
         "profile" => cmd_profile(&a),
+        "ptc" => cmd_ptc(&a),
         other => Err(format!("unknown command {other:?}\n{USAGE}")),
     }
 }
