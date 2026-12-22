@@ -49,6 +49,9 @@ uncertainty budget.
 - Flat: LED on, nothing in the beam, 200 frames → `kind: flat` capture. **Mandatory**
   (simulation: PRNU bias 1.24 µm without, 0.11 µm with). Re-take after any cleaning, at
   every session start and after the window has been touched.
+- First capture with a new sensor board: a flat of 200 frames without the field-mask foil
+  and the housing. `record` must give no warning: it checks byte order, frame rate and the
+  first lit pixel (issue #12).
 - Exposure: set for 60–80 % of saturation in the flat (simulation: 0.11–1.1 ms of the 8 ms frame).
 
 ## 4. Sensor test (T2, photon transfer)

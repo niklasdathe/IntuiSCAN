@@ -200,6 +200,7 @@ fn cmd_info(a: &Args) -> Res<()> {
 /// the sync board. **Untested on hardware**: checked over pseudo-terminals only.
 #[cfg(unix)]
 fn cmd_record(a: &Args) -> Res<()> {
+    use intuiscan_acq::link::{check, Timed};
     use intuiscan_acq::pico::PicoAux;
     use intuiscan_acq::rossel::{open_serial, ByteOrder, Command, RosselSource};
     use intuiscan_acq::{record, LineSource, Merged};
@@ -236,28 +237,32 @@ fn cmd_record(a: &Args) -> Res<()> {
     };
     let mut ccd = RosselSource::new(open(a.need("ccd")?)?, cmd, order, order).map_err(e)?;
     ccd.start().map_err(e)?;
-    let mut cap = match aux {
-        None => record(&mut ccd, n).map_err(e)?,
+    let (mut cap, rate) = match aux {
+        None => {
+            let mut t = Timed::new(ccd);
+            (record(&mut t, n).map_err(e)?, t.rate_hz())
+        }
         Some((port, kz, kt, io)) => {
             let mut pico = PicoAux::new(io, Duration::from_millis(500));
             pico.wait_first(Duration::from_secs(5))
                 .map_err(|x| format!("{port}: {x}"))?;
-            let mut m = Merged {
+            let mut m = Timed::new(Merged {
                 pixels: ccd,
                 aux: pico,
-            };
+            });
             let mut cap = record(&mut m as &mut dyn LineSource, n).map_err(e)?;
             cap.meta.z_um_per_count = Some(kz);
             cap.meta.theta_counts_per_rev = Some(kt);
-            if m.aux.bad_lines > 0 {
-                eprintln!("warning: {port}: {} damaged lines", m.aux.bad_lines);
+            if m.inner.aux.bad_lines > 0 {
+                eprintln!("warning: {port}: {} damaged lines", m.inner.aux.bad_lines);
             }
-            cap
+            (cap, m.rate_hz())
         }
     };
     cap.meta.kind = kind.into();
     cap.meta.artifact_id = a.get("artifact").map(String::from);
     write_capture(out, &cap).map_err(e)?;
+    warns_print("record", &check(&cap, rate, cmd.frame_rate_hz()));
     let lost = cap
         .aux
         .iter()

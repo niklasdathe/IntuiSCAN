@@ -77,7 +77,10 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
 * `record` (**untested on hardware**, Unix only) starts the line sensor board (Rossel
   protocol) and merges the θ/Z lines of the sync board by frame number
   (`docs/formats/aux-stream-v1.md`). A frame whose line was lost is kept with flag bit 3
-  and gets no Z and no θ; `profile` leaves it out and says how many.
+  and gets no Z and no θ; `profile` leaves it out and says how many. It warns when pixel
+  values exceed 12 bits (and says if the other `--byte-order` would fit), when frames
+  arrive at another rate than commanded (2 %, 50 frames or more), and, with `--kind flat`,
+  when the light does not begin at pixel 32 (`link`, issue #12).
 * Dark/flat captures are found through `meta.json` (`dark_capture`, `flat_capture`,
   relative to the capture directory) or `--dark/--flat`. Without them the run still works
   and prints a warning (OB clamp only, per-frame bright-level normalisation).
