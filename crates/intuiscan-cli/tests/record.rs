@@ -124,6 +124,8 @@ fn records_two_streams_and_marks_the_lost_row() {
         log.contains("1 damaged lines") && log.contains("(1 without"),
         "{log}"
     );
+    // The test pattern uses all 16 bits, which a 12-bit ADC cannot send.
+    assert!(log.contains("pixel values above 4095"), "{log}");
     // A capture is never overwritten.
     assert!(!run().status.success());
     let _ = std::fs::remove_dir_all(&out);

@@ -6,6 +6,7 @@
 //! that touches a device is therefore replaceable by a recorded capture.
 
 pub mod capture_io;
+pub mod link;
 pub mod pico;
 pub mod rossel;
 
