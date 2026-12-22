@@ -568,3 +568,62 @@ fn thermal_step_and_rezero_remove_head_temperature_drift() {
     }
     let _ = std::fs::remove_dir_all(&w.root);
 }
+
+#[test]
+fn ptc_command_recovers_the_full_well_of_a_synthetic_sensor() {
+    // Reference: EMVA 1288 linear camera model; gain and full well are the inputs of the
+    // synthetic sensor (0.01 counts per electron, 60 000 e⁻).
+    const K: f64 = 0.01;
+    const FULL: f64 = 60_000.0;
+    let root = tmp("ptc");
+    let mut rng = SplitMix64(77);
+    let mut write = |name: &str, kind: &str, frac: f64, n: usize| {
+        let e_mean = frac * FULL;
+        let frames = (0..n)
+            .map(|_| {
+                (0..3694)
+                    .map(|i| {
+                        let lit = (32..3680).contains(&i);
+                        let e = rng.poisson(if lit { e_mean } else { 0.0 }).min(FULL);
+                        (3100.0 - K * (e + 100.0 * rng.normal())).round() as u16
+                    })
+                    .collect()
+            })
+            .collect();
+        let aux = (0..n)
+            .map(|i| AuxRow {
+                frame: i as u64,
+                exposure_us: 400.0 * frac.max(0.1),
+                ..Default::default()
+            })
+            .collect();
+        let cap = Capture {
+            meta: meta(kind),
+            frames,
+            aux,
+        };
+        write_capture(&root.join(name), &cap).unwrap();
+        root.join(name).to_str().unwrap().to_string()
+    };
+    let dark = write("dark", "dark", 0.0, 40);
+    let flats: Vec<String> = [0.1, 0.2, 0.4, 0.6, 0.8, 0.95, 1.2]
+        .iter()
+        .map(|f| write(&format!("flat{f}"), "flat", *f, 20))
+        .collect();
+    let out = root.join("ptc.json");
+    let mut args = vec!["ptc"];
+    args.extend(flats.iter().map(String::as_str));
+    args.extend(["--dark", &dark, "--out", s(&out)]);
+    let (ok, log) = run(&args);
+    assert!(ok, "{log}");
+    let j: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    let f = |k: &str| j[k].as_f64().unwrap();
+    assert!((f("gain_dn_per_e") / K - 1.0).abs() < 0.03, "{j}");
+    assert!((f("full_well_e") / FULL - 1.0).abs() < 0.08, "{j}");
+    assert_eq!(j["saturated"], true);
+    // A measurement capture is not a flat: refused instead of evaluated.
+    args[1] = &dark;
+    assert!(!run(&args).0);
+    let _ = std::fs::remove_dir_all(&root);
+}
