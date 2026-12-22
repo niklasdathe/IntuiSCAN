@@ -152,6 +152,7 @@ python3 -m pytest sim -q -m "not slow"     # optics + e2e tests
 python3 sim/optics/run_all.py              # optics studies and figures
 python3 -m sim.e2e.run_all --quick         # end-to-end campaign (uses the Rust CLI)
 python3 stencil/make_stencil.py            # stencil Gerber
+pip install -r cad/requirements.txt         # CAD scripts
 python3 cad/gen/build.py all               # CAD (SolidCraft CLI 0.68.0, about 12 min)
 ```
 
