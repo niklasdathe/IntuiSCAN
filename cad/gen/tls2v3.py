@@ -20,7 +20,7 @@ Design for cost (the concept study docs/cad/concepts.md, K1 shrunk to the smalle
 - two 4 mm end caps per module (2-D cut) on 1 mm EPDM gaskets, clamped by four M3 tie rods in the
   inner corners; the window is bonded to the inside of the tube wall (neutral-cure silicone);
 - every screw head faces down or sideways; the outside has no ledge or pocket (pour test).
-- the receiver needs a smaller TCD1304 board (26 x 50 mm) than the 75 x 35 board of v2.7 (gap).
+- the sensor sits on our own 26 x 50 mm TCD1304 board (electronics/sensor_board, issue #105).
 """
 from __future__ import annotations
 
@@ -41,6 +41,9 @@ import tls2v2 as T                  # noqa: E402
 import concepts as K                # noqa: E402
 import dfm                          # noqa: E402
 import meshpour                     # noqa: E402
+
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "..", "electronics", "sensor_board")))
+import design as SB                 # noqa: E402  (sensor board: size, holes, parts)
 
 V = T.V
 CAD, FIG, TMP, ROOT = t1.CAD, t1.FIG, t1.TMP, t1.ROOT
@@ -68,7 +71,11 @@ WIN = (24.0, 66.0, 2.0)           # window (y, z, t): 2 mm bond lands all round 
 RELIEF_D = 2.0                     # dogbone cutter for the lens slots
 ROD_D = 3.0                        # M3 A2 threaded rod
 ROD_IN = 3.25                      # rod axis from the inner walls: clears the window and the cropped lenses (0.25 mm)
-BOARD = (26.0, 50.0, 1.6)          # small TCD1304 board (x, z, thickness): to be designed (gap issue)
+BOARD = (SB.BOARD_W, SB.BOARD_H, SB.BOARD_T)   # TCD1304 board (x, z, thickness), electronics/sensor_board
+CCD_FRONT = SB.CCD_PKG[2] + SB.SOCKET_H        # glass front above the board: package height + turned-pin sockets
+STANDOFF = 3.0                     # board to carrier: clears the socket tails (SB.TAIL) behind the board
+SC_FOOT = 29.0                     # sensor carrier foot: 5 mm of focus travel towards the L2 bar
+GLAND_X = 88.0                     # receiver cable gland in the rear cap
 AL_ANGLE = "aluminium EN AW-6060 T66 equal angle (EN 755-9)"
 AL_PLATE = "aluminium EN AW-5083 plate, waterjet profile + one milling setup"
 
@@ -116,7 +123,7 @@ def ext(L, s):
     """Tube x span and y span of a module."""
     a, b = sorted((s * XW, s * (XW + TUBE[0])))
     if s > 0:
-        yu = L.y_pix - 1.0 + 3.4 + 1.6 + 3.0
+        yu = L.y_pix - 1.0 + CCD_FRONT + BOARD[2] + STANDOFF
         y1 = yu + ANG60[1] + L.tr["sensor_focus"] + 2.1
     else:
         ya = L.y_srcA + K.TX_SHIFT
@@ -286,6 +293,50 @@ def optics(L):
 
 
 # ------------------------------------------------------------------ modules
+def sensor_board(sf, yg, ybf, y1):
+    """The TCD1304 board of electronics/sensor_board as fit bodies: board, CCD in its sockets, parts of
+    both kinds of height that matter, plug and cable. Board x, z -> head x, z; parts face the lens (-y)."""
+    def box(P, x0, x1, z0, z1, h0, h1):            # h: height above the board front
+        P.box([sf + x0, ybf - h1, ZA + z0], [sf + x1, ybf - h0, ZA + z1])
+    N = "tls2v3_sensor_board"
+    bd = Part(N, kind="bought", color="#26282b", material=f"own TCD1304 board {BOARD[0]:g} x {BOARD[1]:g} x "
+              f"{BOARD[2]:g}, black mask (electronics/sensor_board)")
+    bd.box([sf - BOARD[0] / 2, ybf, ZA - BOARD[1] / 2], [sf + BOARD[0] / 2, ybf + BOARD[2], ZA + BOARD[1] / 2])
+    w, h, t = SB.CCD_PKG
+    out = [bd]
+    for sg, nm in ((-1, "l"), (1, "r")):            # turned-pin strips; one bar for the 11 solder tails each
+        S = Part(f"{N}_socket_{nm}", kind="bought", color="#111111", material="11-way 2.54 mm turned-pin strip")
+        x = sg * SB.CCD_ROW / 2
+        box(S, x - SB.SOCKET_W / 2, x + SB.SOCKET_W / 2, -13.97, 13.97, 0.0, SB.SOCKET_H)
+        tl = Part(f"{N}_tails_{nm}", kind="bought", color="#c8a848", material="solder tails (envelope)")
+        tl.box([sf + x - 0.8, ybf + BOARD[2], ZA - 13.5], [sf + x + 0.8, ybf + BOARD[2] + SB.TAIL, ZA + 13.5])
+        out += [S, tl]
+    C = Part(f"{N}_ccd", kind="bought", color="#7d8a94", material="Toshiba TCD1304DG, WDIP22 (outline assumed)")
+    box(C, -w / 2, w / 2, -h / 2, h / 2, SB.SOCKET_H, SB.SOCKET_H + t)
+    out.append(C)
+    # x half, z half, height of the parts that stand up (KiCad footprints; heights: maker data, unverified)
+    for ref, (dx, dz, hh, col) in {"U2": (2.2, 2.5, 1.2, "#222222"), "U3": (0.8, 1.45, 1.45, "#222222"),
+                                   "U4": (2.45, 1.95, 1.75, "#222222"), "RV1": (2.4, 1.75, 3.7, "#2a5bd0"),
+                                   "J1": (2.05, 7.0, 4.25, "#e8e4d8")}.items():
+        x, z, _ = SB.PARTS[ref]["at"]
+        if ref == "J1":
+            x = -SB.BOARD_W / 2 + dx
+        P = Part(f"{N}_{ref}", kind="bought", color=col, material=SB.PARTS[ref]["part"])
+        box(P, x - dx, x + dx, z - dz, z + dz, 0.0, hh)
+        out.append(P)
+    zc = SB.PARTS["J1"]["at"][1]
+    pl = Part(f"{N}_plug", kind="bought", color="#d8d4c8", material="JST GHR-08V-S (6 mm outside the header: assumed)")
+    box(pl, -SB.BOARD_W / 2 - 6.0, -SB.BOARD_W / 2, zc - 6.0, zc + 6.0, 0.3, 3.8)
+    yc = ybf - 2.05
+    cb = Part(f"{N}_cable", kind="bought", color="#3b3b3b", material="8 x 0.14 mm2 shielded cable, 5.5 mm: assumed")
+    # cable: from the plug to the gland axis, up to the gland height, out through the rear cap
+    cb.cyl([sf - BOARD[0] / 2 - 6.0, yc, ZA + zc], [-1, 0, 0], 3.0, sf - BOARD[0] / 2 - 6.0 - GLAND_X)
+    cb.cyl([GLAND_X, yc, ZA + zc - 2.0], [0, 0, 1], 5.5, 5.0 - zc)
+    cb.cyl([GLAND_X, yc, ZA], [0, 1, 0], 5.5, y1 + 20.0 - yc)
+    out += [pl, cb]
+    return out
+
+
 def receiver(L):
     s, mod = 1, "rx"
     kit = T.Kit(mod)
@@ -342,21 +393,18 @@ def receiver(L):
     # sensor carrier: 28 mm of 60 x 60 x 4 angle, foot forward, slotted for focus and X
     leg, t = ANG60
     yg = L.y_pix - 1.0
-    ybf = yg + 3.4
-    yu = ybf + BOARD[2] + 3.0
-    sc = angle("tls2v3_sensor_carrier", f"60 x 60 x 4 angle, 28 wide, foot sawn to 30; foot slots: focus "
+    ybf = yg + CCD_FRONT
+    yu = ybf + BOARD[2] + STANDOFF
+    sc = angle("tls2v3_sensor_carrier", f"60 x 60 x 4 angle, 28 wide, foot sawn to {SC_FOOT:g}; foot slots: focus "
                f"+-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; 4 x M2.5 standoffs", leg, t,
-               rect(sf - 14, sf + 14, yu, yu + t), ZP, rect(sf - 14, sf + 14, yu + t - 30.0, yu + t))
-    bd = Part("tls2v3_sensor_board", kind="bought", color="#1f6f43",
-              material=f"small TCD1304 board {BOARD[0]:g} x {BOARD[1]:g} x 1.6 (pixel line vertical), CDIP-22: to be designed")
-    bd.box([sf - BOARD[0] / 2, ybf, ZA - BOARD[1] / 2], [sf + BOARD[0] / 2, ybf + BOARD[2], ZA + BOARD[1] / 2])
-    bd.box([sf - 5.1, yg, ZA - 20.8], [sf + 5.1, ybf + 0.01, ZA + 20.8])
-    for dz in (-21.0, 21.0):
-        for dx in (-10.0, 10.0):
-            sc.cyl([sf + dx, yu + 0.01, ZA + dz], [0, -1, 0], 5.0, 3.0 + 0.01)
-            sc.std_hole([sf + dx, ybf + BOARD[2], ZA + dz], [0, 1, 0], thread="M2.5", depth=3.0 + t - 0.5)
-            bd.thru([sf + dx, ybf - 1, ZA + dz], [0, 1, 0], 2.9, 4.0)
-            kit.screw([sf + dx, ybf, ZA + dz], [0, 1, 0], "M2.5", 6)
+               rect(sf - 14, sf + 14, yu, yu + t), ZP, rect(sf - 14, sf + 14, yu + t - SC_FOOT, yu + t))
+    bparts = sensor_board(sf, yg, ybf, y1)
+    bd = bparts[0]
+    for dx, dz in SB.HOLES:
+        sc.cyl([sf + dx, yu + 0.01, ZA + dz], [0, -1, 0], 5.0, STANDOFF + 0.01)
+        sc.std_hole([sf + dx, ybf + BOARD[2], ZA + dz], [0, 1, 0], thread="M2.5", depth=STANDOFF + t - 0.5)
+        bd.thru([sf + dx, ybf - 1, ZA + dz], [0, 1, 0], SB.HOLE_D, 4.0)
+        kit.screw([sf + dx, ybf, ZA + dz], [0, 1, 0], "M2.5", 6)
     for x in (sf - 7.0, sf + 7.0):
         yy = yu + t - 15.0
         fx, fy = L.tr["sensor_x"], L.tr["sensor_focus"]
@@ -366,10 +414,10 @@ def receiver(L):
     mm = mirror_mount(L, mod, kit, PL)
     Tb = tube_part(L, mod, s, kit)
     tube_holes(Tb, screws, bolts)
-    cp = caps(L, mod, s, kit, (88.0, ZA))
+    cp = caps(L, mod, s, kit, (GLAND_X, ZA))
     parts += [(Tb, "mech"), (PL, "mech"), (bar, "mech"), (stop, "mech"), (sc, "mech"), (mm, "mech")]
     parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
-    parts += [(window(L, s, mod), "optics"), (foil, "optics"), (bd, "optics")]
+    parts += [(window(L, s, mod), "optics"), (foil, "optics")] + [(p, "optics") for p in bparts]
     L.rx_bolts = bolts
     return parts, kit
 
@@ -451,7 +499,7 @@ def head(L):
 # ------------------------------------------------------------------ analysis (voxel FE, pour test)
 def module_of(name):
     return "rx" if ("_rx" in name or name in ("tls2v3_L2_bar", "tls2v3_stop_carrier", "tls2v3_sensor_carrier",
-                                              "tls2v3_stop_foil", "tls2v3_sensor_board")) else "tx"
+                                              "tls2v3_stop_foil") or name.startswith("tls2v3_sensor_board")) else "tx"
 
 
 def concept(parts):
@@ -725,7 +773,26 @@ def renders(L, parts, opt, B, br, LT, zb, zs, sweep):
         elif "tube" not in n and "window" not in n and "cap_front" not in n and "gasket_front" not in n:
             M2[2, 3] += 110.0
         ex.append((n, P, M2, o, c))
+    render_sensor_fit(L, parts, opt)
     shoot("tls2v3_rx_exploded", ex, cam([L.sf_rx - 20, zb + 90, 60], 2.3, 0.45, 420), w=1500, h=1100)
+
+
+def render_sensor_fit(L, parts, opt):
+    """The sensor board on its carrier inside the receiver, seen from the lens side: tube, front optics
+    and the L2 bar left out, the rear cap kept for the gland."""
+    keep = ("sensor", "rx_plate", "rx_cap_rear")
+    cm = []
+    for P, g in parts:
+        if any(k in P.name for k in keep):
+            cm += emit(P, P.name, mat(), opacity=0.35 if "cap" in P.name else None)
+    sp, out = os.path.join(TMP, "r3_sensor_fit.json"), os.path.join(FIG, "tls2v3_sensor_fit.png")
+    kit = T.Kit("rx")
+    kit.items = [i for i in L.kits["rx"].items if i["point"][1] > L.y_pix - 30.0]     # the carrier's screws only
+    cm += T.fastener_cmds([kit], 0.0)
+    with open(sp, "w") as f:
+        json.dump({"commands": cm}, f)
+    sclib.snapshot(sp, out, 1500, 1050, camera={"target": [L.sf_rx - 12, L.y_pix, ZA - 6], "yaw": -0.62, "pitch": 0.38,
+                                                "distance": 130, "fov": 0})
 
 
 # ------------------------------------------------------------------ markdown
@@ -737,7 +804,7 @@ def write_md(rep):
              "prediction of the models named, or an assumption where it says so. Design choice and the comparison "
              "with v2.7: `docs/cad/concepts.md`.", "",
              "![v3](../figures/cad/tls2v3_iso.png)", "![open](../figures/cad/tls2v3_iso_open.png)",
-             "![rx](../figures/cad/tls2v3_rx_open.png)", "![tx](../figures/cad/tls2v3_tx_open.png)",
+             "![rx](../figures/cad/tls2v3_rx_open.png)", "![sensor board](../figures/cad/tls2v3_sensor_fit.png)", "![tx](../figures/cad/tls2v3_tx_open.png)",
              "![exploded](../figures/cad/tls2v3_rx_exploded.png)", "![plate land scan](../figures/cad/tls2v3_lathe_plate.png)", "",
              "## Checks", "",
              f"- solid vs solid overlaps (head with SolidCraft fasteners): **{len(rep['solid_vs_solid'])}**",
@@ -785,7 +852,8 @@ def write_md(rep):
               "(L/D 1) and the thin web between a slot and the plate edge.", "", "| part | findings |", "|---|---|"]
     lines += [f"| {k} | {v['total']}: {v['by_kind']} |" for k, v in rep["machinability"].items()]
     lines += ["", "## Gaps", "",
-              "- the receiver needs a TCD1304 board of at most 26 x 50 mm (v2.7's board is 75 x 35): not designed or sourced",
+              "- the 26 x 50 mm sensor board (`docs/electronics/sensor-board.md`) is designed but not built; the CCD outline and "
+              "socket height are assumed until a TCD1304DG is in hand",
               "- lens strips cut to 66 mm: a cutting step at the supplier, price not quoted",
               "- bonded window and lenses: adhesive not chosen; bonding fixtures not designed",
               "- brackets are the v2.7 ModuLathe ones; the lathe thread's saddle apron needs its own post",

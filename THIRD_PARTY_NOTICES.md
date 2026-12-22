@@ -39,3 +39,11 @@ the runtime. `cad/gen/dfm.py` uses Shapely (BSD-3-Clause, fetched from PyPI with
 `sim/mech/fe.py` (own voxel finite-element solver, numpy and scipy) uses PyAMG (MIT, fetched
 from PyPI with `pip install pyamg`) as an optional preconditioner when it is installed; without
 it the solver falls back to a Jacobi preconditioner. `cad/gen/stiffness.py` uses Shapely as above.
+
+## Sensor board tools (not shipped)
+
+`electronics/sensor_board/build.sh` runs KiCad 10 (GPL-3.0) and freerouting (GPL-3.0) as separate
+programs; no code of either is in this repository. The schematic and board files embed symbols and
+footprints of the KiCad libraries (CC-BY-SA 4.0 with the KiCad exception, which leaves designs that
+use them free of the share-alike terms: https://www.kicad.org/libraries/license/). The TCD1304DG
+symbol and footprint and the 3-D models in the repository are our own.
