@@ -1,0 +1,10 @@
+# Python packages for the CAD scripts in cad/gen/ (issue #130).
+#   pip install -r cad/requirements.txt
+# Checked by sim/optics/tests/test_cad_requirements.py against the imports.
+numpy
+scipy        # voxel FE and pour test (concepts.py, sim/mech), ray tracer (sim/optics)
+shapely      # 2-D outlines: dfm.py, concepts.py, cutaway.py
+matplotlib
+pyyaml
+Pillow
+# optional: pyamg (faster preconditioner of the stiffness solver, sim/mech/fe.py)

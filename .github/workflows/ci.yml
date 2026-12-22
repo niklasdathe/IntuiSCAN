@@ -38,6 +38,12 @@ jobs:
           python-version: "3.12"
       - name: install
         run: pip install numpy scipy matplotlib pyyaml pytest
+      - name: CAD scripts import with cad/requirements.txt alone
+        run: |
+          python -m venv /tmp/cad && /tmp/cad/bin/pip install -q -r cad/requirements.txt
+          for m in tls2_layout tls2v2 dfm cutaway concepts tls2v3 bench_v3 build; do
+            (cd cad/gen && /tmp/cad/bin/python -c "import $m; import sys; sys.path[:0] = ['../..']; import sim.optics.studies.compact")
+          done
       - name: sim tests (fast)
         run: |
           if [ -d sim ]; then

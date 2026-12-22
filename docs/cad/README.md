@@ -5,7 +5,7 @@ sourced is tagged `assumed` in `cad/gen/cad_params.yaml` and listed under "Unver
 prescription (positions, focal lengths, apertures, stop, field) is read from `params/tls1.yaml` at every build
 (this build: version 0.2.0).
 
-Tool: SolidCraft CLI 0.68.0 (`solidcraft-cli run` for geometry, STEP and STL, `inspect.interference` for the fit checks,
+Tool: SolidCraft CLI 0.68.0 or 0.69.0 (`solidcraft-cli run` for geometry, STEP and STL, `inspect.interference` for the fit checks,
 `snapshot` for the renders). Generator: Python in `cad/gen/`.
 
 ## Regenerate
@@ -31,7 +31,7 @@ A third design, the head housed in plain aluminium tube, is compared with TLS-1,
 - **Bench alignment of v3** (issue #123): `docs/cad/tls2v3_alignment.md` (`python3 cad/gen/bench_v3.py` after `tls2v3.py`, ~1 min): fixture copying the tube floor, gauge pin on the spindle axis, lock, slide-in check.
 - **TLS-2 v3** (issue #102): both modules in 80 × 80 × 2 tube, detailed for cost: `docs/cad/tls2v3.md` (`python3 cad/gen/tls2v3.py`, ~1 min without the FE, ~9 min with it; `tls2v3_fig.py`).
 
-Needs `numpy`, `pyyaml`, `matplotlib`, `Pillow`. The lathe is read as **bounding boxes only** from the
+Python packages: `pip install -r cad/requirements.txt` (numpy, scipy, shapely, matplotlib, pyyaml, Pillow). The lathe is read as **bounding boxes only** from the
 `linuxcnc-lathe-sim` manifest and cached in `cad/gen/lathe_envelope.json` (instance names and boxes, no third-party
 geometry); the chuck is the owner's VEVOR D125 as a cylinder. No lathe or chuck model is committed.
 
