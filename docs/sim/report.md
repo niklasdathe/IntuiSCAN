@@ -160,6 +160,50 @@ acts as a prism, bias = d·(n−1)·h′ (wave model agrees with this geometric 
 static shift (calibrated). Veiling glare of 1 % with a fixed threshold: 0.43 µm (the
 estimator's local-plateau normalisation removes it).
 
+### 4.6 Ghosts, stray light and wavy glass (TLS-2e, issue #16)
+
+`stray.png`, `sim/e2e/study_stray.py`, `sim/e2e/out/stray.json`. Predictions.
+
+**Ghosts are harmless once calibrated.** Every pair of reflecting surfaces of the receiver
+(window, four lenses, sensor cover glass, chip, field-mask foil) was followed with paraxial
+ray matrices, added to the edge image and to the flat, and read with the erf fit.
+
+| Lenses and window / foil | ghost light, open beam | D error before → after a degree-7 calibration | shaft against 5 mm pin |
+|---|---|---|---|
+| uncoated / bare steel | 21 % | 11.3 → 0.47 µm | 1.4 µm |
+| uncoated / blackened | 9.7 % | 11.3 → 0.48 µm | 0.34 µm |
+| 0.5 % per surface / bare steel | 4.9 % | 10.9 → 0.40 µm | 0.17 µm |
+| 0.5 % per surface / blackened | 3.6 % | 10.9 → 0.40 µm | 0.04 µm |
+
+(Largest value at 28 edge positions.) Almost all of the shift comes from light that bounces between the chip and its cover glass
+and lands beside the edge, because the beam meets the chip up to a few mrad off normal; it is
+fixed and smooth over the field, so the calibration takes it. The last column is what a
+calibration on pins leaves on a shaft: **blacken the field-mask foil.** At the optical axis
+(X = 23.5 mm, Ø47) the flat faces of L1 and L2 send a sharp inverted copy back onto the edge;
+the table's grid does not hit that point, and a coarser run that did found 0.06 µm (shaft
+against pin) and 32 % ghost light with bare steel. Assumed: chip reflectance 0.35, foil 0.6
+bare and 0.05 black, cover glass 0.7 mm, 1.0 mm above the chip.
+
+**Wavy glass is not harmless.** A slope h′ of the window thickness shifts the edge by
+d (n − 1) h′ with d = 62 mm (the wave model agrees within 5 %, `tests/test_stray.py`). The fold
+mirror behind L1 shifts it by √2 h′ × 94 mm. For the centre-line waviness that
+US 6 818 308 B2 (Table 2, display glass) gives at 5–50 mm pitch, the largest D error over
+X = −4…51 mm is (median of 400 random panes after a degree-7 calibration; 95 % quantile
+with a map every 1 mm):
+
+| Glass (centre-line waviness) | window, degree 7 | window, 1 mm map | fold mirror, degree 7 | fold mirror, 1 mm map |
+|---|---|---|---|---|
+| polished (0.01 µm) | 0.93 µm | 0.13 µm | 2.2 µm | 0.16 µm |
+| float, best (0.03 µm) | 2.8 µm | 0.39 µm | 6.5 µm | 0.47 µm |
+| float, middle (0.15 µm) | 14 µm | 2.0 µm | 33 µm | 2.3 µm |
+| float, worst (0.45 µm) | 42 µm | 5.9 µm | 98 µm | 7.0 µm |
+
+The BOM has microscope slides as windows (RB03) and cheap first-surface mirrors (T09), whose
+waviness nobody states. The Monte Carlo of §9 does not contain this term. Assumed: height
+amplitude proportional to pitch, the two faces of the window independent. Consequence:
+polished glass, or a dense field map taken with the window in place and repeated after every
+window change.
+
 ## 5. Sensor and photon budget (task 3)
 
 `sensor_precision.png`, `sim/e2e/out/sensor.json`.
@@ -465,7 +509,8 @@ coefficient (−2.94…−3.17 µm/K) removes it. Limits of this run:
 - C is optimistic, as for TLS-1: the simulated sensor reads exactly the temperature that
   drives the optics (0.1 K of lag or gradient leaves 0.6 µm on D), and calibration pins
   carry no certificate error.
-- L1 ripple, ghosts and window waviness are not in the model (§6, issue #16).
+- L1 ripple and wavy windows or mirrors are not in the model (§4.6, §6, issue #16); ghosts
+  are not either, but add under 0.5 µm (§4.6).
 - The run predates the exact thick-cylinder bias of §4.3 and used the old extrapolation
   above Ø3. The calibration sees the same bias as the test sizes and takes most of it up,
   so the effect should be small, but the run was not repeated to check.
@@ -614,7 +659,7 @@ samples against a CMM or micrometer; T7 dust on the window before and after the 
   (calibration sets, scoring), `pipeline.py` (Rust CLI / bridge), `study_*.py`,
   `run_all.py`, `rust_bridge/` (fallback driver over intuiscan-core), `ref_estimator.py`
   (Python cross-check only), `tests/`.
-- Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc,mc_tls2,surface,field_end}.json`.
+- Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc,mc_tls2,stray,ptc,surface,field_end}.json`.
 - Figures: `docs/figures/sim/*.png` (all labelled "simulation (prediction)").
 - Example captures (raw-v1, 448 kB): `sim/e2e/examples/build1/` — dark/flat (8 frames
   each), `pin20` and `wire0.1` (16 frames, 120 r/min, with `truth.json`) and the frozen
