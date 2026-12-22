@@ -8,6 +8,7 @@
 //! * [`profile`] — Z binning, θ aggregation, runout, shoulder detection (profile-v1)
 //! * [`edges_io`] — edges-v1 CSV
 //! * [`harmonic`] — first-harmonic (eccentricity) fit
+//! * [`sweep`] — fine field map from pins moved across the field (issue #103)
 //! * [`temporal`] — fixed specks found across the frames of a capture (issue #38)
 //! * [`ptc`] — photon transfer: gain, read noise, full well (ptc-v1)
 //! * [`pipeline`] — capture → edges glue used by the CLI and the tests
@@ -22,4 +23,5 @@ pub mod preprocess;
 pub mod profile;
 pub mod ptc;
 pub mod raw;
+pub mod sweep;
 pub mod temporal;

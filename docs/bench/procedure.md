@@ -85,6 +85,12 @@ field). Write their certificate values and uncertainties into `artifacts.json`
 2. Datum: the Ø4.5 pin shows **both edges** (field starts at X ≈ −4.4); its centre gives the
    centerline X_c directly.
 3. Run `intuiscan calibrate <captures...> --artifacts artifacts.json --out calib.json`.
+   For the TLS-2e head add **swept pins** (issue #103): put Ø1, Ø3 and Ø10 and the 50 mm
+   block one after another on a slide and push each slowly across the whole field, both
+   edges in view, at least 400 frames spread evenly (below 1 mm/s; the position is not
+   needed). Pass them with `--sweep sweep_1,sweep_3,sweep_10,sweep_50`. Do it with the
+   window in place and **repeat it after every window or mirror change**. A warning about
+   pitches the pins cannot see means a pin is missing.
 4. Freeze `calib.json` (commit it with the date, temperatures and artifact list).
 5. Thermal coefficient (T1): heat the room or the head by ≈ 2 K (enclosure + heater film),
    record the Ø4.5 datum pin continuously for 2 h. Fit the centre shift per kelvin

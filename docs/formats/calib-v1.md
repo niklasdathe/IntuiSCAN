@@ -52,9 +52,25 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `fit_rms_um`, `cv_rms_um` | number | residual and cross-validation RMS (µm) |
 | `chi2_red` | number | reduced χ² of the weighted fit |
 | `degree_scan` | array | `{degree, cv_rms_um, fit_rms_um}` for each degree tried |
-| `observations` | array | the averaged observations: `capture`, `artifact`, `edge` (`top`/`bottom`), `u_px`, `u_se_px`, `x_mm` (certified X), `u_x_um`, `n_frames`, `ecc_px` (first-harmonic amplitude, NaN without encoder), `temp_head_c`, `temp_lens_c`, `z_mm` (mean Z of the capture, where the centerline was measured; absent in files before issue #83), `resid_um` |
+| `observations` | array | the averaged observations: `capture`, `artifact`, `edge` (`top`/`bottom`), `u_px`, `u_se_px`, `x_mm` (certified X), `u_x_um`, `n_frames`, `ecc_px` (first-harmonic amplitude, `null` without encoder), `temp_head_c`, `temp_lens_c`, `z_mm` (mean Z of the capture, where the centerline was measured; absent in files before issue #83), `resid_um` |
 
 The X uncertainty of the map at u is `sqrt(gᵀ·cov·g)` with g = (ũ¹..ũᵈ, −1[, −s]).
+
+### `field` (optional, issue #103)
+
+Written by `calibrate --sweep`. The map is then a straight line (`degree` 1) plus a uniform
+cubic B-spline, `x_h(u) = a₁ũ + Σ c_j B_j(u)`, linear beyond its ends. `cov` and
+`degree_scan` are empty and `cv_rms_um` is −1: the uncertainty comes from `u_mm`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `u0_px`, `step_px` | number | first knot and knot spacing (about 1 mm on the object) |
+| `c_mm` | array | spline coefficients (mm), three more than knot intervals |
+| `u_mm` | array | standard uncertainty of X at each knot (mm); includes the certificates and the centerline |
+| `smoothness_mm` | number | prior σ of the third differences of `c_mm`, chosen by the data (mm) |
+| `blind_pitch_mm` | array of [from, to] | pitches of a map error that this set of pins cannot see (mm); **not** contained in `u_mm`, also a warning |
+| `n_frames` | integer | two-edge frames used |
+| `sweeps` | array | names of the swept captures |
 
 ## `thermal`
 

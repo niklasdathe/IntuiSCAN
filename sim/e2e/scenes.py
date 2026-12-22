@@ -85,6 +85,11 @@ def edge_profile(o, X, edges, defocus_mm=0.0):
             I = I * np.interp(f[1] - X, s, E, left=0.0, right=1.0)
         elif f[0] == "strip":
             lo, hi = f[1], f[2]
+            if hi - lo > 9.0:       # wider than the strip table's window: two lone edges
+                s, E = knife_table(o, defocus_mm)
+                I = I * (np.interp(X - hi, s, E, left=0.0, right=1.0)
+                         + np.interp(lo - X, s, E, left=0.0, right=1.0))
+                continue
             D_um = int(round((hi - lo) * 1e3))
             x, S = strip_table(o, D_um, defocus_mm)
             c = 0.5 * (lo + hi)

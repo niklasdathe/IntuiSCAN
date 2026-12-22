@@ -34,6 +34,7 @@ use crate::harmonic::fit_first_harmonic;
 use crate::math::lstsq;
 use crate::pipeline::FrameEdges;
 use crate::preprocess::NoiseModel;
+use crate::sweep::fit_sweep_map;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -112,6 +113,11 @@ impl ArtifactSet {
     }
 }
 
+/// JSON has no NaN: serde_json writes it as `null`, and this reads it back.
+fn nan_if_null<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+    Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::NAN))
+}
+
 /// One averaged observation used in the fit.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Observation {
@@ -125,8 +131,11 @@ pub struct Observation {
     pub u_x_um: f64,
     pub n_frames: usize,
     /// First-harmonic amplitude of u over θ (px), NaN without encoder.
+    #[serde(deserialize_with = "nan_if_null")]
     pub ecc_px: f64,
+    #[serde(deserialize_with = "nan_if_null")]
     pub temp_head_c: f64,
+    #[serde(deserialize_with = "nan_if_null")]
     pub temp_lens_c: f64,
     /// Mean Z of the capture (mm): where the centerline was measured (issue #83).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -161,6 +170,30 @@ pub struct MethodMap {
     pub chi2_red: f64,
     pub degree_scan: Vec<DegreeScore>,
     pub observations: Vec<Observation>,
+    /// Fine map from swept pins, added to the polynomial (issue #103).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<FieldMap>,
+}
+
+/// Fine correction of the map from swept pins ([`crate::sweep`]):
+/// `x_h(u) = polynomial + Σ c_j B_j(u)`, uniform cubic B-splines with knots at
+/// `u0_px + k·step_px`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FieldMap {
+    pub u0_px: f64,
+    pub step_px: f64,
+    /// Spline coefficients (mm), three more than intervals.
+    pub c_mm: Vec<f64>,
+    /// Standard uncertainty of X (mm) at each knot, certificates and datum included.
+    pub u_mm: Vec<f64>,
+    /// Prior σ of the third differences of `c_mm` that the data chose (mm).
+    pub smoothness_mm: f64,
+    /// Pitches (mm) of a map error the set of pins cannot see; not contained in `u_mm`.
+    pub blind_pitch_mm: Vec<[f64; 2]>,
+    /// Two-edge frames used.
+    pub n_frames: usize,
+    /// Capture names of the sweeps.
+    pub sweeps: Vec<String>,
 }
 
 /// Frozen calibration (calib-v1.json).
@@ -435,6 +468,8 @@ impl Calibration {
             p *= x;
         }
         slope /= self.u_half;
+        let (c, dc) = map.field.as_ref().map_or((0.0, 0.0), |f| f.eval(u));
+        let (xh, slope) = (xh + c, slope + dc);
         let side = (polarity * self.orientation) as f64;
         let xv = xh - map.x_c_mm - side * map.side_bias_mm;
         let inside = u >= self.u_range[0] && u <= self.u_range[1];
@@ -444,6 +479,9 @@ impl Calibration {
     /// Standard uncertainty (mm) of X at u from the fit covariance.
     pub fn map_uncertainty(&self, m: Method, u: f64, polarity: i8) -> Option<f64> {
         let map = self.map(m)?;
+        if let Some(f) = &map.field {
+            return Some(f.uncertainty_mm(u));
+        }
         let d = map.degree;
         let (mut g, _) = self.basis(u, d);
         g.push(-1.0);
@@ -469,6 +507,9 @@ pub struct CalCapture<'a> {
     pub name: String,
     pub artifact: &'a Artifact,
     pub edges: BTreeMap<Method, Vec<FrameEdges>>,
+    /// The pin moves across the field during the capture ([`crate::sweep`]); otherwise it
+    /// stands or turns at the known `center_x_mm`.
+    pub sweep: bool,
 }
 
 /// Find orientation from single-edge frames: the top edge of a pin that covers the low
@@ -476,7 +517,8 @@ pub struct CalCapture<'a> {
 pub fn infer_orientation(caps: &[CalCapture]) -> Option<i8> {
     let mut votes = 0i64;
     for c in caps {
-        if c.artifact.kind != "pin" {
+        // a swept pin may leave the field on either side, so its lone edges say nothing
+        if c.artifact.kind != "pin" || c.sweep {
             continue;
         }
         if let Some(fr) = c
@@ -497,6 +539,23 @@ pub fn infer_orientation(caps: &[CalCapture]) -> Option<i8> {
         -1 => Some(-1),
         _ => None,
     }
+}
+
+/// Orientation from a pin on the spindle axis with both edges in view: the head looks at
+/// one side of the part (field about −5…53 mm), so the axis lies near the low-X end.
+fn axis_side(caps: &[CalCapture], u_ref: f64) -> Option<i8> {
+    let mut s = 0.0;
+    for c in caps
+        .iter()
+        .filter(|c| !c.sweep && c.artifact.kind == "pin" && c.artifact.center_x_mm == 0.0)
+    {
+        for f in c.edges.values().next()? {
+            if f.edges.len() == 2 {
+                s += (u_ref - 0.5 * (f.edges[0].u_px + f.edges[1].u_px)).signum();
+            }
+        }
+    }
+    (s != 0.0).then_some(if s > 0.0 { 1 } else { -1 })
 }
 
 /// Pick the top (and bottom) edge of a pin in one frame for orientation `o`.
@@ -559,7 +618,7 @@ fn average_u(samples: &[(f64, f64)]) -> Option<(f64, f64, usize, f64)> {
 /// Build observations of one method.
 pub fn observations(caps: &[CalCapture], m: Method, o: i8) -> Vec<Observation> {
     let mut out = Vec::new();
-    for c in caps {
+    for c in caps.iter().filter(|c| !c.sweep) {
         let Some(frames) = c.edges.get(&m) else {
             continue;
         };
@@ -903,6 +962,7 @@ pub fn fit_map(
             })
             .collect(),
         observations: obs,
+        field: None,
     })
 }
 
@@ -954,7 +1014,7 @@ pub fn calibrate(
     let u_half = active_count as f64 / 2.0;
     let o = match set.orientation {
         Some(o) => o.signum(),
-        None => match infer_orientation(caps) {
+        None => match infer_orientation(caps).or_else(|| axis_side(caps, u_ref)) {
             Some(o) => o,
             None => {
                 warnings.push(
@@ -977,7 +1037,17 @@ pub fn calibrate(
             umin = umin.min(ob.u_px);
             umax = umax.max(ob.u_px);
         }
-        if let Some(map) = fit_map(obs, u_ref, u_half, &mut warnings, m.as_str()) {
+        let map = if caps.iter().any(|c| c.sweep) {
+            let map = fit_sweep_map(caps, m, o, obs, u_ref, u_half, &mut warnings);
+            if let Some(f) = map.as_ref().and_then(|m| m.field.as_ref()) {
+                umin = umin.min(f.u0_px);
+                umax = umax.max(f.u0_px + f.step_px * (f.u_mm.len() - 1) as f64);
+            }
+            map
+        } else {
+            fit_map(obs, u_ref, u_half, &mut warnings, m.as_str())
+        };
+        if let Some(map) = map {
             maps.insert(m.as_str().to_string(), map);
         }
     }
