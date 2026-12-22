@@ -478,42 +478,40 @@ The one-edge repeatability scales with 1/√(full well): builds with 54 k and 66
 performance** (`tpl`, B, Ø20, median build): 0.47 µm single frame → 0.22 µm (5 frames,
 40 ms) → 0.12 µm (25 frames, 0.2 s) → 0.07 µm (50 frames, 0.4 s), close to 1/√N.
 
-### 9.1 TLS-2e, 12 builds
+### 9.1 TLS-2e, 30 builds
 
-`mc_tls2.png`, `sim/e2e/out/mc_tls2.json`; same method with `params/tls2.yaml`, seeds 1–12,
-216 readings per configuration. All numbers are simulation (prediction).
+`mc_tls2.png`, `sim/e2e/out/mc_tls2.json`; same method with `params/tls2.yaml`, seeds 1–30,
+540 readings per configuration. All numbers are simulation (prediction).
 
 | Config | pass \|ΔD\| ≤ 3 µm | rms | p95 \|ΔD\| | build-to-build std (t = 0) | within-build drift rms (60 min) |
 |---|---|---|---|---|---|
-| A, fit | 43 % | 4.05 µm | 7.05 µm | 0.67 µm | 6.28 µm |
-| A, tpl | 41 % | 4.06 µm | 7.03 µm | 0.66 µm | 6.28 µm |
-| B (dense), fit | 37 % | 4.06 µm | 6.99 µm | 0.60 µm | 6.28 µm |
-| B (dense), tpl | 38 % | 4.07 µm | 7.17 µm | 0.58 µm | 6.28 µm |
-| **C = B + centre tempco, fit** | **100 %** | **0.15 µm** | **0.28 µm** | 0.14 µm | 0.18 µm |
-| C, tpl | 100 % | 0.10 µm | 0.19 µm | 0.08 µm | 0.12 µm |
+| A, fit | 48 % | 3.96 µm | 6.64 µm | 0.74 µm | 6.13 µm |
+| A, tpl | 48 % | 3.96 µm | 6.67 µm | 0.73 µm | 6.13 µm |
+| B (dense), fit | 45 % | 3.97 µm | 6.64 µm | 0.67 µm | 6.14 µm |
+| B (dense), tpl | 46 % | 3.97 µm | 6.61 µm | 0.67 µm | 6.13 µm |
+| **C = B + centre tempco, fit** | **100 %** | **0.14 µm** | **0.26 µm** | 0.13 µm | 0.17 µm |
+| C, tpl | 100 % | 0.09 µm | 0.19 µm | 0.08 µm | 0.11 µm |
 
 | Single-frame repeatability | median over builds | max | pass ≤ 0.5 µm |
 |---|---|---|---|
-| D = 2·X_top, Ø20, `fit` (A) | 0.40 µm | 0.501 µm | 11 of 12 builds |
-| D = 2·X_top, Ø20, `tpl` (A) | 0.37 µm | 0.48 µm | 12 of 12 |
-| D = X_top − X_bot, Ø4.5, `fit` (A) | 0.29 µm | 0.43 µm | 12 of 12 |
-| D = X_top − X_bot, Ø4.5, `tpl` (A) | 0.27 µm | 0.38 µm | 12 of 12 |
+| D = 2·X_top, Ø20, `fit` (A) | 0.40 µm | 0.53 µm | 28 of 30 builds |
+| D = 2·X_top, Ø20, `tpl` (A) | 0.39 µm | 0.51 µm | 29 of 30 |
+| D = X_top − X_bot, Ø4.5, `fit` (A) | 0.30 µm | 0.37 µm | 30 of 30 |
+| D = X_top − X_bot, Ø4.5, `tpl` (A) | 0.29 µm | 0.35 µm | 30 of 30 |
 
 The conclusion of TLS-1 stands: without thermal compensation the head temperature moves the
 one-edge datum by about 6 µm on D in an hour and the target is missed; the measured centre
-coefficient (−2.94…−3.17 µm/K) removes it. Limits of this run:
+coefficient (−2.92…−3.20 µm/K) removes it. Limits of this run:
 
-- 12 builds, not the 30 that issue #16 asks for (about 8 min per build and core; `--jobs`
-  runs builds side by side). 12 of 12 good builds only show that at least 78 % of builds
-  pass (one-sided 95 % binomial bound).
+- 30 of 30 good builds show that at least 90 % of builds pass (one-sided 95 % binomial
+  bound), within this model.
 - C is optimistic, as for TLS-1: the simulated sensor reads exactly the temperature that
   drives the optics (0.1 K of lag or gradient leaves 0.6 µm on D), and calibration pins
   carry no certificate error.
 - L1 ripple and wavy windows or mirrors are not in the model (§4.6, §6, issue #16); ghosts
   are not either, but add under 0.5 µm (§4.6).
-- The run predates the exact thick-cylinder bias of §4.3 and used the old extrapolation
-  above Ø3. The calibration sees the same bias as the test sizes and takes most of it up,
-  so the effect should be small, but the run was not repeated to check.
+- The run uses the exact thick-cylinder bias of §4.3. The first 12-build run with the old
+  extrapolation gave the same picture (C: 0.15 µm rms, p95 0.28 µm).
 
 ## 10. Speed (task 9)
 
@@ -567,8 +565,8 @@ use 0.25 mm/s at Δz = 0.1 mm (400 s per 100 mm) or stop-and-rotate at the featu
 
 | Target (spec §1) | Predicted | Evidence | Uncertainty of the prediction | Remaining physical test | Status |
 |---|---|---|---|---|---|
-| Absolute D error ≤ 3 µm, bench, polished steel, calibrated range | TLS-2e: 0.15 µm rms, p95 0.28 µm, 100 % of 216 readings **with** the centre tempco (C); **43 % pass, rms 4.1 µm without** thermal compensation over 1 h (TLS-1: 0.32, 0.67, 48 %) | §9.1, mc_tls2.json (12 builds); §9, mc.json (5 builds) | 12 builds: at least 78 % of builds pass (95 %); thermal model linear, ideal temperature sensor; L1 mid-spatial error not included (+0.6 µm rms radius per 5 nm rms, §6) | T1 thermal step test of the head; T3 L1 field scan | pass only with thermal compensation or re-zero every 15 min; **shortfall without** |
-| Static repeatability ≤ 0.5 µm (single frame, stationary) | TLS-2e, `fit`: one edge Ø20 0.40 µm median, 0.501 max (11/12 builds pass); two edges Ø4.5 0.29 µm (12/12). TLS-1: 0.50 / 0.66 (3/5), 0.31 (5/5) | §9.1, §9, §5 | depends on the unmeasured full well (54 k–210 k e⁻); vibration and async error motion assumed | T2 photon-transfer measurement of the TCD1304 (EMVA 1288); vibration on the real lathe | **marginal / shortfall** for low-full-well sensors; averaging 5 frames (40 ms) → 0.31 µm |
+| Absolute D error ≤ 3 µm, bench, polished steel, calibrated range | TLS-2e: 0.14 µm rms, p95 0.26 µm, 100 % of 540 readings **with** the centre tempco (C); **48 % pass, rms 4.0 µm without** thermal compensation over 1 h (TLS-1: 0.32, 0.67, 48 %) | §9.1, mc_tls2.json (30 builds); §9, mc.json (5 builds) | 30 builds: at least 90 % of builds pass (95 %); thermal model linear, ideal temperature sensor; L1 mid-spatial error not included (+0.6 µm rms radius per 5 nm rms, §6) | T1 thermal step test of the head; T3 L1 field scan | pass only with thermal compensation or re-zero every 15 min; **shortfall without** |
+| Static repeatability ≤ 0.5 µm (single frame, stationary) | TLS-2e, `fit`: one edge Ø20 0.40 µm median, 0.53 max (28/30 builds pass); two edges Ø4.5 0.30 µm (30/30). TLS-1: 0.50 / 0.66 (3/5), 0.31 (5/5) | §9.1, §9, §5 | depends on the unmeasured full well (54 k–210 k e⁻); vibration and async error motion assumed | T2 photon-transfer measurement of the TCD1304 (EMVA 1288); vibration on the real lathe | **marginal / shortfall** for low-full-well sensors; averaging 5 frames (40 ms) → 0.31 µm |
 | Diameter range 0.1–100 mm | 0.1 mm wire +0.7 µm (`tpl`), −6 µm (`fit`); 0.5–80 mm ≤ 0.43 µm (`fit`); 90 mm −8…+10 µm; 100 mm not calibratable on build 1 | §7 | field end is build-dependent | — | TLS-1: **shortfall above ≈ 86 mm** on builds whose field ends near X 50. **TLS-2e: pass**, Ø90–98 ≤ 0.8 µm (3 builds), Ø100 master kept on 30 of 30 builds (issue #5, `study_field_end.py`) |
 | Recover an unknown stock envelope in one Z traverse, no CAD | stepped shaft, 0.3 mm groove, 2° taper: 0.5–1.3 µm rms on unflagged bins, shoulders flagged, no unflagged bin > 3 µm | §10 | Z-incoherent silhouette approximation; straightness must be mapped (else up to 20 µm) | T4 traverse on a stepped master | pass on the bench model **if X_c(z) is mapped** |
 | Unseen depths | ±0.5 mm: ±1.7–2.5 µm one-edge; ±2 mm: ±7 µm | §7 | telecentricity of the traced build | T5 depth sweep | head-to-axis Y must stay within ±0.4 mm of the calibration |
