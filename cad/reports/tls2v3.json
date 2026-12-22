@@ -24,14 +24,14 @@
   240.0
  ],
  "volumes_cm3": {
-  "tls2v3_rx_tube": 111.1,
+  "tls2v3_rx_tube": 110.8,
   "tls2v3_rx_plate": 51.8,
   "tls2v3_L2_bar": 13.5,
   "tls2v3_stop_carrier": 8.1,
   "tls2v3_sensor_carrier": 9.0,
   "tls2v3_mirror_mount_rx": 4.6,
   "tls2v3_rx_cap_front": 25.5,
-  "tls2v3_rx_cap_rear": 24.5,
+  "tls2v3_rx_cap_rear": 25.0,
   "tls2v3_tx_tube": 78.5,
   "tls2v3_tx_plate": 49.9,
   "tls2v3_slit_carrier": 12.2,
@@ -41,8 +41,8 @@
   "tls2v3_bracket_pos": 137.5,
   "tls2v3_bracket_neg": 101.3
  },
- "aluminium_g": 1841.0,
- "aluminium_g_without_brackets": 1196.0,
+ "aluminium_g": 1842.0,
+ "aluminium_g_without_brackets": 1197.0,
  "made_parts": [
   "tls2v3_rx_tube",
   "tls2v3_rx_plate",
@@ -204,7 +204,7 @@
   },
   "-30": {
    "trap_area_mm2": 0.0,
-   "trap_depth_max_mm": 0.0
+   "trap_depth_max_mm": 0.5
   },
   "0": {
    "trap_area_mm2": 0.0,
@@ -212,7 +212,7 @@
   },
   "30": {
    "trap_area_mm2": 0.0,
-   "trap_depth_max_mm": 0.5
+   "trap_depth_max_mm": 0.0
   },
   "45": {
    "trap_area_mm2": 0.0,
@@ -300,6 +300,20 @@
     63.2
    ]
   }
+ },
+ "cable_envelope_rx": {
+  "x": [
+   88.3,
+   105.7
+  ],
+  "y": [
+   140.0,
+   170.6
+  ],
+  "z": [
+   -63.2,
+   -16.5
+  ]
  },
  "envelope_folded_back": {
   "rx": {

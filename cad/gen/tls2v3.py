@@ -25,6 +25,7 @@ Design for cost (the concept study docs/cad/concepts.md, K1 shrunk to the smalle
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 
@@ -77,7 +78,12 @@ CCD_FRONT = SB.CCD_PKG[2] + SB.SOCKET_H        # glass front above the board: pa
 PIX_DEPTH = SB.glass_to_pixel()[1]              # glass front to the traced image plane (window included)
 STANDOFF = 3.0                     # board to carrier: clears the socket tails (SB.TAIL) behind the board
 SC_FOOT = 28.5                     # sensor carrier foot: 5 mm of focus travel towards the L2 bar
-GLAND_X = 88.0                     # receiver cable gland in the rear cap
+GLAND_X = 97.0                     # receiver cable gland in the tube floor, beside the plate arm (issue #117)
+# M12x1.5 gland, LAPP SKINTOP ST-M 12x1.5 (catalogue page): 30.0 long, 8.0 of it thread, 15 AF, cable 3.5-7 mm
+GLAND_L, GLAND_THREAD, GLAND_AF, GLAND_HOLE = 30.0, 8.0, 15.0, 12.5
+GLAND_NUT = (20.0, 5.0)            # locknut envelope (across corners, height): assumed
+CABLE_D = 5.5                      # receiver cable: assumed
+CABLE_R = 4.0 * CABLE_D            # bend radius at the cable axis, fixed installation: assumed 4 x D
 AL_ANGLE = "aluminium EN AW-6060 T66 equal angle (EN 755-9)"
 AL_PLATE = "aluminium EN AW-5083 plate, waterjet profile + one milling setup"
 
@@ -151,7 +157,16 @@ def tube_part(L, mod, s, kit):
     return P
 
 
-def caps(L, mod, s, kit, gland_xz):
+def cable_envelope(L):
+    """Box of the receiver's gland and cable bend outside the tube (the lathe's overlap check needs it)."""
+    yc = cable_y(L.y_pix - PIX_DEPTH + CCD_FRONT)
+    r = GLAND_AF / math.cos(math.pi / 6) / 2
+    zo = ZB - (GLAND_L - GLAND_THREAD)
+    return dict(x=[round(GLAND_X - r, 1), round(GLAND_X + r, 1)], y=[round(yc - r, 1), round(yc + CABLE_R, 1)],
+                z=[round(zo - CABLE_R - CABLE_D / 2, 1), ZB])
+
+
+def caps(L, mod, s, kit, gland_xz=None):
     a, b, y0, y1 = ext(L, s)
     out = []
     rods = rod_xz(s)
@@ -161,7 +176,7 @@ def caps(L, mod, s, kit, gland_xz):
                   material="aluminium EN AW-5083 4 mm plate, laser or waterjet cut",
                   notes="80 x 80 x 4, " + ("4 x M3 tapped through for the tie rods (threadlocker): nothing stands proud of "
                                            "the front, the side toward the tool" if nm == "front" else
-                                           f"4 holes for the tie rods with Ø{NUT_CB_D:g} x {NUT_CB_H:g} counterbores for thin nuts, M12 gland hole"))
+                                           f"4 holes for the tie rods with Ø{NUT_CB_D:g} x {NUT_CB_H:g} counterbores for thin nuts" + (", M12 gland hole" if gland_xz else "")))
         C.vxz(rect(a, b, ZB, ZB + TUBE[1]), ya, yb)
         for x, z in rods:
             if nm == "front":
@@ -169,7 +184,7 @@ def caps(L, mod, s, kit, gland_xz):
             else:                    # thin nut sunk in a counterbore: nothing stands proud of the rear face
                 C.thru([x, ya - 1, z], [0, 1, 0], 3.4, CAP_T + 2)
                 C.cyl([x, yb + 0.01, z], [0, -1, 0], NUT_CB_D, NUT_CB_H + 0.01, op="cut")
-        if nm == "rear":
+        if nm == "rear" and gland_xz:
             C.thru([gland_xz[0], ya - 1, gland_xz[1]], [0, 1, 0], 12.5, CAP_T + 2)
         G = Part(f"tls2v3_{mod}_gasket_{nm}", kind="bought", color="#1b1b1b",
                  material="EPDM sheet 1 mm, cut: 80 x 80 frame, 3 mm wide")
@@ -303,6 +318,11 @@ def optics(L):
 
 
 # ------------------------------------------------------------------ modules
+def cable_y(ybf):
+    """y of the receiver cable and its gland: the middle of the board's plug."""
+    return ybf - 2.05
+
+
 def sensor_board(sf, yg, ybf, y1):
     """The TCD1304 board of electronics/sensor_board as fit bodies: board, CCD in its sockets, parts of
     both kinds of height that matter, plug and cable. Board x, z -> head x, z; parts face the lens (-y)."""
@@ -337,12 +357,24 @@ def sensor_board(sf, yg, ybf, y1):
     zc = SB.PARTS["J1"]["at"][1]
     pl = Part(f"{N}_plug", kind="bought", color="#d8d4c8", material="JST GHR-08V-S (6 mm outside the header: assumed)")
     box(pl, -SB.BOARD_W / 2 - 6.0, -SB.BOARD_W / 2, zc - 6.0, zc + 6.0, 0.3, 3.8)
-    yc = ybf - 2.05
+    yc = cable_y(ybf)
     cb = Part(f"{N}_cable", kind="bought", color="#3b3b3b", material="8 x 0.14 mm2 shielded cable, 5.5 mm: assumed")
-    # cable: from the plug to the gland axis, up to the gland height, out through the rear cap
+    # cable: from the plug to the gland axis, down through the tube floor, then a quarter bend to the rear
     cb.cyl([sf - BOARD[0] / 2 - 6.0, yc, ZA + zc], [-1, 0, 0], 3.0, sf - BOARD[0] / 2 - 6.0 - GLAND_X)
-    cb.cyl([GLAND_X, yc, ZA + zc - 2.0], [0, 0, 1], 5.5, 5.0 - zc)
-    cb.cyl([GLAND_X, yc, ZA], [0, 1, 0], 5.5, y1 + 20.0 - yc)
+    zo = ZB - (GLAND_L - GLAND_THREAD)             # outer end of the gland
+    cb.cyl([GLAND_X, yc, ZA + zc + 2.0], [0, 0, -1], CABLE_D, ZA + zc + 2.0 - zo)
+    sk = cb._sketch([GLAND_X, yc, zo], [1, 0, 0], [0, -1, 0])          # normal -z: the bend goes down and back
+    cb.raw("sketch.circle.center", {"center": [0, 0], "diameter": CABLE_D})
+    cb.raw("sketch.finish", {})
+    cb.raw("solid.revolve", {"sketch": sk, "axis": {"origin": [GLAND_X, yc + CABLE_R, zo], "dir": [1, 0, 0]},
+                             "angle": 90, **cb._op("join")})
+    gl = Part(f"{N}_gland", kind="bought", color="#2b2b2b",
+              material="cable gland M12x1.5 IP68, LAPP SKINTOP ST-M 12x1.5 or equal, with locknut")
+    gl.cyl([GLAND_X, yc, ZB], [0, 0, -1], GLAND_AF / math.cos(math.pi / 6), GLAND_L - GLAND_THREAD)
+    gl.cyl([GLAND_X, yc, ZB - 0.01], [0, 0, 1], 12.0, GLAND_THREAD)
+    gl.cyl([GLAND_X, yc, ZF], [0, 0, 1], *GLAND_NUT)
+    gl.thru([GLAND_X, yc, zo - 1], [0, 0, 1], CABLE_D, GLAND_L + 2)
+    out.append(gl)
     out += [pl, cb]
     return out
 
@@ -426,7 +458,8 @@ def receiver(L):
     mm = mirror_mount(L, mod, kit, PL)
     Tb = tube_part(L, mod, s, kit)
     tube_holes(Tb, screws, bolts)
-    cp = caps(L, mod, s, kit, (GLAND_X, ZA))
+    Tb.thru([GLAND_X, cable_y(ybf), ZB - 1], [0, 0, 1], GLAND_HOLE, TW + 2)
+    cp = caps(L, mod, s, kit)
     parts += [(Tb, "mech"), (PL, "mech"), (bar, "mech"), (stop, "mech"), (sc, "mech"), (mm, "mech")]
     parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
     parts += [(window(L, s, mod), "optics"), (foil, "optics")] + [(p, "optics") for p in bparts]
@@ -624,6 +657,7 @@ def run(render=True, fe=True):
         rep[f"pour_mesh_{mod}"] = res
         np.savez_compressed(os.path.join(TMP, f"v3_pour_{mod}.npz"), occ=occ, lo=lo)
     rep["envelope"] = K.envelope(C, L)
+    rep["cable_envelope_rx"] = cable_envelope(L)
     rep["envelope_folded_back"] = K.envelope(C, L, flip=True)
     rep["cartridge_folded_back"] = K.cartridge_sweep(C, L, flip=True)
     old = os.path.join(CAD, "reports", "tls2v3.json")
@@ -791,7 +825,7 @@ def renders(L, parts, opt, B, br, LT, zb, zs, sweep):
 
 def render_sensor_fit(L, parts, opt):
     """The sensor board on its carrier inside the receiver, seen from the lens side: tube, front optics
-    and the L2 bar left out, the rear cap kept for the gland."""
+    and the L2 bar left out, the rear cap kept. A second view from below shows the gland in the tube floor."""
     keep = ("sensor", "rx_plate", "rx_cap_rear")
     cm = []
     for P, g in parts:
@@ -805,6 +839,15 @@ def render_sensor_fit(L, parts, opt):
         json.dump({"commands": cm}, f)
     sclib.snapshot(sp, out, 1500, 1050, camera={"target": [L.sf_rx - 12, L.y_pix, ZA - 6], "yaw": -0.62, "pitch": 0.38,
                                                 "distance": 130, "fov": 0})
+    cm = []
+    for P, g in parts:
+        if module_of(P.name) == "rx":
+            cm += emit(P, P.name, mat())
+    sp, out = os.path.join(TMP, "r3_gland.json"), os.path.join(FIG, "tls2v3_rx_gland.png")
+    with open(sp, "w") as f:
+        json.dump({"commands": cm}, f)
+    sclib.snapshot(sp, out, 1500, 1050, camera={"target": [L.sf_rx - 20, 95, ZB], "yaw": 2.5, "pitch": -0.35,
+                                                "distance": 260, "fov": 0})
 
 
 # ------------------------------------------------------------------ markdown
@@ -816,7 +859,7 @@ def write_md(rep):
              "prediction of the models named, or an assumption where it says so. Design choice and the comparison "
              "with v2.7: `docs/cad/concepts.md`.", "",
              "![v3](../figures/cad/tls2v3_iso.png)", "![open](../figures/cad/tls2v3_iso_open.png)",
-             "![rx](../figures/cad/tls2v3_rx_open.png)", "![sensor board](../figures/cad/tls2v3_sensor_fit.png)", "![tx](../figures/cad/tls2v3_tx_open.png)",
+             "![rx](../figures/cad/tls2v3_rx_open.png)", "![sensor board](../figures/cad/tls2v3_sensor_fit.png)", "![cable gland, from below](../figures/cad/tls2v3_rx_gland.png)", "![tx](../figures/cad/tls2v3_tx_open.png)",
              "![exploded](../figures/cad/tls2v3_rx_exploded.png)", "![plate land scan](../figures/cad/tls2v3_lathe_plate.png)", "",
              "## Checks", "",
              f"- solid vs solid overlaps (head with SolidCraft fasteners): **{len(rep['solid_vs_solid'])}**",
@@ -835,7 +878,10 @@ def write_md(rep):
              f"{min(v[0] for v in rep['cartridge_folded_back'].values())} mm",
              "- module envelope (x across, y from the beam plane, z up; mm): " + "; ".join(
                  f"{m} x {e['x'][0]:.0f}..{e['x'][1]:.0f}, y {e['y'][0]:.0f}..{e['y'][1]:.0f}, z {e['z'][0]:.0f}..{e['z'][1]:.0f}"
-                 for m, e in rep["envelope"].items()) + ": the modules reach 21 mm ahead of the beam plane (lathe thread limit 36)"]
+                 for m, e in rep["envelope"].items()) + ": the modules reach 21 mm ahead of the beam plane (lathe thread limit 36)",
+             "- receiver cable: M12 gland in the tube floor, so nothing passes the rear cap (#117); gland and "
+             "bend (radius 4 x cable, assumed) take " + ", ".join(
+                 f"{k} {v[0]:.0f}..{v[1]:.0f}" for k, v in rep["cable_envelope_rx"].items())]
     if fe:
         lx = fe["load"]["x"]
         lines.append(f"- receiver FE (voxel, h 2 mm, saddle bracket of v2.7, joints bonded: assumption): f1 "
