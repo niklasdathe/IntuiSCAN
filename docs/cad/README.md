@@ -28,6 +28,7 @@ printed U body) and `docs/cad/tls2v2.md` (v2: two machinable modules with strip 
 `docs/figures/cad/tls2v2_cutaway.png` and `tls2v2_cutaway_rx.png` from the same modules and beam envelopes.
 A third design, the head housed in plain aluminium tube, is compared with TLS-1, v1 and v2.7 in
 `docs/cad/concepts.md` (`python3 cad/gen/concepts.py --fe`, ~8 min per FE run; `concept_figs.py`, `concepts_fig.py`).
+- **Bench alignment of v3** (issue #123): `docs/cad/tls2v3_alignment.md` (`python3 cad/gen/bench_v3.py` after `tls2v3.py`, ~1 min): fixture copying the tube floor, gauge pin on the spindle axis, lock, slide-in check.
 - **TLS-2 v3** (issue #102): both modules in 80 × 80 × 2 tube, detailed for cost: `docs/cad/tls2v3.md` (`python3 cad/gen/tls2v3.py`, ~1 min without the FE, ~9 min with it; `tls2v3_fig.py`).
 
 Needs `numpy`, `pyyaml`, `matplotlib`, `Pillow`. The lathe is read as **bounding boxes only** from the

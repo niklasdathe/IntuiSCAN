@@ -1,0 +1,105 @@
+{
+ "note": "SolidCraft exact booleans; overlaps < 1 mm3 = face contact; numbers are model predictions",
+ "fit_overlaps": [],
+ "beam_vs_bench": [],
+ "slide_in": {
+  "rx": {
+   "least_gap_to_tube_mm": 4.1,
+   "at": "tls2v3_sensor_carrier",
+   "least_gap_to_rod_mm": 0.5,
+   "rod_at": "tls2v3_rx_plate",
+   "ok": true
+  },
+  "tx": {
+   "least_gap_to_tube_mm": 3.0,
+   "at": "tls2v3_col_b",
+   "least_gap_to_rod_mm": 0.51,
+   "rod_at": "tls2v3_tx_plate",
+   "ok": true
+  }
+ },
+ "fixture_aluminium_g": 1881.0,
+ "holder_machinability": {
+  "errors": 0,
+  "high_ld": 0,
+  "machinable_in_setups": true,
+  "narrow_gaps": 0,
+  "no_matching_tools": 0,
+  "sharp_internal_corners": 0,
+  "small_radii": 0,
+  "thin_walls": 0,
+  "total_issues": 0,
+  "undercuts": 0,
+  "warnings": 0
+ },
+ "plate_holes": {
+  "rx": {
+   "m3": [
+    [
+     84.0,
+     15.0
+    ],
+    [
+     136.0,
+     -12.0
+    ],
+    [
+     131.4,
+     70.0
+    ],
+    [
+     128.4,
+     132.0
+    ]
+   ],
+   "m5": [
+    [
+     88.0,
+     40.0
+    ],
+    [
+     88.0,
+     52.0
+    ]
+   ]
+  },
+  "tx": {
+   "m3": [
+    [
+     -84.0,
+     15.0
+    ],
+    [
+     -128.0,
+     -10.0
+    ],
+    [
+     -114.0,
+     64.0
+    ],
+    [
+     -90.0,
+     100.0
+    ]
+   ],
+   "m5": [
+    [
+     -84.0,
+     40.0
+    ],
+    [
+     -84.0,
+     52.0
+    ]
+   ]
+  }
+ },
+ "window_object_shift_mm": 0.681,
+ "adjust_ranges": {
+  "stop_xz": 1.75,
+  "sensor_focus": 5.0,
+  "sensor_x": 1.5,
+  "baffle_slit_mm": 3.0,
+  "source_focus": 5.0
+ }
+}
