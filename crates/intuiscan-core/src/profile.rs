@@ -8,6 +8,8 @@
 //! 3. Per bin, X_top(θ) is fitted with the first harmonic `c + α cosθ + β sinθ`
 //!    ([`crate::harmonic`]); `r_mean = c`, run-out = 2e (ISO 1101 circular run-out of
 //!    a pure eccentricity). Two-edge bins use the mean of the datum-free radii.
+//!    What that fit leaves over is the form of the section: `form_min`, `form_max`
+//!    ([`Form`]).
 //! 4. Shoulders/transitions: a bin is flagged when its spread not explained by the
 //!    eccentricity exceeds `shoulder_um`, or when its mean radius differs from the
 //!    adjacent bin by more than `shoulder_um`; such jumps are listed in `shoulders`.
@@ -18,7 +20,7 @@
 use crate::calib::Calibration;
 use crate::edge::{flags as ef, Method};
 use crate::edges_io::{EdgeRow, EdgesInfo};
-use crate::harmonic::fit_first_harmonic;
+use crate::harmonic::{fit_first_harmonic, max_gap};
 use crate::raw::{combine_sources, SOURCE_SIM};
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +57,36 @@ pub struct Sample {
     /// Eccentricity phase (rad) of the first-harmonic fit, NaN → null.
     #[serde(default)]
     pub ecc_phase: Option<f64>,
+    /// The form of the section, when θ was good enough for the harmonic fit.
+    #[serde(default, flatten, skip_serializing_if = "Option::is_none")]
+    pub form: Option<Form>,
+}
+
+/// The form of one section: what is left of the edge positions after the mean and the
+/// eccentricity are taken off, f(θ) = x(θ) − c − e·cos(θ − φ).
+///
+/// * Its peak-to-valley height `form_max − form_min` is the roundness deviation about the
+///   least-squares reference circle (ISO 12181-1:2011, LSCI; clause **unverified**).
+/// * A local diameter is r(θ) + r(θ + π), in which the eccentricity cancels. So every
+///   two-point size (ISO 14405-1) of the section lies between `2·(r_mean + form_min)` and
+///   `2·(r_mean + form_max)`: closed form, and free of the run-out that `r_min` and
+///   `r_max` contain (issue #87).
+///
+/// Both extremes hold the noise of single frames (`sigma_um`) and the error motion of the
+/// lathe's spindle, so they are never too close together because of those. They can be
+/// when the angles are too far apart to meet a peak: `theta_gap` tells.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct Form {
+    /// Lowest residual (mm, ≤ 0).
+    pub form_min: f64,
+    /// Highest residual (mm, ≥ 0).
+    pub form_max: f64,
+    /// Standard uncertainty (k = 1) of the eccentricity from the fit (µm).
+    pub u_ecc_um: f64,
+    /// Standard uncertainty (k = 1) of a single frame's edge (µm, RMS over the bin).
+    pub sigma_um: f64,
+    /// Largest gap between neighbouring angles (rad).
+    pub theta_gap: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -196,6 +228,7 @@ struct FrameSample {
     z: f64,
     theta: f64,
     x_top: f64,
+    sigma_um: f64,
     u_top: f64,
     pol_top: i8,
     x_bot: Option<f64>,
@@ -234,6 +267,7 @@ fn frames_of(rows: &[EdgeRow]) -> Vec<FrameSample> {
                 z: top.z_mm,
                 theta: top.theta_rad,
                 x_top: top.x_mm,
+                sigma_um: top.sigma_um,
                 u_top: top.u_px,
                 pol_top: top.polarity,
                 x_bot: bot.map(|b| b.x_mm),
@@ -445,6 +479,29 @@ fn bin_sample(
     } else {
         None
     };
+    let form = harm.as_ref().map(|h| {
+        let (mut lo, mut hi) = (0.0f64, 0.0f64);
+        for (t, x) in th.iter().zip(&xt) {
+            let f = x - h.mean - h.ecc * (t - h.phase).cos();
+            lo = lo.min(f);
+            hi = hi.max(f);
+        }
+        // a frame without an estimate counts with the scatter the fit left
+        let s2 = bin.iter().map(|f| {
+            if f.sigma_um.is_finite() {
+                f.sigma_um.powi(2)
+            } else {
+                (h.rms_resid * 1e3).powi(2)
+            }
+        });
+        Form {
+            form_min: lo,
+            form_max: hi,
+            u_ecc_um: h.se_ecc * 1e3,
+            sigma_um: (s2.sum::<f64>() / n as f64).sqrt(),
+            theta_gap: max_gap(&th),
+        }
+    });
     let r_min = r.iter().copied().fold(f64::INFINITY, f64::min);
     let r_max = r.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let mean = r.iter().sum::<f64>() / n as f64;
@@ -514,6 +571,7 @@ fn bin_sample(
             "centerline".into()
         },
         ecc_phase: phase,
+        form,
     }
 }
 
@@ -551,6 +609,48 @@ mod tests {
             width_px: 2.0,
             contrast: 0.9,
         }
+    }
+
+    // Reference: closed form. A section r(θ) = R + a·cos 2θ + b·cos 3θ, centre off by e:
+    // the residual is a·cos 2θ + b·cos 3θ, and its local diameters are 2R + 2a·cos 2θ
+    // (the 3-lobe cancels, as on a constant-diameter shape). ISO 12181-1: LSCI roundness
+    // of a pure n-lobe of amplitude a is 2a.
+    #[test]
+    fn the_form_is_what_the_eccentricity_leaves() {
+        let build_one = |a: f64, b: f64, e: f64, n: u64| {
+            let rows: Vec<EdgeRow> = (0..n)
+                .map(|i| {
+                    let t = TAU * i as f64 / n as f64;
+                    let x = 10.0 + e * (t - 0.7).cos() + a * (2.0 * t).cos() + b * (3.0 * t).cos();
+                    row(i, 0.0, t, x)
+                })
+                .collect();
+            let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+            // it survives the file
+            let q = Profile::parse(&p.to_json()).unwrap();
+            assert_eq!(q.samples[0].form.is_some(), p.samples[0].form.is_some());
+            p.samples[0].clone()
+        };
+        let s = build_one(0.003, 0.0, 0.010, 360);
+        let f = s.form.unwrap();
+        assert!((f.form_max - f.form_min - 0.006).abs() < 1e-9, "{f:?}");
+        assert!((f.theta_gap - TAU / 360.0).abs() < 1e-9);
+        assert!((f.sigma_um - 0.5).abs() < 1e-12);
+        assert!((s.runout - 0.020).abs() < 1e-9);
+        // the local diameters 20 ± 0.006 are the bounds exactly; the radii are far wider
+        assert!((2.0 * (s.r_mean + f.form_min) - 19.994).abs() < 1e-9);
+        assert!((2.0 * (s.r_mean + f.form_max) - 20.006).abs() < 1e-9);
+        assert!(2.0 * s.r_max > 20.02);
+        // with three lobes the bounds hold, but are not reached
+        let f = build_one(0.0, 0.003, 0.010, 360).form.unwrap();
+        assert!((f.form_max - f.form_min - 0.006).abs() < 1e-9, "{f:?}");
+        // a third of a turn cannot separate centre and size: no form either
+        let third: Vec<EdgeRow> = (0..50)
+            .map(|i| row(i, 0.0, TAU / 150.0 * i as f64, 10.0))
+            .collect();
+        let p = build(&third, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        assert_eq!(p.samples[0].form, None);
+        assert!(!p.to_json().contains("form_min"));
     }
 
     #[test]

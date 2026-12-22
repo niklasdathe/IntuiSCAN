@@ -55,7 +55,7 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
 | `guideway` | object or absent | the slide straightness contained in `u95_um`: `straightness_um` over `over_mm`, X datum at `datum_z_mm` |
 | `surface` | object or absent | with `profile --surface-ra UM`: `ra_um`, `contact_minus_optical_um` (add it to the diameter to compare with a micrometer) and its standard uncertainty `u_um`; **not** applied to the samples |
 | `u95_excludes` | array | known error sources that `u95_um` does **not** contain (below); absent in files before issue #83, which contain none of them |
-| `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad) |
+| `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad); with enough angles also the section's form: `form_min`, `form_max` (mm), `u_ecc_um`, `sigma_um`, `theta_gap` (below) |
 | `shoulders` | array | `z`, `r_before`, `r_after` (mm) |
 | `warnings` | array of strings | |
 
@@ -88,6 +88,27 @@ diameter: 8.3 µm at Ra 1.6, 2.1 µm at Ra 0.4. `--surface-ra` writes that offse
 file. Matte steel reads about 2.6 µm smaller than polished at Ø20 after a calibration on polished pins,
 because it lacks their grazing reflection; calibrate on a matte pin to avoid it. None of
 this has been measured yet (test T6).
+
+**Form of a section.** With angles all around, a sample also has what the mean and the
+eccentricity e = `runout`/2 leave over, f(θ) = x(θ) − c − e·cos(θ − φ):
+
+- `form_max − form_min` is the roundness deviation about the least-squares circle
+  (ISO 12181-1, clause unverified).
+- Every two-point diameter r(θ) + r(θ + π) lies between `2·(r_mean + form_min)` and
+  `2·(r_mean + form_max)`. The eccentricity cancels in it, so these bounds are tighter than
+  `2·r_min … 2·r_max` (issue #87).
+- `u_ecc_um` is the standard uncertainty (k = 1) of e, `sigma_um` that of a single frame's
+  edge, `theta_gap` (rad) the largest gap between neighbouring angles. A form with waves
+  shorter than a few gaps is not seen.
+
+A sweep at one turn per bin gives about 12 angles per section, enough for the eccentricity but
+not for the form. To see the form, stop the carriage for some 150 frames, at a spindle speed that
+gives every frame another angle (e.g. 604 rpm at 125 frames/s):
+
+![form of two simulated sections](../figures/profile/section_form.png)
+
+The extremes contain the noise of single frames and the error motion of the lathe's spindle:
+the part is measured where it was turned, not on a roundness tester.
 
 `flags` mark unreliable regions (shoulder transition, edge leaves field,
 contamination, invalid datum). Automatic machine corrections must not use samples with
