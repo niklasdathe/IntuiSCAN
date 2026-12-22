@@ -251,7 +251,8 @@ def emit(part: Part, name: str, M=None, color=None, opacity=None):
     """Commands that build `part` as body `name`, then place it by M (3x4)."""
     out = _subst(part.cmds, name)
     if M is not None and not np.allclose(np.asarray(M), mat()):
-        out.append({"command": "solid.move", "params": {"bodies": [name], "matrix": _r(np.asarray(M).tolist())}})
+        out.append({"command": "solid.move", "params": {"bodies": [name], "matrix": [[round(float(x), 15) for x in row] for row in np.asarray(M, float)]}})
+        # 15 decimals: SolidCraft's rigidity check (|R^T R - I| <= 1e-9) refuses 4-decimal rotations (#92)
     col = color or part.color
     op = part.opacity if opacity is None else opacity
     ap = {"bodies": [name], "color": col}
