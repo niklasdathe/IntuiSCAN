@@ -105,3 +105,21 @@ def test_pour_test_tilted_step_corner():
         top = 7 + int((42 - (i + 0.5)) * t)
         ch[i, 4:20, 7:min(top, 44)] = True     # 50 deg chamfer from the lip up to the riser
     assert traps.wet_local(ch, 45.0, 1.0).sum() == 0
+
+
+def test_concept_tube_mass_against_published_kg_per_m():
+    # Reference: trusted published data. Lemu (EN AW-6060 T66, EN 755-9 tolerances) lists the
+    # 100 x 100 x 3 rectangular tube at about 3.14 kg/m; the sharp-corner section 2(w+h)t - 4t^2
+    # at 2.70 g/cm3 must agree within the corner radii (a few per cent).
+    import concepts_fig as cf
+    assert cf.tube_kg_m(100, 100, 3) == pytest.approx(3.14, rel=0.03)
+
+
+def test_concept_tube_voxel_volume_closed_form():
+    # Reference: closed form. The concept voxeliser fills a 100 x 100 x 2 tube 200 mm long with
+    # (2(w+h)t - 4t^2) x L = 156.8 cm3.
+    import concepts as K
+    C = K.Concept("t", "tube")
+    K.tube(C, "t_tube", 0.0, 100.0, 0.0, 200.0, 2.0)
+    occ, lo, body = K.voxelise(C.log, ["t_tube"], [], 1.0)
+    assert body / 1e3 == pytest.approx(156.8, rel=0.01)

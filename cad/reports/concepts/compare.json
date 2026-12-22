@@ -1,0 +1,49 @@
+[
+ {
+  "name": "v2.7 machined trays",
+  "al_g": 2017,
+  "stock_eur": 186,
+  "f1": 126.7,
+  "dX": 2.3992,
+  "made": 14,
+  "fasteners": 74,
+  "trap45": 0.0,
+  "trap60": 524.0
+ },
+ {
+  "name": "K1 tube + plate",
+  "al_g": 2615.0,
+  "stock_eur": 90.0,
+  "f1": 119.7,
+  "dX": 3.128,
+  "made": 17,
+  "trap45": 0.0,
+  "trap60": 0.0,
+  "clearance": 4.001879672682932,
+  "cartridge_folded": 6.03
+ },
+ {
+  "name": "K3 bare tube",
+  "al_g": 2529.0,
+  "stock_eur": 87.0,
+  "f1": 107.6,
+  "dX": 3.6017,
+  "made": 18,
+  "trap45": 0.0,
+  "trap60": 0.0,
+  "clearance": 4.001879672682932,
+  "cartridge_folded": 6.03
+ },
+ {
+  "name": "K2 plate + U lid",
+  "al_g": 2895.0,
+  "stock_eur": 93.0,
+  "f1": null,
+  "dX": null,
+  "made": 17,
+  "trap45": 0.0,
+  "trap60": 0.0,
+  "clearance": 4.001879672682932,
+  "cartridge_folded": 6.03
+ }
+]
