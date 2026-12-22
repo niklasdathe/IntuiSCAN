@@ -11,7 +11,7 @@ Issue #105. Status: **designed, not built or measured**. Every number is tagged 
 
 - 26 × 50 × 1.6 mm, 2 layers, black solder mask, four M2.5 holes at ±10 / ±21 mm, 2.9 mm wide and
   4.1 mm long so the board slides ±0.8 mm along the pixel line.
-- The TCD1304DG sits in two 11-way 2.54 mm turned-pin strips, 10.16 mm apart, pixel line along the 50 mm side.
+- The TCD1304DG(8Z,K) sits in two 11-way 2.54 mm turned-pin strips, 10.16 mm apart, pixel line along the 50 mm side.
 - All 32 soldered parts are on the front, so one side is assembled. The low ones sit under the CCD.
   The back is a ground plane crossed by only a few short tracks.
 - One 8-way JST GH plug at the side edge; the cable leaves through the M12 gland of the rear cap.
@@ -91,7 +91,13 @@ the object, nearly all of the 1.75 mm of spare field at each end, so the board h
    Check them on the strips you buy. The CCD leads are 4.0 ± 0.5 mm long and may bottom out in a shallow
    strip; the CCD then sits higher, which the ±5 mm focus travel covers.
 2. Print the board 1:1 and lay the CCD on it before soldering.
-3. The TCD1304DG was out of stock at DigiKey on 2026-12-20 (`docs/bom/bom.md`). Parts and board are not priced here.
+3. Order the CCD as **TCD1304DG(8Z,K)**. The older TCD1304DG(8Z,AW) is discontinued (Mouser, 2026-12-22). Toshiba's
+   change notice [20CN-007](https://www.mouser.com/PCN/Toshiba_America_Electronic_Components_Inc_20CN_007_1.pdf)
+   (2020-07-29) names (8Z,K) as its successor: other package ceramic, adhesive and an added die bonder, no change
+   to the technical data. An (8Z,AW) from old stock should therefore fit this board too, but the package sizes
+   above come from the 2026 datasheet, so measure an old part first.
+4. The CCD was out of stock at DigiKey on 2026-12-20, EUR 40.81 net (`docs/bom/bom.md`). The other parts and the
+   board are not priced here.
 
 ## Files and rebuilding
 
