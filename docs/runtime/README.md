@@ -66,6 +66,7 @@ intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fi
                  [--dark DIR] [--flat DIR] [--max-edges N]
 intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                  [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
+                 [--thermal DIR,DIR[,...]] [--sweep DIR[,DIR...]]
 intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method ...]
                  [--dz MM] [--min-n N] [--shoulder-um UM]
                  [--guideway UM/MM [--datum-z MM]] [--surface-ra UM]
@@ -92,6 +93,12 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
   `replay` then subtracts `k (T_head - T_ref)` from every X. `replay --rezero DIR
   [--rezero-center MM]` instead (or as well) measures the datum pin's mid-point now
   and subtracts its offset from the centre (default 0: pin on the spindle axis).
+* Swept pins (issue #103): `calibrate --sweep DIR[,DIR...]` takes captures of certified pins
+  that are moved across the field, both edges in view, to positions nobody has to know, and
+  fits a map with one knot per millimetre instead of a polynomial (`sweep`, key `field` in
+  calib-v1). It follows wavy window or mirror glass. The ordinary captures of pins on the
+  spindle axis are still needed: they fix the centerline. A pin cannot see an error whose
+  period divides its diameter; the set is checked and a gap is warned about.
 * `--max-edges N` (default 2): more edges in one frame set bit 4. Add one per edge of a
   reference blade fixed in the field.
 * The flat is analysed once (`preprocess::Corrector::new`): pixels dark in the flat

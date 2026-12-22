@@ -202,7 +202,33 @@ The BOM has microscope slides as windows (RB03) and cheap first-surface mirrors 
 waviness nobody states. The Monte Carlo of §9 does not contain this term. Assumed: height
 amplitude proportional to pitch, the two faces of the window independent. Consequence:
 polished glass, or a dense field map taken with the window in place and repeated after every
-window change.
+window change (§4.7).
+
+### 4.7 Swept pins map the wavy glass (TLS-2e, issue #103)
+
+`sweep.png`, `sim/e2e/study_sweep.py`, `sim/e2e/out/sweep.json`. Predictions. Rendered
+frames went through the actual `calibrate --sweep`: certified pins moved across the field to
+positions the calibration is not told, 400 frames each, plus Ø1, Ø10 and Ø50 on the axis. Then
+31 unseen diameters from 2 to 100 mm were read with one edge. Largest |D error| of each of
+three builds:
+
+| Receiver window (centre-line waviness) | 10 pins on the axis | swept Ø10, 50 | swept Ø1, 10, 50 | swept Ø1, 3, 10, 50 |
+|---|---|---|---|---|
+| no waviness | 0.5–0.9 µm | 1.2–1.5 µm | 1.3–1.6 µm | 1.2–1.5 µm |
+| polished (0.01 µm) | 1.9–3.4 µm | 1.4–1.7 µm | 1.3–1.5 µm | 1.3–1.4 µm |
+| float, best (0.03 µm) | 2.7–6.4 µm | 2.4–3.5 µm | 1.2–1.6 µm | 1.1–1.4 µm |
+| float, middle (0.15 µm) | 20–37 µm | 7.0–7.9 µm | 1.3–1.6 µm | 1.2–1.6 µm |
+
+- With Ø1, 10 and 50 swept, the calibration set the BOM already has, the error no longer
+  depends on the glass and stays under 3 µm. Ø10 and 50 alone cannot see a 10 mm or 5 mm
+  pitch; `calibrate` warns about it. Ø3 adds little here.
+- About −1.1 µm remains near Ø95 in every build, also without waviness, so on perfect glass
+  ten pins on the axis are better. The likely cause is the edge shift of thick cylinders
+  (§4.3), which differs from pin to pin and is not in the certificates. The stated uncertainty
+  (0.3 µm on X, k = 1) does not contain it.
+- Assumed: the pin stands still during a frame, the 50 mm gauge block behaves like a Ø50
+  cylinder, certificates are exact in the simulation and declared with 0.25 µm. Only a wavy
+  window was simulated, not a wavy fold mirror.
 
 ## 5. Sensor and photon budget (task 3)
 
@@ -508,7 +534,7 @@ coefficient (−2.92…−3.20 µm/K) removes it. Limits of this run:
 - C is optimistic, as for TLS-1: the simulated sensor reads exactly the temperature that
   drives the optics (0.1 K of lag or gradient leaves 0.6 µm on D), and calibration pins
   carry no certificate error.
-- L1 ripple and wavy windows or mirrors are not in the model (§4.6, §6, issue #16); ghosts
+- L1 ripple and wavy windows or mirrors are not in the model (§4.6, §4.7, §6); ghosts
   are not either, but add under 0.5 µm (§4.6).
 - The run uses the exact thick-cylinder bias of §4.3. The first 12-build run with the old
   extrapolation gave the same picture (C: 0.15 µm rms, p95 0.28 µm).

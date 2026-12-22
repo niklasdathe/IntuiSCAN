@@ -7,7 +7,7 @@
 //! intuiscan replay <capture-dir> [--calib calib.json] --out edges.csv [--method fit|thr|tpl]
 //!                  [--dark DIR] [--flat DIR]
 //! intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
-//!                  [--dark DIR] [--flat DIR] [--created ISO8601]
+//!                  [--dark DIR] [--flat DIR] [--created ISO8601] [--sweep DIR,DIR[,...]]
 //! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
 //!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
 //!                  [--surface-ra UM]
@@ -47,6 +47,8 @@ USAGE:
   intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                    [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
                    [--thermal DATUM-DIR,DATUM-DIR[,...]]
+                   [--sweep PIN-DIR,PIN-DIR[,...]]     certified pins moved across the field:
+                                                       fine map, positions need not be known
   intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
                    [--dz MM] [--min-n N] [--shoulder-um UM]
                    [--guideway UM/MM [--datum-z MM]]   straightness of the Z slide, e.g. 10/300
@@ -412,10 +414,20 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
         cap: Capture,
         corr: Corrector,
         art: usize,
+        sweep: bool,
     }
+    let sweeps: Vec<String> = a
+        .get("sweep")
+        .map(|l| {
+            l.split(',')
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default();
     let mut items = Vec::new();
     let mut noise: Option<NoiseModel> = None;
-    for d in &a.pos {
+    for (d, sweep) in (a.pos.iter().map(|d| (d, false))).chain(sweeps.iter().map(|d| (d, true))) {
         let dir = Path::new(d);
         let name = dir
             .file_name()
@@ -445,6 +457,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             cap,
             corr,
             art,
+            sweep,
         });
     }
     // Pass 1: erf fit (collecting ESF samples) and threshold.
@@ -487,6 +500,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             name: it.name.clone(),
             artifact: &set.artifacts[it.art],
             edges,
+            sweep: it.sweep,
         })
         .collect();
     let m0 = &items[0].cap.meta;
@@ -561,6 +575,14 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             "  {k}: degree {}, X_c {:.5} mm, fit rms {:.3} um, CV rms {:.3} um",
             m.degree, m.x_c_mm, m.fit_rms_um, m.cv_rms_um
         );
+        if let Some(f) = &m.field {
+            eprintln!(
+                "  {k}: field map from {} swept frames, {} knots, u(X) {:.2} um at most",
+                f.n_frames,
+                f.u_mm.len(),
+                f.u_mm.iter().cloned().fold(0.0, f64::max) * 1e3
+            );
+        }
     }
     for w in &cal.warnings {
         eprintln!("warning: {w}");
