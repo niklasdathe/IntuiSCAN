@@ -40,13 +40,15 @@ import tls2 as t1                   # noqa: E402
 import tls2v2 as T                  # noqa: E402
 import concepts as K                # noqa: E402
 import dfm                          # noqa: E402
+import meshpour                     # noqa: E402
 
 V = T.V
 CAD, FIG, TMP, ROOT = t1.CAD, t1.FIG, t1.TMP, t1.ROOT
 
 # ------------------------------------------------------------------ dimensions (mm)
 TUBE = (80.0, 80.0, 2.0)           # Lemu ARK5802, EN AW-6060/6063 (EN 755-9 tolerances)
-XW = K.XW                          # 66.5: tube outer face at the window
+XW = K.XW + 2.0                    # 68.5: tube outer face; the window glass bonded on it reaches K.XW = 66.5,
+                                   # the study's clearance face (r 62.5 + 4 at any Z)
 ZA = 23.5
 ZB = ZA - TUBE[1] / 2              # -16.5 tube underside
 TW = TUBE[2]
@@ -185,10 +187,11 @@ def rods(L, mod, s):
 
 def window(L, s, mod):
     a, b = sorted((s * XW, s * (XW + TUBE[0])))
-    xin = a + TW if s > 0 else b - TW
+    xout = a if s > 0 else b
     W = Part(f"tls2v3_window_{mod}", kind="bought", color="#cfe7f5", opacity=0.5,
-             material=f"window {WIN[1]:g} x {WIN[0]:g} x 2 float glass, bonded to the inside of the tube wall (neutral-cure silicone)")
-    x0, x1 = sorted((xin, xin + s * 2.0))
+             material=f"window {WIN[1]:g} x {WIN[0]:g} x 2 float glass, bonded on the outside of the tube wall "
+                      "(neutral-cure silicone): no recess to hold coolant when the window faces up (#85)")
+    x0, x1 = sorted((xout, xout - s * WIN[2]))
     W.box([x0, -WIN[0] / 2, ZA - WIN[1] / 2], [x1, WIN[0] / 2, ZA + WIN[1] / 2])
     return W
 
@@ -446,6 +449,11 @@ def head(L):
 
 
 # ------------------------------------------------------------------ analysis (voxel FE, pour test)
+def module_of(name):
+    return "rx" if ("_rx" in name or name in ("tls2v3_L2_bar", "tls2v3_stop_carrier", "tls2v3_sensor_carrier",
+                                              "tls2v3_stop_foil", "tls2v3_sensor_board")) else "tx"
+
+
 def concept(parts):
     C = K.Concept("v3", "TLS-2 v3, 80 x 80 x 2 tubes")
     for P, g in parts:
@@ -522,6 +530,15 @@ def run(render=True, fe=True):
             qa.append((f"mach:{P.name}", {"command": "inspect.machinability",
                                          "params": {"bodies": [P.name], "machine": "3plus2", "tool_diameters_mm": T.TOOLS}}))
     fit += [c for _, c in qa]
+    # one STL per body of each module for the pour test on the real solids (#85); the SolidCraft
+    # fasteners are left out (their bodies are not named; heads sit under the tubes or inside)
+    mods = {"rx": [], "tx": []}
+    for P, g in parts:
+        mods["rx" if module_of(P.name) == "rx" else "tx"].append(P.name)
+    for n, P, M in opt:
+        mods["rx" if any(k in n for k in ("L1_", "L2_", "mirror_rx")) else "tx"].append(n)
+    for m, names in mods.items():
+        fit += meshpour.export_cmds(names, os.path.join(TMP, "v3_stl", m))
     fit.append({"command": "file.export", "params": {"format": "step", "path": os.path.join(CAD, "step", "tls2v3_head.step")}})
     os.makedirs(TMP, exist_ok=True)
     sc = os.path.join(CAD, "sc", "tls2v3_head.sc")
@@ -541,6 +558,11 @@ def run(render=True, fe=True):
     C = concept(parts)
     for mod in ("rx", "tx"):
         rep[f"pour_{mod}"] = K.pour(C, L, mod)
+        d = os.path.join(TMP, "v3_stl", mod)
+        res, occ, lo = meshpour.pour([os.path.join(d, f) for f in sorted(os.listdir(d))], h=0.5,
+                                     angles=(-60.0, -45.0, -30.0, 0.0, 30.0, 45.0, 60.0))
+        rep[f"pour_mesh_{mod}"] = res
+        np.savez_compressed(os.path.join(TMP, f"v3_pour_{mod}.npz"), occ=occ, lo=lo)
     rep["envelope"] = K.envelope(C, L)
     rep["envelope_folded_back"] = K.envelope(C, L, flip=True)
     rep["cartridge_folded_back"] = K.cartridge_sweep(C, L, flip=True)
@@ -722,8 +744,14 @@ def write_md(rep):
              f"- unintended beam contacts: **{len(rep['beam_contacts_unintended'])}**",
              f"- head vs ModuLathe at rest: **{len(rep['head_vs_lathe_rest'])}**, over the Z sweep "
              f"{rep['sweep_beam_plane_Z']}: **{len(rep['head_vs_lathe_sweep'])}**",
-             f"- pour test at 0/30/45/60 deg (standing water, mm2): rx {[v['trap_area_mm2'] for v in rep['pour_rx'].values()]}, "
+             f"- pour test at 0/30/45/60 deg (prism log, h 1 mm; standing water, mm2): rx {[v['trap_area_mm2'] for v in rep['pour_rx'].values()]}, "
              f"tx {[v['trap_area_mm2'] for v in rep['pour_tx'].values()]}",
+             "- pour test on the tessellated solids (cad/gen/meshpour.py, h 0.5 mm, holes, slots, glass and lenses included, "
+             "fasteners left out; issue #85), bed tilt " + ", ".join(rep['pour_mesh_rx']) + " deg: rx "
+             f"{[v['trap_area_mm2'] for v in rep['pour_mesh_rx'].values()]}, tx {[v['trap_area_mm2'] for v in rep['pour_mesh_tx'].values()]} mm2. "
+             "With the windows bonded inside the wall (PR 106) the 2 mm recess held 27-37 mm2 whenever that window faced up at 45-60 deg; "
+             "they are now bonded on the outside",
+             "", "![mesh pour test](../figures/cad/tls2v3_pour_mesh.png)", "",
              f"- arms folded back beside the lathe thread's D110 cartridge: least gap "
              f"{min(v[0] for v in rep['cartridge_folded_back'].values())} mm",
              "- module envelope (x across, y from the beam plane, z up; mm): " + "; ".join(

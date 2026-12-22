@@ -123,3 +123,15 @@ def test_concept_tube_voxel_volume_closed_form():
     K.tube(C, "t_tube", 0.0, 100.0, 0.0, 200.0, 2.0)
     occ, lo, body = K.voxelise(C.log, ["t_tube"], [], 1.0)
     assert body / 1e3 == pytest.approx(156.8, rel=0.01)
+
+
+def test_emit_keeps_rotations_rigid():
+    # Reference: closed form. A rotation matrix is orthonormal, R^T R = I; SolidCraft refuses a
+    # placement with |R^T R - I| above 1e-9 (CLI 0.68.0 message, issue #92), which 4-decimal
+    # rounding of a 45 deg rotation broke (1.9e-5).
+    import sclib as s
+    P = s.Part("a")
+    P.box([0, 0, 0], [10, 10, 10])
+    mv = [c for c in s.emit(P, "a", s.mat(s.rotx(45))) if c["command"] == "solid.move"][0]
+    R = np.array(mv["params"]["matrix"])[:, :3]
+    assert np.abs(R.T @ R - np.eye(3)).max() < 1e-12
