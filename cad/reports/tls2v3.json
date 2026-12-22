@@ -1,0 +1,794 @@
+{
+ "note": "fit check of modelled geometry (SolidCraft exact booleans); overlaps < 1 mm3 = face contact",
+ "solid_vs_solid": [],
+ "thread_engagements": [
+  {
+   "a": "Body1",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body2",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body3",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body4",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body6",
+   "b": "tls2v3_rx_plate",
+   "designation": "M5",
+   "engagement_length_mm": 4.510000000000007
+  },
+  {
+   "a": "Body8",
+   "b": "tls2v3_rx_plate",
+   "designation": "M5",
+   "engagement_length_mm": 4.510000000000007
+  },
+  {
+   "a": "Body9",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 3.6900000000000013
+  },
+  {
+   "a": "Body10",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 3.6900000000000013
+  },
+  {
+   "a": "Body12",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.890000000000002
+  },
+  {
+   "a": "Body14",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.890000000000002
+  },
+  {
+   "a": "Body24",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.890000000000002
+  },
+  {
+   "a": "Body26",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.890000000000002
+  },
+  {
+   "a": "Body27",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.690000000000001
+  },
+  {
+   "a": "Body28",
+   "b": "tls2v3_rx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.690000000000001
+  },
+  {
+   "a": "Body16",
+   "b": "tls2v3_stop_carrier",
+   "designation": "M3",
+   "engagement_length_mm": 4.0
+  },
+  {
+   "a": "Body18",
+   "b": "tls2v3_stop_carrier",
+   "designation": "M3",
+   "engagement_length_mm": 4.0
+  },
+  {
+   "a": "Body19",
+   "b": "tls2v3_sensor_carrier",
+   "designation": "M2.5",
+   "engagement_length_mm": 4.1200458024337365
+  },
+  {
+   "a": "Body20",
+   "b": "tls2v3_sensor_carrier",
+   "designation": "M2.5",
+   "engagement_length_mm": 4.1200458024337365
+  },
+  {
+   "a": "Body21",
+   "b": "tls2v3_sensor_carrier",
+   "designation": "M2.5",
+   "engagement_length_mm": 4.1200458024337365
+  },
+  {
+   "a": "Body22",
+   "b": "tls2v3_sensor_carrier",
+   "designation": "M2.5",
+   "engagement_length_mm": 4.1200458024337365
+  },
+  {
+   "a": "Body29",
+   "b": "tls2v3_mirror_mount_rx",
+   "designation": "M3",
+   "engagement_length_mm": 2.3800000000000003
+  },
+  {
+   "a": "Body30",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body31",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body32",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body33",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 5.0000000000000036
+  },
+  {
+   "a": "Body35",
+   "b": "tls2v3_tx_plate",
+   "designation": "M5",
+   "engagement_length_mm": 4.510000000000007
+  },
+  {
+   "a": "Body37",
+   "b": "tls2v3_tx_plate",
+   "designation": "M5",
+   "engagement_length_mm": 4.510000000000007
+  },
+  {
+   "a": "Body43",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.890000000000002
+  },
+  {
+   "a": "Body45",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.890000000000002
+  },
+  {
+   "a": "Body46",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.690000000000001
+  },
+  {
+   "a": "Body47",
+   "b": "tls2v3_tx_plate",
+   "designation": "M3",
+   "engagement_length_mm": 4.690000000000001
+  },
+  {
+   "a": "Body39",
+   "b": "tls2v3_slit_carrier",
+   "designation": "M3",
+   "engagement_length_mm": 4.0
+  },
+  {
+   "a": "Body41",
+   "b": "tls2v3_slit_carrier",
+   "designation": "M3",
+   "engagement_length_mm": 4.0
+  },
+  {
+   "a": "Body48",
+   "b": "tls2v3_mirror_mount_tx",
+   "designation": "M3",
+   "engagement_length_mm": 2.3800000000000003
+  }
+ ],
+ "fasteners": {
+  "consolidation_candidates": [],
+  "potential_sku_reduction": 0,
+  "skus": [
+   {
+    "count": 2,
+    "family": "set_screw",
+    "length": 3.0,
+    "occurrences": [
+     489,
+     604
+    ],
+    "size": "M3",
+    "thread": "cosmetic"
+   },
+   {
+    "count": 4,
+    "family": "socket_head_cap_screw",
+    "length": 6.0,
+    "occurrences": [
+     425,
+     432,
+     439,
+     446
+    ],
+    "size": "M2.5",
+    "thread": "cosmetic"
+   },
+   {
+    "count": 4,
+    "family": "socket_head_cap_screw",
+    "length": 6.0,
+    "occurrences": [
+     407,
+     418,
+     550,
+     561
+    ],
+    "size": "M3",
+    "thread": "cosmetic"
+   },
+   {
+    "count": 12,
+    "family": "socket_head_cap_screw",
+    "length": 8.0,
+    "occurrences": [
+     317,
+     324,
+     331,
+     338,
+     475,
+     482,
+     496,
+     503,
+     510,
+     517,
+     590,
+     597
+    ],
+    "size": "M3",
+    "thread": "cosmetic"
+   },
+   {
+    "count": 6,
+    "family": "socket_head_cap_screw",
+    "length": 10.0,
+    "occurrences": [
+     385,
+     396,
+     457,
+     468,
+     572,
+     583
+    ],
+    "size": "M3",
+    "thread": "cosmetic"
+   },
+   {
+    "count": 2,
+    "family": "socket_head_cap_screw",
+    "length": 16.0,
+    "occurrences": [
+     367,
+     374
+    ],
+    "size": "M3",
+    "thread": "cosmetic"
+   },
+   {
+    "count": 4,
+    "family": "socket_head_cap_screw",
+    "length": 20.0,
+    "occurrences": [
+     349,
+     360,
+     528,
+     539
+    ],
+    "size": "M5",
+    "thread": "cosmetic"
+   }
+  ],
+  "total_fasteners": 34,
+  "unique_skus": 7
+ },
+ "beam_contacts_unintended": [],
+ "head_vs_lathe_rest": [],
+ "head_vs_lathe_sweep": [],
+ "near_sweep": [],
+ "sweep_beam_plane_Z": [
+  -62.0,
+  -40.0,
+  0.0,
+  2.0,
+  40.0,
+  80.0,
+  120.0,
+  160.0,
+  200.0,
+  240.0
+ ],
+ "volumes_cm3": {
+  "tls2v3_rx_tube": 109.6,
+  "tls2v3_rx_plate": 49.9,
+  "tls2v3_L2_bar": 13.5,
+  "tls2v3_stop_carrier": 8.1,
+  "tls2v3_sensor_carrier": 9.2,
+  "tls2v3_mirror_mount_rx": 4.6,
+  "tls2v3_rx_cap_front": 25.5,
+  "tls2v3_rx_cap_rear": 25.0,
+  "tls2v3_tx_tube": 78.5,
+  "tls2v3_tx_plate": 49.8,
+  "tls2v3_slit_carrier": 12.2,
+  "tls2v3_mirror_mount_tx": 4.4,
+  "tls2v3_tx_cap_front": 25.5,
+  "tls2v3_tx_cap_rear": 25.0,
+  "tls2v3_bracket_pos": 137.5,
+  "tls2v3_bracket_neg": 101.3
+ },
+ "aluminium_g": 1835.0,
+ "aluminium_g_without_brackets": 1190.0,
+ "made_parts": [
+  "tls2v3_rx_tube",
+  "tls2v3_rx_plate",
+  "tls2v3_L2_bar",
+  "tls2v3_stop_carrier",
+  "tls2v3_sensor_carrier",
+  "tls2v3_mirror_mount_rx",
+  "tls2v3_rx_cap_front",
+  "tls2v3_rx_cap_rear",
+  "tls2v3_tx_tube",
+  "tls2v3_tx_plate",
+  "tls2v3_slit_carrier",
+  "tls2v3_mirror_mount_tx",
+  "tls2v3_tx_cap_front",
+  "tls2v3_tx_cap_rear",
+  "tls2v3_bracket_pos",
+  "tls2v3_bracket_neg"
+ ],
+ "hardware": {
+  "socket_head_cap_screw M3 x 8": 12,
+  "washer M5": 4,
+  "socket_head_cap_screw M5 x 20": 4,
+  "socket_head_cap_screw M3 x 16": 2,
+  "washer_large_gost M3": 10,
+  "socket_head_cap_screw M3 x 10": 6,
+  "socket_head_cap_screw M3 x 6": 4,
+  "socket_head_cap_screw M2.5 x 6": 4,
+  "set_screw M3 x 3": 2,
+  "M3 A2 threaded rod": 8,
+  "M3 domed nut": 16
+ },
+ "machinability": {
+  "tls2v3_rx_tube": {
+   "total": 12,
+   "by_kind": {
+    "small_internal_radius (warning)": 4,
+    "high_ld_ratio (warning)": 4,
+    "no_matching_tool (error)": 4
+   }
+  },
+  "tls2v3_rx_plate": {
+   "total": 18,
+   "by_kind": {
+    "small_internal_radius (warning)": 12,
+    "thin_wall (warning)": 6
+   }
+  },
+  "tls2v3_L2_bar": {
+   "total": 12,
+   "by_kind": {
+    "small_internal_radius (warning)": 12
+   }
+  },
+  "tls2v3_stop_carrier": {
+   "total": 0,
+   "by_kind": {}
+  },
+  "tls2v3_sensor_carrier": {
+   "total": 4,
+   "by_kind": {
+    "thin_wall (warning)": 4
+   }
+  },
+  "tls2v3_mirror_mount_rx": {
+   "total": 0,
+   "by_kind": {}
+  },
+  "tls2v3_tx_tube": {
+   "total": 12,
+   "by_kind": {
+    "small_internal_radius (warning)": 4,
+    "high_ld_ratio (warning)": 4,
+    "no_matching_tool (error)": 4
+   }
+  },
+  "tls2v3_tx_plate": {
+   "total": 9,
+   "by_kind": {
+    "small_internal_radius (warning)": 4,
+    "thin_wall (warning)": 5
+   }
+  },
+  "tls2v3_slit_carrier": {
+   "total": 0,
+   "by_kind": {}
+  },
+  "tls2v3_mirror_mount_tx": {
+   "total": 0,
+   "by_kind": {}
+  }
+ },
+ "stock": {
+  "parts": [
+   {
+    "part": "rx tube 80x80x2 x 180",
+    "kg": 0.303,
+    "eur": 3.64
+   },
+   {
+    "part": "rx plate 7 x 76 x 180",
+    "kg": 0.259,
+    "eur": 3.1
+   },
+   {
+    "part": "rx 2 caps 4 x 80 x 80",
+    "kg": 0.138,
+    "eur": 1.66
+   },
+   {
+    "part": "tx tube 80x80x2 x 130",
+    "kg": 0.219,
+    "eur": 2.63
+   },
+   {
+    "part": "tx plate 7 x 76 x 130",
+    "kg": 0.187,
+    "eur": 2.24
+   },
+   {
+    "part": "tx 2 caps 4 x 80 x 80",
+    "kg": 0.138,
+    "eur": 1.66
+   },
+   {
+    "part": "angle 60x60x4, 28 + 41 mm",
+    "kg": 0.086,
+    "eur": 1.04
+   },
+   {
+    "part": "angle 50x50x3, 2 x 25 mm",
+    "kg": 0.039,
+    "eur": 0.47
+   },
+   {
+    "part": "angle 50x50x4, 28 mm",
+    "kg": 0.029,
+    "eur": 0.35
+   },
+   {
+    "part": "flat bar 24 x 12 x 38",
+    "kg": 0.03,
+    "eur": 0.35
+   }
+  ],
+  "kg_without_brackets": 1.43,
+  "eur_without_brackets": 17.1,
+  "brackets_eur": 53.4,
+  "note": "EUR 12/kg (assumption, not a quote) for tube, plate, angle and bar alike; brackets: the v2.7 stock (EUR 22.9 + 30.5); machining not included",
+  "eur": 70.0
+ },
+ "pour_rx": {
+  "0": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  },
+  "30": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  },
+  "45": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  },
+  "60": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  }
+ },
+ "pour_tx": {
+  "0": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  },
+  "30": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  },
+  "45": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  },
+  "60": {
+   "trap_area_mm2": 0.0,
+   "trap_depth_max_mm": 0.0
+  }
+ },
+ "envelope": {
+  "rx": {
+   "x": [
+    66.2,
+    146.2
+   ],
+   "y": [
+    -20.8,
+    169.2
+   ],
+   "z": [
+    -16.8,
+    63.2
+   ]
+  },
+  "tx": {
+   "x": [
+    -146.8,
+    -66.8
+   ],
+   "y": [
+    -20.8,
+    119.2
+   ],
+   "z": [
+    -16.8,
+    63.2
+   ]
+  }
+ },
+ "envelope_folded_back": {
+  "rx": {
+   "x": [
+    66.2,
+    146.2
+   ],
+   "y": [
+    -169.2,
+    20.8
+   ],
+   "z": [
+    -16.8,
+    63.2
+   ]
+  },
+  "tx": {
+   "x": [
+    -146.8,
+    -66.8
+   ],
+   "y": [
+    -119.2,
+    20.8
+   ],
+   "z": [
+    -16.8,
+    63.2
+   ]
+  }
+ },
+ "cartridge_folded_back": {
+  "-8": [
+   10.61,
+   "belt guard"
+  ],
+  "0": [
+   11.5,
+   "cartridge D110"
+  ],
+  "30": [
+   11.5,
+   "cartridge D110"
+  ],
+  "62": [
+   11.5,
+   "cartridge D110"
+  ],
+  "84": [
+   11.5,
+   "cartridge D110"
+  ]
+ },
+ "fe": {
+  "h_mm": 2.0,
+  "voxels": 44112,
+  "dropped_voxels": 3200,
+  "structure_kg": 0.953,
+  "modes_hz": [
+   157.6,
+   203.0,
+   255.7
+  ],
+  "load": {
+   "x": {
+    "dX_max_um": 3.7054,
+    "dD_max_um": 0.3113,
+    "dX_um": [
+     3.2234,
+     3.3151,
+     3.3941,
+     3.4621,
+     3.5202,
+     3.5694,
+     3.6103,
+     3.6436,
+     3.6695,
+     3.6884,
+     3.7004,
+     3.7054,
+     3.7035,
+     3.6944,
+     3.6778,
+     3.6534,
+     3.6206,
+     3.5786,
+     3.5265,
+     3.4632,
+     3.387,
+     3.296,
+     3.1875
+    ],
+    "field_mm": [
+     -5.65,
+     -3.0,
+     -0.35,
+     2.3,
+     4.95,
+     7.6,
+     10.25,
+     12.9,
+     15.55,
+     18.2,
+     20.85,
+     23.5,
+     26.15,
+     28.8,
+     31.45,
+     34.1,
+     36.75,
+     39.4,
+     42.05,
+     44.7,
+     47.35,
+     50.0,
+     52.65
+    ]
+   },
+   "y": {
+    "dX_max_um": 2.4011,
+    "dD_max_um": 0.0096,
+    "dX_um": [
+     2.3843,
+     2.3883,
+     2.3916,
+     2.3942,
+     2.3964,
+     2.3981,
+     2.3993,
+     2.4003,
+     2.4008,
+     2.4011,
+     2.4011,
+     2.4009,
+     2.4004,
+     2.3996,
+     2.3987,
+     2.3976,
+     2.3963,
+     2.3949,
+     2.3934,
+     2.3918,
+     2.3902,
+     2.3886,
+     2.3873
+    ],
+    "field_mm": [
+     -5.65,
+     -3.0,
+     -0.35,
+     2.3,
+     4.95,
+     7.6,
+     10.25,
+     12.9,
+     15.55,
+     18.2,
+     20.85,
+     23.5,
+     26.15,
+     28.8,
+     31.45,
+     34.1,
+     36.75,
+     39.4,
+     42.05,
+     44.7,
+     47.35,
+     50.0,
+     52.65
+    ]
+   },
+   "z": {
+    "dX_max_um": 1.2019,
+    "dD_max_um": 0.0675,
+    "dX_um": [
+     -1.0912,
+     -1.1148,
+     -1.1344,
+     -1.1508,
+     -1.1644,
+     -1.1756,
+     -1.1845,
+     -1.1915,
+     -1.1966,
+     -1.2,
+     -1.2017,
+     -1.2019,
+     -1.2006,
+     -1.1979,
+     -1.1936,
+     -1.1877,
+     -1.1803,
+     -1.1713,
+     -1.1605,
+     -1.1478,
+     -1.133,
+     -1.1159,
+     -1.096
+    ],
+    "field_mm": [
+     -5.65,
+     -3.0,
+     -0.35,
+     2.3,
+     4.95,
+     7.6,
+     10.25,
+     12.9,
+     15.55,
+     18.2,
+     20.85,
+     23.5,
+     26.15,
+     28.8,
+     31.45,
+     34.1,
+     36.75,
+     39.4,
+     42.05,
+     44.7,
+     47.35,
+     50.0,
+     52.65
+    ]
+   }
+  }
+ }
+}
