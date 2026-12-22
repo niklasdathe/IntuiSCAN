@@ -24,7 +24,7 @@ Conventions:
 
 | Function | Chosen part | Price incl. VAT | Link | Conf. |
 |---|---|---|---|---|
-| Line sensor | Toshiba TCD1304DG, DigiKey | 48.56 | [DigiKey](https://www.digikey.de/en/products/detail/toshiba-semiconductor-and-storage/TCD1304DG-8Z-K/16572684) | verified price; **0 in stock, 50 due 29-Dec-2026, lead time 26 wk** |
+| Line sensor | Toshiba **TCD1304DG(8Z,K)**, DigiKey (the older code (8Z,AW) is discontinued) | 48.56 | [DigiKey](https://www.digikey.de/en/products/detail/toshiba-semiconductor-and-storage/TCD1304DG-8Z-K/16572684) | verified price; **0 in stock, 50 due 29-Dec-2026, lead time 26 wk** |
 | Readout | WeAct STM32F401 "black pill" + E. Rossel TCD1304 firmware and breakout (FreeBSD licence) | ~6 + ~2 PCB + ~6 parts | [project](https://hackaday.io/project/9829-linear-ccd-module), [firmware](https://tcd1304.wordpress.com/the-firmware/) | uncertain (prices) |
 | LED | Luminus SST-10-G on starboard, 527 nm typ, FWHM 33 nm typ, 1 mm² | 14.49 | [DigiKey](https://www.digikey.at/en/products/detail/new-energy/LST1-01G01-GRN1-00/7926555) | verified |
 | LED driver | own linear constant-current sink with strobe input (design.md) | ~8 | — | uncertain |
@@ -156,7 +156,7 @@ Of the bench increment (611 EUR), 430 EUR is calibration (pins, block, DAkkS
 certificates). With standard (non-accredited) certificates instead of DAkkS the bench
 total drops by about 150 EUR to ~935 EUR.
 
-Supply risks: TCD1304DG out of stock at DigiKey until 29-Dec-2026 (26-week factory lead
+Supply risks: TCD1304DG(8Z,K) out of stock at DigiKey until 29-Dec-2026 (26-week factory lead
 time behind it; China eBay units of unknown origin as fallback); Edmund #45-245 Ø50 f75
 shows "Contact Us"; bare SST-10-G emitter discontinued at DigiKey; Hoffmann B2B only;
 Edmund/JLCPCB/Soldered/BerryBase shipping rates not published on the pages read.
