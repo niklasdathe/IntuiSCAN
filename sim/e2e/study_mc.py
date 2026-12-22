@@ -11,6 +11,7 @@ conversion gain, LED/opal, falloff, stray light, PRNU pattern):
     edges), std of independent unaveraged diameter readings;
   * improvement C = B + centre temperature coefficient from a 2-K step on the datum pin
     (proposed runtime feature, applied here in post-processing of Rust edges).
+Results go to mc.json for TLS-1 and mc_<parameter set>.json for any other set.
 Variance components: build-to-build (spread of t = 0 errors), within-build drift
 (t = 60 min minus t = 0), frame noise (stationary std).  Predictions only.
 """
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing as mp
 import shutil
 import time
 from pathlib import Path
@@ -30,7 +32,8 @@ from . import pipeline as PL
 from . import scenes as S
 from .figstyle import C, OUT, TEXT2, plt, save
 
-ROOT = Path("/tmp/e2e/mc")
+TAG = "mc" if P.PARAMS_PATH.stem == "tls1" else f"mc_{P.PARAMS_PATH.stem}"
+ROOT = Path("/tmp/e2e") / TAG
 DENSE = tuple(sorted(K.CAL_D + (1.6, 2.5, 4.0, 7.0, 13.0, 19.0, 30.0, 45.0, 66.0, 96.0)))
 TESTS = (2.0, 8.0, 12.7, 35.5, 50.0, 75.0)
 TIMES_MIN = (0.0, 30.0, 60.0)
@@ -141,28 +144,34 @@ def summarise(builds):
     return s
 
 
+def _job(a):
+    p, seed, quick = a
+    return one_build(p, seed, quick, np.random.default_rng(5000 + seed))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--n", type=int, default=None)
+    ap.add_argument("--jobs", type=int, default=1, help="builds computed side by side")
     ap.add_argument("--plot-only", action="store_true")
     a = ap.parse_args(argv)
     p = P.load()
     n = a.n or (5 if a.quick else 30)
     if a.plot_only:
-        d = json.loads((OUT / "mc.json").read_text())
+        d = json.loads((OUT / f"{TAG}.json").read_text())
         return plot(d["builds"], d["summary"], len(d["builds"]))
     builds = []
-    for seed in range(1, n + 1):
-        rng = np.random.default_rng(5000 + seed)
-        builds.append(one_build(p, seed, a.quick, rng))
-        print(f"[mc] build {seed} done ({builds[-1]['runtime_s']:.0f} s)", flush=True)
-        (OUT / "mc.json").write_text(json.dumps({"backend": PL._backend(), "builds": builds,
-                                                 "summary": summarise(builds)}, indent=1, default=float))
+    with mp.get_context("fork").Pool(a.jobs) as pool:
+        for b in pool.imap(_job, [(p, seed, a.quick) for seed in range(1, n + 1)]):
+            builds.append(b)
+            print(f"[mc] build {b['seed']} done ({b['runtime_s']:.0f} s)", flush=True)
+            (OUT / f"{TAG}.json").write_text(json.dumps({"backend": PL._backend(), "builds": builds,
+                                                         "summary": summarise(builds)}, indent=1, default=float))
     summ = summarise(builds)
-    (OUT / "mc.json").write_text(json.dumps({"backend": PL._backend(), "builds": builds, "summary": summ,
-                                             "tests": TESTS, "times_min": TIMES_MIN, "cal_A": K.CAL_D,
-                                             "cal_B": DENSE}, indent=1, default=float))
+    (OUT / f"{TAG}.json").write_text(json.dumps({"backend": PL._backend(), "builds": builds, "summary": summ,
+                                                 "tests": TESTS, "times_min": TIMES_MIN, "cal_A": K.CAL_D,
+                                                 "cal_B": DENSE}, indent=1, default=float))
     plot(builds, summ, n)
 
 
@@ -186,7 +195,8 @@ def plot(builds, summ, n):
     ax[1].axhline(3, color=TEXT2, ls="--", lw=0.8)
     ax[1].set_xticks(x, labs)
     ax[1].set(title="error components (µm)", ylabel="µm")
-    ax[1].legend(fontsize=6)
+    ax[1].set_ylim(0, 1.35 * ax[1].get_ylim()[1])  # room for the legend
+    ax[1].legend(fontsize=6, loc="upper right")
     av = [b["averaging_B_tpl_D20"] for b in builds if "averaging_B_tpl_D20" in b]
     Ns = [1, 2, 5, 10, 25, 50]
     med = [np.median([v[str(N)] for v in av]) for N in Ns]
@@ -196,7 +206,7 @@ def plot(builds, summ, n):
     ax[2].set(title="averaged repeatability vs latency (B_tpl, D 20)", xlabel="latency (ms at 125 Hz)",
               ylabel="std of D (µm)")
     ax[2].legend(fontsize=6)
-    save(fig, "mc.png")
+    save(fig, f"{TAG}.png")
 
 
 if __name__ == "__main__":
