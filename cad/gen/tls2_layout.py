@@ -9,7 +9,8 @@ f80 K9 PCX, 18 mm vertex gap; object to sensor 274 mm. The configuration is
 `studies/short_path.CANDIDATES[PROPOSED]` built by `studies/compact.make_cfg`, which places
 the stop and sensor with `designs.compute_nominal` (minimax telecentric stop, best-focus
 sensor). The transmitter (2 x biconvex D75 f200, 1 mm gap) source distance is
-matched to this receiver by `studies/compact.transmitter_metrics`.
+matched to this receiver by `studies/compact.transmitter_metrics`; the slit size is the one in
+params/tls2.yaml.
 
 Positions are along the unfolded optical path Y (mm), object plane Y = 0. The CAD reads the
 JSON, so the build does not need the ray tracer. Every value here is a prediction of the
@@ -40,6 +41,7 @@ def trace():
     from sim.optics.studies import short_path as sp
 
     cad = yaml.safe_load(open(os.path.join(ROOT, "cad", "gen", "cad_params.yaml")))["tls2"]
+    par = yaml.safe_load(open(os.path.join(ROOT, "params", "tls2.yaml")))
     spec = sp.CANDIDATES[sp.PROPOSED]
     c = cp.make_cfg(spec)
     S = dz.TracedReceiver(None, cfg=c)
@@ -63,7 +65,9 @@ def trace():
         L2=dict(element_focal_mm=2 * c["L2"]["f"], vertex_gap_mm=c["L2"]["pair_gap"],
                 center_thickness_mm=c["L2"]["tc"]),
         receiver=rx, collimator=tx, source_y=-txr["source_to_object_mm"],
-        source_aperture_x_mm=txr["source_aperture_x_mm"], tx_mismatch_mrad=txr["mismatch_mrad"],
+        # the slit is a choice, made in the parameter set (issue #129); the trace says what it needs
+        source_aperture_x_mm=_v(par["source"]["aperture_x_mm"]), source_aperture_z_mm=_v(par["source"]["aperture_z_mm"]),
+        slit_needed_mm=[txr["slit_needed_x_mm"], txr["slit_needed_z_mm"]], tx_mismatch_mrad=txr["mismatch_mrad"],
         X_axis=c["X_axis"], NA=c["NA"], stop_mm=c["stop_x"],
         metrics={k: (float(v) if not isinstance(v, list) else [float(x) for x in v]) for k, v in met.items()},
     )

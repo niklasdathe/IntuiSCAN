@@ -74,9 +74,9 @@
     278.194701726
    ],
    "sensor_y": 303.112668117,
-   "source_y": -178.151033905,
-   "unfolded_source_to_sensor_mm": 481.263702022,
-   "tx_mismatch_mrad": 2.754265973
+   "source_y": -178.767572408,
+   "unfolded_source_to_sensor_mm": 481.880240525,
+   "tx_mismatch_mrad": 6.854417324
   },
   "2e: L1 f200 + f150 gap 14, L2 2 x f80 gap 18": {
    "L1_vertex_y": 78.389919885,
@@ -90,9 +90,9 @@
     245.747158503
    ],
    "sensor_y": 274.335145802,
-   "source_y": -178.068768295,
-   "unfolded_source_to_sensor_mm": 452.403914097,
-   "tx_mismatch_mrad": 2.236340057
+   "source_y": -178.848446322,
+   "unfolded_source_to_sensor_mm": 453.183592124,
+   "tx_mismatch_mrad": 7.374806737
   },
   "2f: L1 2 x f150 gap 20, L2 2 x f80 gap 2": {
    "L1_vertex_y": 66.739983197,
@@ -106,9 +106,9 @@
     217.98368645
    ],
    "sensor_y": 250.09110901,
-   "source_y": -177.809831874,
-   "unfolded_source_to_sensor_mm": 427.900940884,
-   "tx_mismatch_mrad": 0.74822108
+   "source_y": -179.09996253,
+   "unfolded_source_to_sensor_mm": 429.19107154,
+   "tx_mismatch_mrad": 8.907880498
   }
  },
  "calibration_set_B": {

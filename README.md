@@ -17,7 +17,7 @@ Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views s
 ## Build design: TLS-2e (adopted 2026-12-21)
 
 The owner adopted TLS-2 as the scanner to build, in the 274 mm layout "2e" of
-`docs/optics/short-path.md`. Its numbers are in **`params/tls2.yaml` (v1.0.0), the one
+`docs/optics/short-path.md`. Its numbers are in **`params/tls2.yaml` (v1.1.0), the one
 parameter set from now on**; `params/tls1.yaml` stays as the TLS-1 record and the TLS-1
 studies load it explicitly.
 
@@ -25,7 +25,7 @@ studies load it explicitly.
 |---|---|
 | L1 | K9 PCX Ø75 f200 + Ø75 f150, 14 mm gap (EFL 90.4) |
 | L2 | 2 × K9 PCX Ø40 f80, facing, 18 mm gap (EFL 44.8) |
-| Collimator | 2 × glass biconvex Ø75 f200 (EFL 101.8), source slit 2.43 mm |
+| Collimator | 2 × glass biconvex Ø75 f200 (EFL 101.8), source slit 3.10 × 1.60 mm |
 | Magnification / distortion | −0.496 / 0.23 % |
 | Object → sensor (unfolded) | 274 mm |
 | Field | X −5.75 … 52.75 mm (required −4 … 51: 92 % of 60 cheap-K9 builds with nominal spacers) |

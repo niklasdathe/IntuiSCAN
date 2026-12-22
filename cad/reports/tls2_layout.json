@@ -85,9 +85,14 @@
    "y": -88.0
   }
  ],
- "source_y": -178.06876829468226,
- "source_aperture_x_mm": 2.607268011354463,
- "tx_mismatch_mrad": 2.236340056772314,
+ "source_y": -178.8484463219612,
+ "source_aperture_x_mm": 3.1,
+ "source_aperture_z_mm": 1.6,
+ "slit_needed_mm": [
+  2.149949765399967,
+  0.6732874763217377
+ ],
+ "tx_mismatch_mrad": 7.374806737138308,
  "X_axis": 23.5,
  "NA": 0.003,
  "stop_mm": 0.6,

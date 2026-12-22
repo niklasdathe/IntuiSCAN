@@ -118,27 +118,63 @@ def nominal_metrics(c):
                 thermal_scale_ppm_per_K=float((dX[1] - dX[0]) / 50.0 * 1e6))
 
 
+SLIT_DECENTRE_MM = 0.45      # stop stays fully lit for a slit this far off centre [assumed, as TLS-1 in X]
+
+
+def tx_config(c, kind, f, tc, ax=50.0, az=50.0):
+    """Transmitter configuration for receiver `c`; the default source aperture never clips."""
+    t = copy.deepcopy(txm.TX_DESIGN)
+    t["X_axis"], t["lam_um"] = c["X_axis"], c["lam_um"]
+    t["collimator"].update(kind=kind, f=f, tc=tc, y=70.0, pair_gap=1.0)
+    t["source"].update(ax=ax, az=az)
+    return t
+
+
+def stop_rays(S, X, n=9):
+    """Object points and forward directions of the rays through an n x n grid that covers
+    the receiver stop up to its rim, for each X (shape: len(X) * n^2 rays)."""
+    hx, hz = S.stop_half
+    g = np.linspace(-1, 1, n)
+    grid = np.array([(a * hx, b * hz) for a in g for b in g])
+    D, P0 = S.rays_through_stop(np.stack([X, 0 * X, 0 * X], 1), grid)
+    return P0, D.reshape(-1, 3)
+
+
+def slit_need(T, rays, nx):
+    """Half-size (mm) in X and Z of the source that lights the whole stop, per object point:
+    the receiver's own rays are followed back through the collimator to the source plane."""
+    q, _, alive = T.source_hit(*rays)
+    q = np.where(alive[:, None], np.abs(q), np.nan)
+    return np.nanmax(q[:, 0].reshape(nx, -1), 1), np.nanmax(q[:, 1].reshape(nx, -1), 1)
+
+
 def transmitter_metrics(c, kind, f, tc):
-    """Collimator choice vs the receiver: max |beam angle + receiver chief angle| over the
-    field (mirror-symmetric convention of transmitter_study) and the source size needed."""
+    """Collimator choice vs the receiver: source distance that needs the shortest slit, the
+    max |beam angle - receiver chief angle| there, and the slit size.
+
+    Light passes the object point in one direction, so the beam angle has to equal the chief
+    angle, with the same sign. Until issue #129 this function minimised their *sum*, which
+    is zero for a mirrored pair of identical lenses although such a pair misses by twice the
+    chief angle (docs/optics/design.md sec. 5)."""
     from scipy.optimize import minimize_scalar
     S = dz.TracedReceiver(None, cfg=c)
     X = np.linspace(REQUIRED_FIELD[0], REQUIRED_FIELD[1], 31)
     th = S.map(X, 0 * X, transmission=False)["chief_angle_rad"]
-    t = copy.deepcopy(txm.TX_DESIGN)
-    t["X_axis"], t["lam_um"] = c["X_axis"], c["lam_um"]
-    t["collimator"].update(kind=kind, f=f, tc=tc, y=70.0, pair_gap=1.0)
+    t = tx_config(c, kind, f, tc)
+    rays = stop_rays(S, X)
 
     def fn(s):
-        a, _ = txm.Transmitter(t, source_shift=s).beam_slope(X)
-        return np.max(np.abs(a + th))
+        return np.max(slit_need(txm.Transmitter(t, source_shift=s), rays, len(X))[0])
     r = minimize_scalar(fn, bounds=(-15, 15), method="bounded")
     T = txm.Transmitter(t, source_shift=r.x)
+    need = slit_need(T, rays, len(X))
+    a, _ = T.beam_slope(X)
     src_dist = float(np.linalg.norm(T.sys.surfaces[-1].origin - np.array([c["X_axis"], 0, 0])))
-    sigma = 3.6
-    ax = 2 * (sigma * c["NA"] + r.fun) * f       # baseline sigma 3.6 plus the mismatch
-    return dict(kind=kind, f=f, mismatch_mrad=float(r.fun * 1e3), source_to_object_mm=src_dist,
-                source_aperture_x_mm=float(ax))
+    return dict(kind=kind, f=f, mismatch_mrad=float(np.max(np.abs(a - th)) * 1e3),
+                source_to_object_mm=src_dist, source_shift_mm=float(r.x),
+                slit_needed_x_mm=float(2 * need[0].max()), slit_needed_z_mm=float(2 * need[1].max()),
+                source_aperture_x_mm=float(2 * (need[0].max() + SLIT_DECENTRE_MM)),
+                source_aperture_z_mm=float(2 * (need[1].max() + SLIT_DECENTRE_MM)))
 
 
 def mc(c, cal_refs, n, tol="cheap_k9", seed0=0):

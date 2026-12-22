@@ -73,17 +73,31 @@ for the chosen one):
 
 With a bi-telecentric receiver the collimator only has to fill the 0.6 mm stop; its
 aberrations become a brightness change, not an edge shift. The study traces four choices
-against the 2a receiver (max |beam angle − receiver chief angle| over the field):
+against the 2d receiver. *Mismatch* is the largest difference between the beam and the
+receiver's chief ray over the field, *slit needed* the shortest slit that lights the whole
+stop at every X of −4 … 51 mm:
 
-| Collimator | Mismatch | Source → object | Source slit X |
+| Collimator | Mismatch | Source → object | Slit needed, X × Z |
 |---|---|---|---|
-| 1 × PCX f150 (TLS-1) | 0.16 mrad | 219 mm | 3.3 mm |
-| **2 × biconvex f200 (pair)** | 2.75 mrad | 178 mm | 2.7 mm |
-| 1 × PCX f100 | 5.9 mrad | 167 mm | 3.3 mm |
-| 1 × biconvex f100 | 8.1 mrad | 169 mm | 3.8 mm |
+| 1 × PCX f150 (TLS-1) | 4.2 mrad | 220 mm | 1.97 × 0.86 mm |
+| **2 × biconvex f200 (pair)** | 6.9 mrad | 179 mm | 1.96 × 0.59 mm |
+| 1 × PCX f100 | 13.4 mrad | 168 mm | 2.21 × 0.57 mm |
+| 1 × biconvex f100 | 13.9 mrad | 170 mm | 2.79 × 0.58 mm |
 
-The biconvex pair keeps the TLS-1 fill ratio (σ = 3.6) with a 2.7 mm slit and is 40 mm
-shorter. It is the €31 part of the optics.
+The biconvex pair is 40 mm shorter than TLS-1's lens. It is the €31 part of the optics.
+
+*Correction 2026-12-22 (issue #129):* this table said 2.75 mrad for the pair. The study had
+the sign of the receiver's chief angle wrong. The collimator sits mirrored to the receiver, so the
+two angles add up instead of cancelling.
+
+**Slit of the adopted 2e: 3.10 × 1.60 mm** (radial × along the spindle, issues #129, #149).
+Behind the 2e receiver the pair misses by 7.4 mrad and needs 2.15 × 0.67 mm. The rest is
+0.45 mm on every side for a slit that is off centre: ±0.45 mm is what a fold mirror 2.2 mrad
+(0.13°) off gives. The slits before had almost no margin in X (0.03 mm for 2.43 mm in the
+parameters, 0.12 mm for 2.61 mm in the CAD) and far more than needed along the spindle,
+which only blurred shoulders: at radius 50 the penumbra drops from 0.83 to 0.56 mm.
+
+![Light on the stop](../figures/optics/source_slit.png)
 
 ## 4. Packaging (easier to make)
 
