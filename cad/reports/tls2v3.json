@@ -24,8 +24,8 @@
   240.0
  ],
  "volumes_cm3": {
-  "tls2v3_rx_tube": 111.3,
-  "tls2v3_rx_plate": 51.9,
+  "tls2v3_rx_tube": 111.1,
+  "tls2v3_rx_plate": 51.8,
   "tls2v3_L2_bar": 13.5,
   "tls2v3_stop_carrier": 8.1,
   "tls2v3_sensor_carrier": 9.0,
@@ -41,8 +41,8 @@
   "tls2v3_bracket_pos": 137.5,
   "tls2v3_bracket_neg": 101.3
  },
- "aluminium_g": 1845.0,
- "aluminium_g_without_brackets": 1200.0,
+ "aluminium_g": 1844.0,
+ "aluminium_g_without_brackets": 1199.0,
  "made_parts": [
   "tls2v3_rx_tube",
   "tls2v3_rx_plate",
@@ -119,14 +119,14 @@
  "stock": {
   "parts": [
    {
-    "part": "rx tube 80x80x2 x 183",
-    "kg": 0.308,
-    "eur": 3.7
+    "part": "rx tube 80x80x2 x 182",
+    "kg": 0.307,
+    "eur": 3.69
    },
    {
-    "part": "rx plate 7 x 76 x 183",
-    "kg": 0.263,
-    "eur": 3.15
+    "part": "rx plate 7 x 76 x 182",
+    "kg": 0.262,
+    "eur": 3.14
    },
    {
     "part": "rx 2 caps 4 x 80 x 80",
@@ -279,7 +279,7 @@
    ],
    "y": [
     -20.8,
-    172.2
+    171.2
    ],
    "z": [
     -16.8,
@@ -308,7 +308,7 @@
     148.2
    ],
    "y": [
-    -172.2,
+    -171.2,
     20.8
    ],
    "z": [
@@ -333,7 +333,7 @@
  },
  "cartridge_folded_back": {
   "-8": [
-   9.41,
+   10.52,
    "belt guard"
   ],
   "0": [

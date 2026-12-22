@@ -37,7 +37,7 @@ def ccd_symbol():
     for n in range(1, 23):
         left = n <= 11
         i = n - 1 if left else 22 - n
-        pins.append(["pin", typ.get(n, "no_connect"), "line",
+        pins.append(["pin", typ.get(n, "passive"), "line",
                      ["at", "-12.7" if left else "12.7", f"{12.7 - 2.54 * i:g}", "0" if left else "180"], ["length", "2.54"],
                      ["name", Q(names.get(n, "NC")), font()], ["number", Q(n), font()]])
     prop = lambda k, v, y, hide=False: ["property", Q(k), Q(v), ["at", "0", str(y), "0"], *([["hide", "yes"]] if hide else []), font()]
@@ -83,15 +83,16 @@ def ccd_footprint():
 
 
 def hole_footprint():
-    d = f"{D.HOLE_D:g}"
+    d, dz, r = f"{D.HOLE_D:g}", f"{D.HOLE_D + D.HOLE_SLOT:g}", 2.35
+    c = D.HOLE_SLOT / 2 + r
     return ["footprint", Q("MountingHole_M2.5"), ["version", "20241229"], ["generator", Q("intuiscan")], ["layer", Q("F.Cu")],
-            ["descr", Q("M2.5 clearance hole 2.9 mm (ISO 273 medium), copper clear of the 4.5 mm screw head")],
+            ["descr", Q("M2.5 clearance slot 2.9 mm wide (ISO 273 medium), copper clear of the 4.5 mm screw head")],
             ["property", Q("Reference"), Q("REF**"), ["at", "0", "0", "0"], ["layer", Q("F.Fab")], ["hide", "yes"], ["uuid", uid("hr")], font(1)],
             ["property", Q("Value"), Q("M2.5"), ["at", "0", "0", "0"], ["layer", Q("F.Fab")], ["hide", "yes"], ["uuid", uid("hv")], font(1)],
             ["attr", "board_only", "exclude_from_pos_files", "exclude_from_bom"],
-            ["fp_circle", ["center", "0", "0"], ["end", "2.35", "0"], ["stroke", ["width", "0.05"], ["type", "solid"]], ["fill", "no"],
+            ["fp_rect", ["start", f"{-r:g}", f"{-c:g}"], ["end", f"{r:g}", f"{c:g}"], ["stroke", ["width", "0.05"], ["type", "solid"]], ["fill", "no"],
              ["layer", Q("F.CrtYd")], ["uuid", uid("hc")]],
-            ["pad", Q(""), "np_thru_hole", "circle", ["at", "0", "0"], ["size", d, d], ["drill", d],
+            ["pad", Q(""), "np_thru_hole", "oval", ["at", "0", "0"], ["size", d, dz], ["drill", "oval", d, dz],
              ["layers", Q("*.Cu"), Q("*.Mask")], ["clearance", "0.85"], ["uuid", uid("hp")]]]
 
 
@@ -123,9 +124,9 @@ def models():
         for n in range(11):
             y = (5 - n) * D.CCD_PITCH
             ccd.append((x - 0.25, x + 0.25, y - 0.25, y + 0.25, -D.BOARD_T - D.TAIL, 0.0, (0.8, 0.7, 0.3), 0))
-    ccd += [(-w / 2, w / 2, -h / 2, h / 2, z, z + t - 0.7, (0.28, 0.25, 0.24), 0),
-            (-w / 2 + 0.4, w / 2 - 0.4, -h / 2 + 2, h / 2 - 2, z + t - 0.7, z + t, (0.55, 0.65, 0.7), 0.35),
-            (-0.6, 0.6, -15.5, 15.5, z + t - 0.72, z + t - 0.69, (0.75, 0.6, 0.85), 0)]
+    ccd += [(-w / 2, w / 2, -h / 2, h / 2, z, z + t - D.CCD_GLASS, (0.28, 0.25, 0.24), 0),
+            (-w / 2 + 0.4, w / 2 - 0.4, -h / 2 + 2, h / 2 - 2, z + t - D.CCD_GLASS, z + t, (0.55, 0.65, 0.7), 0.35),
+            (-0.6, 0.6, -14.6, 14.6, z + t - 0.72, z + t - 0.69, (0.75, 0.6, 0.85), 0)]
     trim = [(-2.4, 2.4, -1.75, 1.75, 0.0, 3.7, (0.1, 0.25, 0.6), 0), (0.7, 1.9, 0.3, 1.5, 3.7, 3.95, (0.8, 0.7, 0.3), 0)]
     return {"TCD1304DG_sockets": ccd, "Trimmer_3224W": trim}
 
@@ -264,8 +265,7 @@ def build(symdir):
                 net = p["nets"].get(n)
                 if net is None:
                     assert n in D.NC.get(ref, []), (ref, n)
-                    if ref != "U1":
-                        doc.append(["no_connect", ["at", f"{x:.6g}", f"{y:.6g}"], ["uuid", uid("nc", ref, n)]])
+                    doc.append(["no_connect", ["at", f"{x:.6g}", f"{y:.6g}"], ["uuid", uid("nc", ref, n)]])
                     continue
                 e = (x + dx * G, y + dy * G)
                 wire((x, y), e)

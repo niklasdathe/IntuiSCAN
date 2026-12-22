@@ -39,7 +39,7 @@ def pads(pcb):
             dr = sx.find(p, "drill")
             net = sx.find(p, "net")
             if p[2] == "np_thru_hole":
-                holes.append((x, -y, float(dr[0][1])))
+                holes.append((x, -y, [float(v) for v in dr[0][2:]]))
             else:
                 out[(ref, str(p[1]))] = (x, -y, str(net[0][-1]).lstrip("/") if net else "", float(dr[0][1]) if dr else 0.0)
     return out, holes
@@ -116,6 +116,8 @@ def test_ccd_footprint_is_the_package_code(pcb):
     assert c[1][1] - c[11][1] == pytest.approx(25.4)
     assert c[1][0] < c[22][0]                            # pin 1 at the top left seen from the glass
     assert [c[n][2] for n in (1, 2, 3, 4, 5, 21, 22)] == ["+4V0", "+4V0", "ICG", "FM", "SH", "OS", "GND"]
+    # Reference: typical drive circuit, TCD1304DG datasheet page 11: the NC pins 6..20 go to ground
+    assert {c[n][2] for n in range(6, 21)} == {"GND"}
 
 
 def test_outline_and_holes(pcb):
@@ -125,8 +127,22 @@ def test_outline_and_holes(pcb):
     a, b = ([float(v) for v in sx.find(r, k)[0][1:3]] for k in ("start", "end"))
     assert (abs(b[0] - a[0]), abs(b[1] - a[1])) == pytest.approx((26.0, 50.0))
     _, holes = pads(pcb)
-    assert sorted((round(x, 3), round(z, 3), d) for x, z, d in holes) == \
-        sorted((x, z, 2.9) for x in (-10.0, 10.0) for z in (-21.0, 21.0))
+    assert sorted((round(x, 3), round(z, 3), *d) for x, z, d in holes) == \
+        sorted((x, z, 2.9, 4.1) for x in (-10.0, 10.0) for z in (-21.0, 21.0))
+
+
+def test_ccd_geometry_from_the_drawing():
+    # Reference: TCD1304DG datasheet page 13 (package drawing) and page 1 (3648 pixels of 8 um): the pixel line is
+    # centred on the package within 0.05 mm both ways, so a board centred on the pins needs no offset. The slots
+    # take up the +-0.8 mm tolerance of the first pixel, which is 1.6 mm at the object.
+    line = 3648 * 0.008
+    assert D.CCD_FIRST_PIXEL + line / 2 == pytest.approx(D.CCD_PKG[1] / 2, abs=0.05)
+    assert D.CCD_PIXEL_X == pytest.approx(D.CCD_PKG[0] / 2)
+    assert D.HOLE_SLOT / 2 + (D.HOLE_D - 2.5) / 2 >= D.CCD_FIRST_PIXEL_TOL - 1e-9
+    # Reference: closed form, plane plate in a converging beam: focus shift t (1 - 1/n)
+    deep, seen = D.glass_to_pixel()
+    assert deep == pytest.approx(3.22 - 1.7)
+    assert deep - seen == pytest.approx(0.7 / 3)
 
 
 # ------------------------------------------------------------------ fit in the receiver
@@ -147,7 +163,7 @@ def test_fit_in_the_receiver():
     assert V3.ZP < V3.ZA - D.BOARD_H / 2 and V3.ZA + D.BOARD_H / 2 < V3.ZT
     assert D.TAIL < V3.STANDOFF
     assert L.sf_rx + L.y_pix == pytest.approx(P["receiver"]["sensor_y_mm"]["value"], abs=0.02)
-    board_front = L.y_pix - 1.0 + V3.CCD_FRONT
+    board_front = L.y_pix - V3.PIX_DEPTH + V3.CCD_FRONT
     carrier_front = board_front + D.BOARD_T + V3.STANDOFF + V3.ANG60[1] - V3.SC_FOOT
     l2_bar_end = max(T.box_x((e[0] - L.sf_rx, e[1], e[2] - L.sf_rx, e[3]), L.pc)[1] for e in L.L2) + 8.0
     assert carrier_front - l2_bar_end > L.tr["sensor_focus"]
