@@ -82,8 +82,22 @@ GLAND_X = 97.0                     # receiver cable gland in the tube floor, bes
 # M12x1.5 gland, LAPP SKINTOP ST-M 12x1.5 (catalogue page): 30.0 long, 8.0 of it thread, 15 AF, cable 3.5-7 mm
 GLAND_L, GLAND_THREAD, GLAND_AF, GLAND_HOLE = 30.0, 8.0, 15.0, 12.5
 GLAND_NUT = (20.0, 5.0)            # locknut envelope (across corners, height): assumed
-CABLE_D = 5.5                      # receiver cable: assumed
-CABLE_R = 4.0 * CABLE_D            # bend radius at the cable axis, fixed installation: assumed 4 x D
+# Cables: igus chainflex CF240.PUR, data sheet 11/2025 (shielded 0.14 mm2 cores, PUR jacket, oil and coolant
+# resistant): minimum bend radius 5 x d fixed, 10 x d in a cable chain. The receiver takes 7 x 0.14 (pins 2 and 6,
+# both GND on the board, share one core); the LED takes 4 x 0.14, two cores per pole.
+CABLE_RX = ("igus chainflex CF240.PUR.01.07, 7 x 0.14 mm2 shielded", 6.5)
+CABLE_TX = ("igus chainflex CF240.PUR.01.04, 4 x 0.14 mm2 shielded", 5.5)
+CABLE_D = CABLE_RX[1]
+CABLE_R = 5.0 * CABLE_D            # bend radius at the cable axis, fixed installation (data sheet: 5 x d)
+CHAIN_R = 10.0 * CABLE_D           # in the lathe's cable chain (data sheet: 10 x d)
+CORE_D = 1.0                       # one 0.14 mm2 core with its insulation: assumed
+BUNDLE_D = 3.0                     # the seven cores between the plug and the end of the jacket: assumed
+TX_GLAND_Y = 100.0                 # illuminator gland in the outer side wall (axis -x, z = ZA): the rear cap is
+                                   # 30 mm from the lathe's left wall with the tool at the chuck (lathe thread)
+# Where the cables go once they leave the tubes, head frame (lathe thread, 2026-12-22): PROVISIONAL until the
+# lathe sends the bridge, post and foot points; the hand-over on the saddle is x -235, y -290, z -91.
+RX_RUN = [((GLAND_X, 85.0, None), None)]          # forward under the receiver to the bridge (z: the bend's run)
+TX_RUN = [((-190.0, TX_GLAND_Y, ZA), None)]       # out sideways to the post
 AL_ANGLE = "aluminium EN AW-6060 T66 equal angle (EN 755-9)"
 AL_PLATE = "aluminium EN AW-5083 plate, waterjet profile + one milling setup"
 
@@ -158,12 +172,95 @@ def tube_part(L, mod, s, kit):
 
 
 def cable_envelope(L):
-    """Box of the receiver's gland and cable bend outside the tube (the lathe's overlap check needs it)."""
+    """Box of the receiver's gland and cable bend outside the tube (the lathe's overlap check needs it); the
+    cable bends forward (-y) and runs along -y at x = GLAND_X, z = run_z (nothing may stand behind y 171.2)."""
     yc = cable_y(L.y_pix - PIX_DEPTH + CCD_FRONT)
     r = GLAND_AF / math.cos(math.pi / 6) / 2
     zo = ZB - (GLAND_L - GLAND_THREAD)
-    return dict(x=[round(GLAND_X - r, 1), round(GLAND_X + r, 1)], y=[round(yc - r, 1), round(yc + CABLE_R, 1)],
-                z=[round(zo - CABLE_R - CABLE_D / 2, 1), ZB])
+    return dict(x=[round(GLAND_X - r, 1), round(GLAND_X + r, 1)], y=[round(yc - CABLE_R, 1), round(yc + r, 1)],
+                z=[round(zo - CABLE_R - CABLE_D / 2, 1), ZB], run_z=round(zo - CABLE_R, 2), cable_d=CABLE_D)
+
+
+def cap_end(L, s):
+    """y of the rear cap's outer face."""
+    return ext(L, s)[3] + GASKET_T + CAP_T
+
+
+def cable_envelope_tx(L):
+    """Box of the illuminator's gland outside its outer side wall; the cable runs on along -x on the gland axis."""
+    r = GLAND_AF / math.cos(math.pi / 6) / 2
+    x = -(XW + TUBE[0])
+    return dict(x=[round(x - (GLAND_L - GLAND_THREAD), 1), x], y=[round(TX_GLAND_Y - r, 1), round(TX_GLAND_Y + r, 1)],
+                z=[round(ZA - r, 1), round(ZA + r, 1)], cable_d=CABLE_TX[1])
+
+
+def tx_gland(L):
+    x, y = -(XW + TUBE[0]), TX_GLAND_Y
+    gl = Part("tls2v3_tx_gland", kind="bought", color="#2b2b2b",
+              material="cable gland M12x1.5 IP68, LAPP SKINTOP ST-M 12x1.5 or equal, with locknut, in the outer side wall")
+    gl.cyl([x, y, ZA], [-1, 0, 0], GLAND_AF / math.cos(math.pi / 6), GLAND_L - GLAND_THREAD)
+    gl.cyl([x - 0.01, y, ZA], [1, 0, 0], 12.0, GLAND_THREAD)
+    gl.cyl([x + TW, y, ZA], [1, 0, 0], *GLAND_NUT)
+    gl.thru([x - GLAND_L, y, ZA], [1, 0, 0], CABLE_TX[1] + 0.2, GLAND_L + 2)
+    return gl
+
+
+def cable_routes(L):
+    """The cables as SolidCraft cable routes (route.create / route.body): (body, gland body the anchors hang on,
+    outside diameter, colour, material, [(point in the head frame, bend radius or None)]). A point with a
+    radius is a corner the cable rounds at that radius."""
+    sf = L.sf_rx
+    ybf = L.y_pix - PIX_DEPTH + CCD_FRONT
+    yc = cable_y(ybf)
+    zc = ZA + SB.PARTS["J1"]["at"][1]
+    zo = ZB - (GLAND_L - GLAND_THREAD)
+    zj = ZF + GLAND_NUT[1] + 5.0                    # jacket end inside the receiver, above the locknut
+    xp = sf - BOARD[0] / 2 - 6.0                    # outer face of the plug
+    rx_g = "tls2v3_sensor_board_gland"
+    out = [("tls2v3_rx_cores", rx_g, BUNDLE_D, "#c8a848", "7 cores 0.14 mm2 from the plug to the jacket end (bundle envelope)",
+            [((xp, yc, zc), None), ((GLAND_X, yc, zc), 4.0), ((GLAND_X, yc, zj), None)]),
+           ("tls2v3_rx_cable", rx_g, CABLE_D, "#5a5f66", CABLE_RX[0],
+            [((GLAND_X, yc, zj), None), ((GLAND_X, yc, zo - CABLE_R), CABLE_R)]
+            + [((x, y, zo - CABLE_R if z is None else z), r) for (x, y, z), r in RX_RUN])]
+    xt = L.sf_tx
+    yb = L.y_srcA + K.TX_SHIFT + 0.06 + ANG60[1]    # diffuser front face (illuminator)
+    yw = yb + 2.0 + 0.8                              # in the 1.6 mm gap between the diffuser and the heatsink
+    xw = -(XW + TUBE[0])                             # outer face of the illuminator's side wall
+    xj = xw + TW + GLAND_NUT[1] + 2.5               # jacket end inside, beside the locknut
+    tx_g = "tls2v3_tx_gland"
+    for k, dz in (("a", 1.2), ("b", -1.2)):
+        out.append((f"tls2v3_tx_core_{k}", tx_g, CORE_D, "#b03030" if k == "a" else "#202020",
+                    "LED core 0.14 mm2, soldered to the star pad", [((xt - 10.3, yw, ZA + dz), None),
+                    ((xt - 20.0 - 2.5, yw, ZA + dz), 3.0), ((xt - 20.0 - 2.5, TX_GLAND_Y - 4.0, ZA + dz), 3.0),
+                    ((xj, TX_GLAND_Y, ZA + dz), None)]))
+    out.append(("tls2v3_tx_cable", tx_g, CABLE_TX[1], "#5a5f66", CABLE_TX[0],
+                [((xj, TX_GLAND_Y, ZA), None)] + [(p, r) for p, r in TX_RUN]))
+    return out
+
+
+def cable_cmds(L, zb, names=None):
+    """Commands that make the cable bodies by SolidCraft cable routes; the glands become components so the
+    routes can hang on them. names: the bodies present (routes whose gland is missing are left out)."""
+    rs = [r for r in cable_routes(L) if names is None or r[1] in names]
+    glands = sorted({r[1] for r in rs})
+    if not glands:
+        return []
+    cm = [{"command": "component.from_bodies", "params": {"bodies": glands}}]
+    for body, g, od, col, mat_, pts in rs:
+        an = []
+        for (x, y, z), rad in pts:
+            a = {"occurrence": g, "point": [float(x), float(y + zb), float(z)]}
+            if rad:
+                a.update(radius=float(rad), round=True)
+            an.append(a)
+        cm += [{"command": "route.create", "params": {"name": body, "od": float(od), "anchors": an}},
+               {"command": "route.body", "params": {"route": body, "body_name": body}},
+               {"command": "appearance.assign", "params": {"bodies": [body], "color": col}}]
+    return cm
+
+
+def cable_names(L):
+    return [r[0] for r in cable_routes(L)]
 
 
 def caps(L, mod, s, kit, gland_xz=None):
@@ -176,7 +273,7 @@ def caps(L, mod, s, kit, gland_xz=None):
                   material="aluminium EN AW-5083 4 mm plate, laser or waterjet cut",
                   notes="80 x 80 x 4, " + ("4 x M3 tapped through for the tie rods (threadlocker): nothing stands proud of "
                                            "the front, the side toward the tool" if nm == "front" else
-                                           f"4 holes for the tie rods with Ø{NUT_CB_D:g} x {NUT_CB_H:g} counterbores for thin nuts" + (", M12 gland hole" if gland_xz else "")))
+                                           f"4 holes for the tie rods with Ø{NUT_CB_D:g} x {NUT_CB_H:g} counterbores for thin nuts" + (", M12x1.5 tapped for the LED cable gland" if gland_xz else "")))
         C.vxz(rect(a, b, ZB, ZB + TUBE[1]), ya, yb)
         for x, z in rods:
             if nm == "front":
@@ -184,8 +281,8 @@ def caps(L, mod, s, kit, gland_xz=None):
             else:                    # thin nut sunk in a counterbore: nothing stands proud of the rear face
                 C.thru([x, ya - 1, z], [0, 1, 0], 3.4, CAP_T + 2)
                 C.cyl([x, yb + 0.01, z], [0, -1, 0], NUT_CB_D, NUT_CB_H + 0.01, op="cut")
-        if nm == "rear" and gland_xz:
-            C.thru([gland_xz[0], ya - 1, gland_xz[1]], [0, 1, 0], 12.5, CAP_T + 2)
+        if nm == "rear" and gland_xz:       # tapped: the 4 mm cap holds the gland thread, no locknut
+            C.std_hole([gland_xz[0], yb + 0.01, gland_xz[1]], [0, -1, 0], thread="M12x1.5", depth=CAP_T)
         G = Part(f"tls2v3_{mod}_gasket_{nm}", kind="bought", color="#1b1b1b",
                  material="EPDM sheet 1 mm, cut: 80 x 80 frame, 3 mm wide")
         G.prism([0, yg1, 0], [1, 0, 0], [0, 0, 1], rect(a, b, ZB, ZB + TUBE[1]), yg1 - yg0)
@@ -358,24 +455,15 @@ def sensor_board(sf, yg, ybf, y1):
     pl = Part(f"{N}_plug", kind="bought", color="#d8d4c8", material="JST GHR-08V-S (6 mm outside the header: assumed)")
     box(pl, -SB.BOARD_W / 2 - 6.0, -SB.BOARD_W / 2, zc - 6.0, zc + 6.0, 0.3, 3.8)
     yc = cable_y(ybf)
-    cb = Part(f"{N}_cable", kind="bought", color="#3b3b3b", material="8 x 0.14 mm2 shielded cable, 5.5 mm: assumed")
-    # cable: from the plug to the gland axis, down through the tube floor, then a quarter bend to the rear
-    cb.cyl([sf - BOARD[0] / 2 - 6.0, yc, ZA + zc], [-1, 0, 0], 3.0, sf - BOARD[0] / 2 - 6.0 - GLAND_X)
     zo = ZB - (GLAND_L - GLAND_THREAD)             # outer end of the gland
-    cb.cyl([GLAND_X, yc, ZA + zc + 2.0], [0, 0, -1], CABLE_D, ZA + zc + 2.0 - zo)
-    sk = cb._sketch([GLAND_X, yc, zo], [1, 0, 0], [0, -1, 0])          # normal -z: the bend goes down and back
-    cb.raw("sketch.circle.center", {"center": [0, 0], "diameter": CABLE_D})
-    cb.raw("sketch.finish", {})
-    cb.raw("solid.revolve", {"sketch": sk, "axis": {"origin": [GLAND_X, yc + CABLE_R, zo], "dir": [1, 0, 0]},
-                             "angle": 90, **cb._op("join")})
     gl = Part(f"{N}_gland", kind="bought", color="#2b2b2b",
               material="cable gland M12x1.5 IP68, LAPP SKINTOP ST-M 12x1.5 or equal, with locknut")
     gl.cyl([GLAND_X, yc, ZB], [0, 0, -1], GLAND_AF / math.cos(math.pi / 6), GLAND_L - GLAND_THREAD)
     gl.cyl([GLAND_X, yc, ZB - 0.01], [0, 0, 1], 12.0, GLAND_THREAD)
     gl.cyl([GLAND_X, yc, ZF], [0, 0, 1], *GLAND_NUT)
-    gl.thru([GLAND_X, yc, zo - 1], [0, 0, 1], CABLE_D, GLAND_L + 2)
+    gl.thru([GLAND_X, yc, zo - 1], [0, 0, 1], CABLE_D + 0.2, GLAND_L + 2)    # the seal closes on the jacket
     out.append(gl)
-    out += [pl, cb]
+    out.append(pl)
     return out
 
 
@@ -509,10 +597,10 @@ def illuminator(L):
     mm = mirror_mount(L, mod, kit, PL)
     Tb = tube_part(L, mod, s, kit)
     tube_holes(Tb, screws, bolts)
-    cp = caps(L, mod, s, kit, (-132.0, ZA))
+    cp = caps(L, mod, s, kit)
     parts = [(Tb, "mech"), (PL, "mech"), (sl, "mech"), (mm, "mech")]
     parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
-    parts += [(window(L, s, mod), "optics"), (df, "optics"), (led, "optics")]
+    parts += [(window(L, s, mod), "optics"), (df, "optics"), (led, "optics"), (tx_gland(L), "optics")]
     L.tx_bolts = bolts
     return parts, kit
 
