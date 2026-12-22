@@ -73,8 +73,9 @@ ROD_D = 3.0                        # M3 A2 threaded rod
 ROD_IN = 3.25                      # rod axis from the inner walls: clears the window and the cropped lenses (0.25 mm)
 BOARD = (SB.BOARD_W, SB.BOARD_H, SB.BOARD_T)   # TCD1304 board (x, z, thickness), electronics/sensor_board
 CCD_FRONT = SB.CCD_PKG[2] + SB.SOCKET_H        # glass front above the board: package height + turned-pin sockets
+PIX_DEPTH = SB.glass_to_pixel()[1]              # glass front to the traced image plane (window included)
 STANDOFF = 3.0                     # board to carrier: clears the socket tails (SB.TAIL) behind the board
-SC_FOOT = 29.0                     # sensor carrier foot: 5 mm of focus travel towards the L2 bar
+SC_FOOT = 28.5                     # sensor carrier foot: 5 mm of focus travel towards the L2 bar
 GLAND_X = 88.0                     # receiver cable gland in the rear cap
 AL_ANGLE = "aluminium EN AW-6060 T66 equal angle (EN 755-9)"
 AL_PLATE = "aluminium EN AW-5083 plate, waterjet profile + one milling setup"
@@ -123,7 +124,7 @@ def ext(L, s):
     """Tube x span and y span of a module."""
     a, b = sorted((s * XW, s * (XW + TUBE[0])))
     if s > 0:
-        yu = L.y_pix - 1.0 + CCD_FRONT + BOARD[2] + STANDOFF
+        yu = L.y_pix - PIX_DEPTH + CCD_FRONT + BOARD[2] + STANDOFF
         y1 = yu + ANG60[1] + L.tr["sensor_focus"] + 2.1
     else:
         ya = L.y_srcA + K.TX_SHIFT
@@ -311,7 +312,7 @@ def sensor_board(sf, yg, ybf, y1):
         tl = Part(f"{N}_tails_{nm}", kind="bought", color="#c8a848", material="solder tails (envelope)")
         tl.box([sf + x - 0.8, ybf + BOARD[2], ZA - 13.5], [sf + x + 0.8, ybf + BOARD[2] + SB.TAIL, ZA + 13.5])
         out += [S, tl]
-    C = Part(f"{N}_ccd", kind="bought", color="#7d8a94", material="Toshiba TCD1304DG, WDIP22 (outline assumed)")
+    C = Part(f"{N}_ccd", kind="bought", color="#7d8a94", material="Toshiba TCD1304DG, WDIP22 (datasheet page 13)")
     box(C, -w / 2, w / 2, -h / 2, h / 2, SB.SOCKET_H, SB.SOCKET_H + t)
     out.append(C)
     # x half, z half, height of the parts that stand up (KiCad footprints; heights: maker data, unverified)
@@ -392,7 +393,7 @@ def receiver(L):
         kit.screw([x, ys + 0.06, ZA - 15.5], [0, -1, 0], "M3", 6, washer="washer_large_gost")
     # sensor carrier: 28 mm of 60 x 60 x 4 angle, foot forward, slotted for focus and X
     leg, t = ANG60
-    yg = L.y_pix - 1.0
+    yg = L.y_pix - PIX_DEPTH
     ybf = yg + CCD_FRONT
     yu = ybf + BOARD[2] + STANDOFF
     sc = angle("tls2v3_sensor_carrier", f"60 x 60 x 4 angle, 28 wide, foot sawn to {SC_FOOT:g}; foot slots: focus "
@@ -403,7 +404,9 @@ def receiver(L):
     for dx, dz in SB.HOLES:
         sc.cyl([sf + dx, yu + 0.01, ZA + dz], [0, -1, 0], 5.0, STANDOFF + 0.01)
         sc.std_hole([sf + dx, ybf + BOARD[2], ZA + dz], [0, 1, 0], thread="M2.5", depth=STANDOFF + t - 0.5)
-        bd.thru([sf + dx, ybf - 1, ZA + dz], [0, 1, 0], SB.HOLE_D, 4.0)
+        r_ = 0.48 * SB.HOLE_D
+        dfm.rprism_y(bd, rect(sf + dx - SB.HOLE_D / 2, sf + dx + SB.HOLE_D / 2, ZA + dz - (SB.HOLE_D + SB.HOLE_SLOT) / 2,
+                              ZA + dz + (SB.HOLE_D + SB.HOLE_SLOT) / 2), ybf - 1, ybf + BOARD[2] + 1, [r_] * 4, op="cut")
         kit.screw([sf + dx, ybf, ZA + dz], [0, 1, 0], "M2.5", 6)
     for x in (sf - 7.0, sf + 7.0):
         yy = yu + t - 15.0
@@ -852,8 +855,8 @@ def write_md(rep):
               "(L/D 1) and the thin web between a slot and the plate edge.", "", "| part | findings |", "|---|---|"]
     lines += [f"| {k} | {v['total']}: {v['by_kind']} |" for k, v in rep["machinability"].items()]
     lines += ["", "## Gaps", "",
-              "- the 26 x 50 mm sensor board (`docs/electronics/sensor-board.md`) is designed but not built; the CCD outline and "
-              "socket height are assumed until a TCD1304DG is in hand",
+              "- the 26 x 50 mm sensor board (`docs/electronics/sensor-board.md`) is designed but not built; the socket "
+              "height is assumed until the strips are bought",
               "- lens strips cut to 66 mm: a cutting step at the supplier, price not quoted",
               "- bonded window and lenses: adhesive not chosen; bonding fixtures not designed",
               "- brackets are the v2.7 ModuLathe ones; the lathe thread's saddle apron needs its own post",

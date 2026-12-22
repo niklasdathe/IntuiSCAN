@@ -9,7 +9,8 @@ Issue #105. Status: **designed, not built or measured**. Every number is tagged 
 
 ## What it is
 
-- 26 × 50 × 1.6 mm, 2 layers, black solder mask, four 2.9 mm holes for M2.5 at ±10 / ±21 mm.
+- 26 × 50 × 1.6 mm, 2 layers, black solder mask, four M2.5 holes at ±10 / ±21 mm, 2.9 mm wide and
+  4.1 mm long so the board slides ±0.8 mm along the pixel line.
 - The TCD1304DG sits in two 11-way 2.54 mm turned-pin strips, 10.16 mm apart, pixel line along the 50 mm side.
 - All 32 soldered parts are on the front, so one side is assembled. The low ones sit under the CCD.
   The back is a ground plane crossed by only a few short tracks.
@@ -38,6 +39,7 @@ Connect one of the two outputs, not both. Pin 8 rises with light, so the capture
 | CCD supply | TPS73601 at 4.03 V (63.4 k / 27 k, calculated) | the CCD is characterised at 4.0 V and needs ≥ 4.0 V for clocks above 2.4 MHz (sourced); a 3 % spread can still end at 3.9 V, which is fine at the 2 MHz used |
 | Clock drivers | 74AHC86 at 4.03 V, 47–100 Ω in series | the CCD wants a high level of at least VDD − 0.5 V = 3.53 V (sourced), more than 3.3 V logic gives; SH is a 600 pF load (sourced) |
 | Pulse polarity | JP1 on the XOR gates, inverting as delivered | Rossel's firmware expects an inverting driver; for firmware with direct pulses cut the bridge and solder "NON" |
+| Unused CCD pins | pins 6–20 to ground | as in the datasheet's drive circuit (page 11, sourced) |
 | OS follower | half of an MCP6022 on 5 V | the CCD's output impedance is 0.5–1 kΩ (sourced); the follower drives the cable |
 | Gain stage | other half: V = 5.02 · V_trim − 4.02 · V_OS | 0.6 V swing becomes 2.4 V: about 3000 of the 4096 ADC codes instead of 745 (calculated) |
 | Reference | LM4040, 3.0 V, with the multi-turn trimmer RV1 | sets the dark level of pin 8 to 0.3 V for any OS level of 1.5–3.5 V (sourced spread; trimmer needs 1.26–2.86 V, has 1.21–3.0 V, calculated) |
@@ -55,10 +57,10 @@ of its 1.5–3.5 V range must use pin 8.
 `cad/gen/tls2v3.py` takes the size, holes and parts from `electronics/sensor_board/design.py`.
 
 - 0 overlaps and 0 beam contacts with the board, its sockets, plug and cable modelled.
-- The sockets put the board 2.8 mm further back than the placeholder, so the receiver tube grows from
-  180 to 182.8 mm and the gap to the folded-back cartridge drops from 11.9 to 9.4 mm.
-- The sensor carrier's foot is sawn to 29 instead of 30 mm: the placeholder layout left 1.4 mm to the L2 bar
-  where the focus slot promises 5 mm; it is now 5.2 mm.
+- The sockets put the board further back than the placeholder, so the receiver tube grows from
+  180 to 182.4 mm and the gap to the folded-back cartridge drops from 11.9 to 10.5 mm.
+- The sensor carrier's foot is sawn to 28.5 instead of 30 mm: the placeholder layout left 1.4 mm to the L2 bar
+  where the focus slot promises 5 mm; it is now 5.3 mm.
 
 ## Checks
 
@@ -67,14 +69,28 @@ of its 1.5–3.5 V range must use pin 8.
 - `sim/electronics/tests/test_sensor_board.py`: circuit against the datasheet limits, footprint against the
   package code, board file against the design table, fit against the CAD.
 
+## CCD geometry (checked, issue #114)
+
+Read from the package drawing on page 13 of Toshiba's datasheet (rev. 1.5, 2026-05-20):
+
+| | Drawing | First assumed |
+|---|---|---|
+| Package | 41.6 ± 0.5 × 9.65 ± 0.3 mm | 41.6 × 10.2 mm |
+| Height without leads | 3.22 ± 0.5 mm | 3.4 mm |
+| Rows, pitch | 10.16 mm, 2.54 mm | same |
+| Glass front to pixels | 3.22 − 1.7 = 1.52 mm; 1.29 mm in the ray trace, because the 0.7 mm window moves the focus back 0.23 mm | 1.0 mm |
+| Pixel line along the package | first pixel 6.25 ± 0.8 mm from the edge: centred within 0.05 mm | centred |
+| Pixel line across the package | 4.825 ± 0.5 mm from the edge: centred | centred |
+
+The pin group is drawn centred on the package but not dimensioned. The ±0.8 mm of the first pixel is ±1.6 mm at
+the object, nearly all of the 1.75 mm of spare field at each end, so the board holes are slots that can take it out.
+
 ## Before ordering
 
-1. **Check the CCD against a printed 1:1 plot.** The rows and the pitch come from the package code
-   (WDIP22-G-400-2.54H). The outline (41.6 × 10.2 × 3.4 mm), the pin group centred on the package and the
-   pixel line centred on the pins are **assumed**: the datasheet's drawing could not be read as text.
-   The carrier moves ±1.5 mm in X and ±5 mm in focus, so small errors adjust out; along the pixel line only
-   the spare field does.
-2. Socket height (2.8 mm) and tail length (1.6 mm behind the board) are **assumed** for standard turned-pin strips.
+1. Socket height (2.8 mm) and tail length (1.6 mm behind the board) are **assumed** for standard turned-pin strips.
+   Check them on the strips you buy. The CCD leads are 4.0 ± 0.5 mm long and may bottom out in a shallow
+   strip; the CCD then sits higher, which the ±5 mm focus travel covers.
+2. Print the board 1:1 and lay the CCD on it before soldering.
 3. The TCD1304DG was out of stock at DigiKey on 2026-12-20 (`docs/bom/bom.md`). Parts and board are not priced here.
 
 ## Files and rebuilding

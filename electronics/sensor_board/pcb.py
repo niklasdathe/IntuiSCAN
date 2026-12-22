@@ -35,6 +35,25 @@ def text(b, s, x, z, layer, size=0.8, just=None):
     b.Add(t)
 
 
+def no_copper(b, name, x, z, hx, hz, layers, tracks):
+    """Rule area centred on x, z: no ground pour, and no tracks or vias either unless `tracks`."""
+    k = P.ZONE(b)
+    k.SetIsRuleArea(True)
+    k.SetDoNotAllowTracks(not tracks)
+    k.SetDoNotAllowVias(not tracks)
+    k.SetDoNotAllowZoneFills(True)
+    k.SetDoNotAllowPads(False)
+    k.SetDoNotAllowFootprints(False)
+    k.SetLayerSet(layers)
+    k.SetZoneName(name)
+    o = k.Outline()
+    o.NewOutline()
+    for dx, dz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        v = at(x + dx * hx, z + dz * hz)
+        o.Append(v.x, v.y)
+    b.Add(k)
+
+
 def ground(b, lay):
     w, h = D.BOARD_W / 2, D.BOARD_H / 2
     zn = P.ZONE(b)
@@ -110,6 +129,8 @@ def place(net_xml, fpdir, dsn):
         f.SetReference(f"H{i + 1}")
         f.SetPosition(at(x, z))
         b.Add(f)
+        # the router does not see the clearance of slotted holes
+        no_copper(b, f"screw head H{i + 1}", x, z, 2.35, 2.35 + D.HOLE_SLOT / 2, P.LSET.AllCuMask(), tracks=False)
     w, h = D.BOARD_W / 2, D.BOARD_H / 2
     e = P.PCB_SHAPE(b, P.SHAPE_T_RECT)
     e.SetLayer(P.Edge_Cuts)
@@ -117,8 +138,8 @@ def place(net_xml, fpdir, dsn):
     e.SetEnd(at(w, -h))
     e.SetWidth(mm(0.1))
     b.Add(e)
-    text(b, "INV", -11.3, 15.2, P.F_SilkS, 0.8)
-    text(b, "NON", -8.3, 15.2, P.F_SilkS, 0.8)
+    text(b, "INV", -11.3, 9.0, P.F_SilkS, 0.8)
+    text(b, "NON", -8.3, 9.0, P.F_SilkS, 0.8)
     text(b, "DARK", 9.8, -18.3, P.F_SilkS, 0.8)
     text(b, "IntuiSCAN sensor board", 0, 23.0, P.B_SilkS, 0.8)
     text(b, "TCD1304  v0.1", 0, 21.6, P.B_SilkS, 0.8)
@@ -154,6 +175,13 @@ def black_mask():
 def finish(ses):
     b = P.LoadBoard(PCB)
     assert P.ImportSpecctraSES(b, ses)
+    # the CCD's unused pins take their ground from the back plane only: no slivers between the front
+    # tracks, and less copper to heat when the sockets are soldered
+    front = P.LSET()
+    front.AddLayer(P.F_Cu)
+    for name, first, last in (("pins 6-11", 6, 11), ("pins 12-20", 12, 20)):
+        (x, z0), (_, z1) = D.ccd_pin(first), D.ccd_pin(last)
+        no_copper(b, name, x, (z0 + z1) / 2, 1.1, abs(z1 - z0) / 2 + 1.1, front, tracks=True)
     ground(b, P.F_Cu)
     P.ZONE_FILLER(b).Fill(b.Zones())
     P.SaveBoard(PCB, b)
