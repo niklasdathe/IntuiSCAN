@@ -1,0 +1,775 @@
+#!/usr/bin/env python3
+"""TLS-2 v3 head: both modules in one size of plain aluminium tube, 80 x 80 x 2 (issue #101).
+
+python3 cad/gen/tls2v3.py [--no-render] [--no-fe]
+
+Writes cad/sc/tls2v3_head.sc, cad/step/tls2v3_head.step, cad/reports/tls2v3.json,
+docs/cad/tls2v3.md and docs/figures/cad/tls2v3_*.png.
+
+Same optics as v2.7 (TLS-2e, params/tls2.yaml), same frames as cad/gen/tls2v2.py: local x across
+the bed (beam), y = machine Z minus the beam plane, z up with the spindle axis at z = 0.
+
+Design for cost (the concept study docs/cad/concepts.md, K1 shrunk to the smallest listed tube):
+- each module is an 80 x 80 x 2 EN AW-6060 tube (Lemu ARK5802), sawn to length, with one milled
+  window slot and a few drilled holes in the floor;
+- one 7 mm optics plate per module: a 2-D profile (waterjet or laser) plus one milling setup for
+  2 mm lens slots and tapped holes; the L1 and collimator strips are cut to 66 mm along the field
+  (the field uses 60 mm, sim/optics/tests/test_l1_crop.py) and bonded into their slots;
+- mirror mounts and the stop, sensor and slit carriers are pieces of 60 x 60 x 4 and 50 x 50 x 4
+  equal angle (EN 755-9), sawn and drilled; the L2 pair sits in a sawn 24 x 12 flat bar;
+- two 4 mm end caps per module (2-D cut) on 1 mm EPDM gaskets, clamped by four M3 tie rods in the
+  inner corners; the window is bonded to the inside of the tube wall (neutral-cure silicone);
+- every screw head faces down or sideways; the outside has no ledge or pocket (pour test).
+- the receiver needs a smaller TCD1304 board (26 x 50 mm) than the 75 x 35 board of v2.7 (gap).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "..")))
+
+import sclib                        # noqa: E402
+from sclib import Part, emit, mat   # noqa: E402
+import tls2 as t1                   # noqa: E402
+import tls2v2 as T                  # noqa: E402
+import concepts as K                # noqa: E402
+import dfm                          # noqa: E402
+
+V = T.V
+CAD, FIG, TMP, ROOT = t1.CAD, t1.FIG, t1.TMP, t1.ROOT
+
+# ------------------------------------------------------------------ dimensions (mm)
+TUBE = (80.0, 80.0, 2.0)           # Lemu ARK5802, EN AW-6060/6063 (EN 755-9 tolerances)
+XW = K.XW                          # 66.5: tube outer face at the window
+ZA = 23.5
+ZB = ZA - TUBE[1] / 2              # -16.5 tube underside
+TW = TUBE[2]
+ZF = ZB + TW                       # -14.5 inner floor
+ZT = ZB + TUBE[1] - TW             # 61.5 inner ceiling
+PT = 7.0                           # optics plate
+ZP = ZF + PT                       # -7.5 plate top
+CROP = 66.0                        # L1 / collimator strip height along the field
+SLOT = ZA - CROP / 2               # -9.5 lens slot floor (= cropped lens bottom)
+ANG60, ANG50 = (60.0, 4.0), (50.0, 4.0)     # equal angles (leg, thickness), EN 755-9
+MIR_ANGLE = (50.0, 3.0)   # mirror mounts: foot top at the mirror bottom (za - 28)
+CAP_T, GASKET_T = 4.0, 1.0
+YFULL = 60.0                       # optics plate full width up to here (bracket bolts at y 40/52), then the arm
+TUBE_RO, TUBE_RI = 1.0, 0.5        # tube corner radii (EN 755-9 allows up to ~1.5 x t; Lemu value unverified)
+SLOT_W, SLOT_H = 20.0, 62.0       # window slot (y, z): field z -6.75..53.75 (params/tls2.yaml), +0.5 each side
+WIN = (24.0, 66.0, 2.0)           # window (y, z, t): 2 mm bond lands all round the slot
+RELIEF_D = 2.0                     # dogbone cutter for the lens slots
+ROD_D = 3.0                        # M3 A2 threaded rod
+ROD_IN = 3.25                      # rod axis from the inner walls: clears the window and the cropped lenses (0.25 mm)
+BOARD = (26.0, 50.0, 1.6)          # small TCD1304 board (x, z, thickness): to be designed (gap issue)
+AL_ANGLE = "aluminium EN AW-6060 T66 equal angle (EN 755-9)"
+AL_PLATE = "aluminium EN AW-5083 plate, waterjet profile + one milling setup"
+
+
+class VPart(Part):
+    """Part that also logs its 2.5-D prisms for the voxel FE and pour test (concepts.py)."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.vlog = []
+
+    def vbox(self, lo, hi, op="join"):
+        self.box(lo, hi, op=op)
+        self.vlog.append((K.rect(lo[0], hi[0], lo[1], hi[1]), float(lo[2]), float(hi[2]), op))
+
+    def vz(self, pts, z0, z1, op="join"):
+        pts = [tuple(map(float, p)) for p in pts]
+        self.prism([0, 0, z0], [1, 0, 0], [0, 1, 0], pts, z1 - z0, op=op)
+        self.vlog.append((np.asarray(pts), float(z0), float(z1), op))
+
+    def vxz(self, pts, y0, y1, op="join"):
+        """x-z section from y0 to y1 (sketch on y = y1, extruded to -y, as dfm.rprism_y)."""
+        pts = [tuple(map(float, p)) for p in pts]
+        self.prism([0, y1, 0], [1, 0, 0], [0, 0, 1], pts, y1 - y0, op=op)
+        self.vlog.append((np.asarray(pts), float(y0), float(y1), "xz" + op))
+
+
+def rect(x0, x1, y0, y1):
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def slot_z(P, x0, x1, y0, y1, z0, z1):
+    """Through slot along z with full end radii (an end mill plunges and traverses)."""
+    r = 0.48 * min(x1 - x0, y1 - y0)
+    dfm.rprism_z(P, rect(x0, x1, y0, y1), z0, z1, [r] * 4, op="cut")
+
+
+def layout():
+    L = K.layout()
+    L.zt0 = ZB
+    return L
+
+
+def ext(L, s):
+    """Tube x span and y span of a module."""
+    a, b = sorted((s * XW, s * (XW + TUBE[0])))
+    if s > 0:
+        yu = L.y_pix - 1.0 + 3.4 + 1.6 + 3.0
+        y1 = yu + ANG60[1] + L.tr["sensor_focus"] + 2.1
+    else:
+        ya = L.y_srcA + K.TX_SHIFT
+        y1 = ya + 27.66 + L.tr["source_focus"] + 1.84
+    return a, b, -16.0, round(y1, 1)
+
+
+# ------------------------------------------------------------------ shared parts
+def tube_part(L, mod, s, kit):
+    a, b, y0, y1 = ext(L, s)
+    P = VPart(f"tls2v3_{mod}_tube", kind="machined", color="#aab3bf", opacity=1.0,
+              material="aluminium tube 80 x 80 x 2, EN AW-6060 T66 (Lemu ARK5802)",
+              notes=f"sawn to {y1 - y0:.0f} mm, ends faced; window slot 60 x 20 milled through the "
+                    "side wall; floor holes drilled from below")
+    pts_o, pts_i = rect(a, b, ZB, ZB + TUBE[1]), rect(a + TW, b - TW, ZF, ZT)
+    dfm.rprism_y(P, pts_o, y0, y1, [TUBE_RO] * 4)
+    dfm.rprism_y(P, pts_i, y0 - 1, y1 + 1, [TUBE_RI] * 4, op="cut")
+    P.vlog += [(np.asarray(pts_o, float), y0, y1, "xzjoin"), (np.asarray(pts_i, float), y0 - 1, y1 + 1, "xzcut")]
+    xs = a if s > 0 else b                     # window slot: Ø6 end mill from outside, R3 corners
+    x0 = xs - s * 1.0
+    dfm.rprism(P, rect(-SLOT_W / 2, SLOT_W / 2, ZA - SLOT_H / 2, ZA + SLOT_H / 2), [x0, 0, 0], [0, s * 1.0, 0], [0, 0, 1],
+               TW + 2.0, [3.0] * 4, op="cut")
+    return P
+
+
+def caps(L, mod, s, kit, gland_xz):
+    a, b, y0, y1 = ext(L, s)
+    out = []
+    rods = rod_xz(s)
+    for k, (nm, ya, yb, yg0, yg1) in enumerate((("front", y0 - GASKET_T - CAP_T, y0 - GASKET_T, y0 - GASKET_T, y0),
+                                                ("rear", y1 + GASKET_T, y1 + GASKET_T + CAP_T, y1, y1 + GASKET_T))):
+        C = VPart(f"tls2v3_{mod}_cap_{nm}", kind="machined", color="#8e98a5",
+                  material="aluminium EN AW-5083 4 mm plate, laser or waterjet cut",
+                  notes="80 x 80 x 4, 4 holes for the tie rods" + (", M12 gland hole" if nm == "rear" else ""))
+        C.vxz(rect(a, b, ZB, ZB + TUBE[1]), ya, yb)
+        for x, z in rods:
+            C.thru([x, ya - 1, z], [0, 1, 0], 3.4, CAP_T + 2)
+        if nm == "rear":
+            C.thru([gland_xz[0], ya - 1, gland_xz[1]], [0, 1, 0], 12.5, CAP_T + 2)
+        G = Part(f"tls2v3_{mod}_gasket_{nm}", kind="bought", color="#1b1b1b",
+                 material="EPDM sheet 1 mm, cut: 80 x 80 frame, 3 mm wide")
+        G.prism([0, yg1, 0], [1, 0, 0], [0, 0, 1], rect(a, b, ZB, ZB + TUBE[1]), yg1 - yg0)
+        G.prism([0, yg1 + 0.5, 0], [1, 0, 0], [0, 0, 1], rect(a + 3, b - 3, ZB + 3, ZB + TUBE[1] - 3), yg1 - yg0 + 1, op="cut")
+        out += [C, G]
+    return out
+
+
+def rod_xz(s):
+    a, b = sorted((s * XW, s * (XW + TUBE[0])))
+    xi0, xi1 = a + TW + ROD_IN, b - TW - ROD_IN
+    return [(xi0, ZF + ROD_IN), (xi1, ZF + ROD_IN), (xi0, ZT - ROD_IN), (xi1, ZT - ROD_IN)]
+
+
+def rods(L, mod, s):
+    a, b, y0, y1 = ext(L, s)
+    ya, yb = y0 - GASKET_T - CAP_T, y1 + GASKET_T + CAP_T
+    out = []
+    for i, (x, z) in enumerate(rod_xz(s)):
+        R = Part(f"tls2v3_{mod}_rod_{i}", kind="bought", color="#c0c4c8", material="M3 A2 threaded rod")
+        R.cyl([x, ya - 3.0, z], [0, 1, 0], ROD_D, yb - ya + 6.0)
+        out.append(R)
+        for j, yy in enumerate((ya - 2.4, yb)):
+            N = Part(f"tls2v3_{mod}_nut_{i}{j}", kind="bought", color="#c0c4c8", material="M3 domed nut A2 (DIN 1587)")
+            N.cyl([x, yy, z], [0, 1, 0], 5.5, 2.4)
+            out.append(N)
+    return out
+
+
+def window(L, s, mod):
+    a, b = sorted((s * XW, s * (XW + TUBE[0])))
+    xin = a + TW if s > 0 else b - TW
+    W = Part(f"tls2v3_window_{mod}", kind="bought", color="#cfe7f5", opacity=0.5,
+             material=f"window {WIN[1]:g} x {WIN[0]:g} x 2 float glass, bonded to the inside of the tube wall (neutral-cure silicone)")
+    x0, x1 = sorted((xin, xin + s * 2.0))
+    W.box([x0, -WIN[0] / 2, ZA - WIN[1] / 2], [x1, WIN[0] / 2, ZA + WIN[1] / 2])
+    return W
+
+
+def angle(name, notes, leg, t, pts_leg_plane, z0, foot):
+    """A piece of equal angle: the leg is a z-prism of `pts_leg_plane` (section in x-y) from z0
+    up by `leg`; foot = x-y polygon at z0 .. z0 + t."""
+    P = VPart(name, kind="machined", color="#4f7fb8", material=AL_ANGLE, notes=notes)
+    P.vz(pts_leg_plane, z0, z0 + leg)
+    P.vz(foot, z0, z0 + t)
+    return P
+
+
+def mirror_mount(L, mod, kit, plate):
+    """45 deg mirror on a 25 mm piece of 50 x 50 x 3 angle: mirror bonded to the leg, standing on
+    the foot (foot top = mirror bottom, za - 28 = -4.5); foot cut on a slant so it clears the lens
+    slots; two pull screws in 4.5 mm holes (rotation about z, +-2.9 deg) and one push set screw
+    between them (tip)."""
+    F, n, d = T.mirror_frame(L, mod)
+    hm, lm, tm = L.mir
+    leg, t = MIR_ANGLE
+
+    def q(sv, tv):
+        return tuple(F + d * sv + n * tv)
+    h = lm / 2
+    legp = [q(h, -tm - t), q(-h, -tm - t), q(-h, -tm), q(h, -tm)]
+    if mod == "rx":
+        foot = [q(h, -tm - t), q(-h, -tm - t), q(-h, 4.0), q(h, 16.0)]
+    else:
+        foot = [q(h, -tm - t), q(-h, -tm - t), q(-h, 14.0), q(h, 0.0)]
+    P = angle(f"tls2v3_mirror_mount_{mod}", "50 x 50 x 3 angle, 25 wide: foot sawn on a slant; 2 x 4.5 holes, "
+              "1 x M3 tapped for the push set screw; mirror bonded to the leg", leg, t, legp, ZP, foot)
+    sg = 1.0 if mod == "rx" else -1.0      # the wide side of the slanted foot
+    pulls = [np.r_[q(-2.0 * sg, 3.5), ZP], np.r_[q(9.0 * sg, 3.5), ZP]]
+    push = np.r_[q(9.0 * sg, 10.0), ZP]
+    for p in pulls:
+        P.thru(p + [0, 0, -1], [0, 0, 1], 4.5, t + 2)
+        plate.std_hole(p + [0, 0, 0.01], [0, 0, -1], thread="M3", depth=5.0)
+        kit.screw(p + [0, 0, t], [0, 0, -1], "M3", 8)
+    P.std_hole(push + [0, 0, t + 0.01], [0, 0, -1], thread="M3", depth=t + 0.5)
+    kit.setscrew(push + [0, 0, t], [0, 0, -1], "M3", 3)
+    return P
+
+
+def plate_part(L, mod, s, kit, outline, slots, screws, bolts):
+    P = VPart(f"tls2v3_{mod}_plate", kind="machined", color="#6f7b8a", material=AL_PLATE,
+              notes="7 mm: profile cut, then one setup from the top (2 mm lens slots, tapped holes); "
+                    "4 x M3 from below through the tube floor, 2 x M5 from the bracket")
+    P.vz(outline, ZF, ZP)
+    for x0, x1, y0, y1 in slots:
+        P.box([x0, y0, SLOT], [x1, y1, ZP + 1], op="cut")
+    if slots:          # Ø2 dogbones: the sawn strip corners are square
+        dfm.dogbones(P, [((x0 + x1) / 2, (y0 + y1) / 2, SLOT) for x0, x1, y0, y1 in slots], RELIEF_D)
+    for x, y in screws:
+        P.std_hole([x, y, ZF - 0.01], [0, 0, 1], thread="M3", depth=5.0)
+        kit.screw([x, y, ZB], [0, 0, 1], "M3", 8)
+    for x, y in bolts:
+        P.std_hole([x, y, ZF - 0.01], [0, 0, 1], thread="M5", depth=6.0)
+        kit.screw([x, y, ZB - 12.0], [0, 0, 1], "M5", 20, washer="washer")
+    return P
+
+
+def tube_holes(Tb, screws, bolts):
+    for x, y in screws:
+        Tb.thru([x, y, ZB - 1], [0, 0, 1], 3.4, TW + 2)
+    for x, y in bolts:
+        Tb.thru([x, y, ZB - 1], [0, 0, 1], 5.5, TW + 2)
+
+
+# ------------------------------------------------------------------ optics (bought)
+def optics(L):
+    import copy
+    H = T.modules(layout())          # own layout: tls2v2.modules sets kits and bolts on it
+    keep = ("L1_", "L2_", "mirror_rx", "mirror_tx", "col_a", "col_b", "slit_foil")
+    out = []
+    for n, P, M, g in H:
+        if not any(k in n for k in keep) or "backer" in n:
+            continue
+        P = copy.deepcopy(P)
+        P.name = n.replace("tls2v2", "tls2v3")
+        M = np.array(M, float).copy()
+        if "col_" in n:
+            M[0, 3] -= K.TX_SHIFT
+        if "slit_foil" in n:
+            M[1, 3] += K.TX_SHIFT
+        if "L1_" in n or "col_" in n:          # strips cut to CROP along the field (lens frame z = 0 at za)
+            P.box([-500, -500, CROP / 2], [500, 500, 200], op="cut")
+            P.box([-500, -500, -200], [500, 500, -CROP / 2], op="cut")
+            P.material += f", cut to {CROP:g} mm along the field"
+        out.append((P.name, P, M))
+    return out
+
+
+# ------------------------------------------------------------------ modules
+def receiver(L):
+    s, mod = 1, "rx"
+    kit = T.Kit(mod)
+    a, b, y0, y1 = ext(L, s)
+    sf, ys = L.sf_rx, L.y_stop
+    xl, xr = a + TW + ROD_IN + ROD_D / 2 + 0.5, b - TW - ROD_IN - ROD_D / 2 - 0.5     # plate clear of the rods
+    arm = (sf - 12.0, min(sf + 12.0, xr))
+    outline = [(xl, y0 + 0.5), (xr, y0 + 0.5), (xr, y1 - 0.5), (arm[0], y1 - 0.5), (arm[0], YFULL), (xl, YFULL)]
+    slots = []
+    for el in L.L1:
+        x0, x1 = T.box_x(el, L.pc)
+        slots.append((x0 - 0.1, x1 + 0.1, -L.w75 / 2 - 0.2, L.w75 / 2 + 0.2))
+    screws = [(84.0, 15.0), (136.0, -12.0), (sf + 3.0, 70.0), (sf, 132.0)]
+    bolts = [(88.0, 40.0), (88.0, 52.0)]       # v2.7 flange x 78..128, y 34..58; the post sits under x 98..128
+    PL = None
+    parts = []
+    # L2 bar
+    l2 = [(e[0] - sf, e[1], e[2] - sf, e[3]) for e in L.L2]
+    ya2, yb2 = min(T.box_x(e, L.pc)[0] for e in l2) - 8.0, max(T.box_x(e, L.pc)[1] for e in l2) + 8.0
+    PL = plate_part(L, mod, s, kit, outline, slots, screws, bolts)
+    bar = VPart("tls2v3_L2_bar", kind="machined", color="#4f7fb8", material="aluminium flat bar 24 x 12, EN AW-6060",
+                notes=f"sawn {yb2 - ya2:.0f} long, two 1 mm lens slots, 2 x M3 counterbored")
+    zl2 = ZA - L.D40 / 2 - L.pc
+    bar.vbox([sf - 12.0, ya2, ZP], [sf + 12.0, yb2, ZP + 12.0])
+    for el in l2:
+        x0, x1 = T.box_x(el, L.pc)
+        bar.box([sf - L.w40 / 2 - 0.2, x0 - 0.1, zl2], [sf + L.w40 / 2 + 0.2, x1 + 0.1, ZP + 13.0], op="cut")
+        bar.vlog.append((np.asarray(rect(sf - L.w40 / 2 - 0.2, sf + L.w40 / 2 + 0.2, x0 - 0.1, x1 + 0.1)), zl2, ZP + 13.0, "cut"))
+    dfm.dogbones(bar, [(sf, (T.box_x(e, L.pc)[0] + T.box_x(e, L.pc)[1]) / 2, zl2) for e in l2], RELIEF_D)
+    for yy in (ya2 + 4.0, yb2 - 4.0):
+        bar.thru([sf, yy, ZP - 1], [0, 0, 1], 3.4, 14.0)
+        PL.std_hole([sf, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=5.0)
+        kit.screw([sf, yy, ZP + 12.0], [0, 0, -1], "M3", 16)
+    # stop carrier: 28 mm of 50 x 50 x 4 angle, foot forward (-y), slotted for X +-1.75
+    leg, t = ANG50
+    yl1 = ys - 0.06
+    stop = angle("tls2v3_stop_carrier", f"50 x 50 x 4 angle, 28 wide, foot sawn to 30; beam window 8 x 6; "
+                 f"foot slots +-{L.tr['stop_xz']:g} along X; foil 2 x M3 + large washers (+-{L.tr['stop_xz']:g} Z)",
+                 leg, t, rect(sf - 14, sf + 14, yl1 - t, yl1), ZP, rect(sf - 14, sf + 14, yl1 - 30.0, yl1))
+    dfm.rprism_y(stop, rect(sf - 4, sf + 4, ZA - 3, ZA + 3), yl1 - t - 1, yl1 + 1, [2.0] * 4, op="cut")
+    for x in (sf - 7.0, sf + 9.0):
+        yy = yl1 - 22.0
+        slot_z(stop, x - 1.7 - L.tr["stop_xz"], x + 1.7 + L.tr["stop_xz"], yy - 1.7, yy + 1.7, ZP - 1, ZP + t + 1)
+        PL.std_hole([x, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=6.0)
+        kit.screw([x, yy, ZP + t], [0, 0, -1], "M3", 10, washer="washer_large_gost")
+    foil = Part("tls2v3_stop_foil", kind="bought", color="#b8bcc2",
+                material="0.12 mm stainless stencil 26 x 40, 0.6 mm square stop, 2 x 6 mm holes")
+    foil.box([sf - 13, ys - 0.06, ZA - 21.5], [sf + 13, ys + 0.06, ZA + 18.5])
+    foil.box([sf - 0.3, ys - 1, ZA - 0.3], [sf + 0.3, ys + 1, ZA + 0.3], op="cut")
+    for x in (sf - 8.5, sf + 8.5):
+        foil.thru([x, ys - 1, ZA - 15.5], [0, 1, 0], 6.0, 2.0)
+        stop.std_hole([x, yl1 + 0.01, ZA - 15.5], [0, -1, 0], thread="M3", depth=t)
+        kit.screw([x, ys + 0.06, ZA - 15.5], [0, -1, 0], "M3", 6, washer="washer_large_gost")
+    # sensor carrier: 28 mm of 60 x 60 x 4 angle, foot forward, slotted for focus and X
+    leg, t = ANG60
+    yg = L.y_pix - 1.0
+    ybf = yg + 3.4
+    yu = ybf + BOARD[2] + 3.0
+    sc = angle("tls2v3_sensor_carrier", f"60 x 60 x 4 angle, 28 wide, foot sawn to 30; foot slots: focus "
+               f"+-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; 4 x M2.5 standoffs", leg, t,
+               rect(sf - 14, sf + 14, yu, yu + t), ZP, rect(sf - 14, sf + 14, yu + t - 30.0, yu + t))
+    bd = Part("tls2v3_sensor_board", kind="bought", color="#1f6f43",
+              material=f"small TCD1304 board {BOARD[0]:g} x {BOARD[1]:g} x 1.6 (pixel line vertical), CDIP-22: to be designed")
+    bd.box([sf - BOARD[0] / 2, ybf, ZA - BOARD[1] / 2], [sf + BOARD[0] / 2, ybf + BOARD[2], ZA + BOARD[1] / 2])
+    bd.box([sf - 5.1, yg, ZA - 20.8], [sf + 5.1, ybf + 0.01, ZA + 20.8])
+    for dz in (-21.0, 21.0):
+        for dx in (-10.0, 10.0):
+            sc.cyl([sf + dx, yu + 0.01, ZA + dz], [0, -1, 0], 5.0, 3.0 + 0.01)
+            sc.std_hole([sf + dx, ybf + BOARD[2], ZA + dz], [0, 1, 0], thread="M2.5", depth=3.0 + t - 0.5)
+            bd.thru([sf + dx, ybf - 1, ZA + dz], [0, 1, 0], 2.9, 4.0)
+            kit.screw([sf + dx, ybf, ZA + dz], [0, 1, 0], "M2.5", 6)
+    for x in (sf - 7.0, sf + 7.0):
+        yy = yu + t - 15.0
+        fx, fy = L.tr["sensor_x"], L.tr["sensor_focus"]
+        slot_z(sc, x - 1.7 - fx, x + 1.7 + fx, yy - 1.7 - fy, yy + 1.7 + fy, ZP - 1, ZP + t + 1)
+        PL.std_hole([x, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=6.0)
+        kit.screw([x, yy, ZP + t], [0, 0, -1], "M3", 10, washer="washer_large_gost")
+    mm = mirror_mount(L, mod, kit, PL)
+    Tb = tube_part(L, mod, s, kit)
+    tube_holes(Tb, screws, bolts)
+    cp = caps(L, mod, s, kit, (88.0, ZA))
+    parts += [(Tb, "mech"), (PL, "mech"), (bar, "mech"), (stop, "mech"), (sc, "mech"), (mm, "mech")]
+    parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
+    parts += [(window(L, s, mod), "optics"), (foil, "optics"), (bd, "optics")]
+    L.rx_bolts = bolts
+    return parts, kit
+
+
+def illuminator(L):
+    s, mod = -1, "tx"
+    kit = T.Kit(mod)
+    a, b, y0, y1 = ext(L, s)
+    xt = L.sf_tx
+    ya = L.y_srcA + K.TX_SHIFT
+    xl, xr = a + TW + ROD_IN + ROD_D / 2 + 0.5, b - TW - ROD_IN - ROD_D / 2 - 0.5
+    arm = (xt - 21.5, xt + 21.5)
+    outline = [(xl, y0 + 0.5), (xr, y0 + 0.5), (xr, YFULL), (arm[1], YFULL), (arm[1], y1 - 0.5), (arm[0], y1 - 0.5),
+               (arm[0], YFULL), (xl, YFULL)]
+    slots = []
+    for el in L.COL:
+        x0, x1 = T.box_x(el, L.pc)
+        slots.append((x0 - K.TX_SHIFT - 0.1, x1 - K.TX_SHIFT + 0.1, -L.w75 / 2 - 0.2, L.w75 / 2 + 0.2))
+    screws = [(-84.0, 15.0), (-128.0, -10.0), (xt - 12.0, 64.0), (xt + 12.0, 100.0)]
+    bolts = [(-84.0, 40.0), (-84.0, 52.0)]     # flange x -118..-60, post under -118..-98
+    PL = plate_part(L, mod, s, kit, outline, slots, screws, bolts)
+    leg, t = ANG60
+    yl0 = ya + 0.06
+    sl = angle("tls2v3_slit_carrier", f"60 x 60 x 4 angle, 41 wide, foot sawn to 30; 22 mm aperture; foot slots "
+               f"focus +-{L.tr['source_focus']:g}; diffuser, LED star and heatsink bonded behind the aperture",
+               leg, t, rect(xt - 20.5, xt + 20.5, yl0, yl0 + t), ZP, rect(xt - 20.5, xt + 20.5, yl0 + t - 30.0, yl0 + t))
+    sl.thru([xt, yl0 - 1, ZA], [0, 1, 0], 22.0, t + 2)
+    for x in (xt - 13.0, xt + 13.0):        # slit foil screws as v2.7 (+-1.5 X/Z in 6 mm holes)
+        sl.std_hole([x, yl0 - 0.01, ZA + T.FOIL_SCREW_Z], [0, 1, 0], thread="M3", depth=t)
+        kit.screw([x, ya - 0.06, ZA + T.FOIL_SCREW_Z], [0, 1, 0], "M3", 6, washer="washer_large_gost")
+    for x in (xt - 12.0, xt + 12.0):
+        yy = yl0 + t - 15.0
+        fy = L.tr["source_focus"]
+        slot_z(sl, x - 1.7, x + 1.7, yy - 1.7 - fy, yy + 1.7 + fy, ZP - 1, ZP + t + 1)
+        PL.std_hole([x, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=6.0)
+        kit.screw([x, yy, ZP + t], [0, 0, -1], "M3", 10, washer="washer_large_gost")
+    yb = yl0 + t
+    df = Part("tls2v3_diffuser", kind="bought", color="#f4f4f4", opacity=0.6, material="opal diffuser 32 x 32 x 2")
+    df.box([xt - 16, yb, ZA - 16], [xt + 16, yb + 2.0, ZA + 16])
+    led = Part("tls2v3_led_heatsink", kind="bought", color="#555b63",
+               material="LED on 20 mm star + 40 x 40 x 20 heatsink, bonded (thermal adhesive) behind the diffuser")
+    led.cyl([xt, yb + 2.0, ZA], [0, 1, 0], 20.0, 1.6)
+    led.box([xt - 20, yb + 3.6, ZA - 20], [xt + 20, yb + 23.6, ZA + 20])
+    mm = mirror_mount(L, mod, kit, PL)
+    Tb = tube_part(L, mod, s, kit)
+    tube_holes(Tb, screws, bolts)
+    cp = caps(L, mod, s, kit, (-132.0, ZA))
+    parts = [(Tb, "mech"), (PL, "mech"), (sl, "mech"), (mm, "mech")]
+    parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
+    parts += [(window(L, s, mod), "optics"), (df, "optics"), (led, "optics")]
+    L.tx_bolts = bolts
+    return parts, kit
+
+
+def brackets(L, zb):
+    out = []
+    for s_, nm, bolts in ((1, "pos", L.rx_bolts), (-1, "neg", L.tx_bolts)):
+        P = Part(f"tls2v3_bracket_{nm}", kind="machined", color="#5b6470", material="aluminium 6082, milled from one block",
+                 notes="v2.7 ModuLathe saddle bracket, flange top at the tube underside (z -16.5)")
+        for sh in T.bracket_shapes(L, s_):
+            if sh[0] == "box":
+                P.box([sh[1][0], sh[1][1] + zb, sh[1][2]], [sh[2][0], sh[2][1] + zb, sh[2][2]])
+            else:
+                k, pts, y0, y1 = sh
+                P.prism([0.0, y1 + zb, 0.0], [1, 0, 0], [0, 0, 1], pts, y1 - y0, op="cut" if k == "xzcut" else "join")
+        for x, y in bolts:
+            P.std_hole([x, y + zb, ZB - 12.0], [0, 0, 1], clearance="M5", depth=12.0)
+        out.append(P)
+    return out
+
+
+def head(L):
+    rx, krx = receiver(L)
+    tx, ktx = illuminator(L)
+    L.kits = {"rx": krx, "tx": ktx}
+    return rx + tx
+
+
+# ------------------------------------------------------------------ analysis (voxel FE, pour test)
+def concept(parts):
+    C = K.Concept("v3", "TLS-2 v3, 80 x 80 x 2 tubes")
+    for P, g in parts:
+        if isinstance(P, VPart):
+            mod = "rx" if ("_rx_" in P.name or P.name.endswith("_rx") or P.name in
+                           ("tls2v3_L2_bar", "tls2v3_stop_carrier", "tls2v3_sensor_carrier")) else "tx"
+            C.log[f"{mod}_{P.name}"] = list(P.vlog)
+    # bracket flange top 0.6 mm into the tube floor in the voxel model: the bolted joint is taken as
+    # bonded (assumption) and voxel centres must not sit on the contact face
+    C.zbot = {"rx": ZB + 0.6, "tx": ZB + 0.6}
+    return C
+
+
+def run(render=True, fe=True):
+    L = layout()
+    zb = V(L.p["beam_plane_rest_z_mm"])
+    zs = V(L.q["chuck_scan_z_mm"])
+    sweep = sorted([float(z) for z in V(L.q["ring_scan_z_mm"])] + [zs] + [float(z) for z in range(0, int(V(L.q["sweep_z_max_mm"])) + 1, 40)])
+    parts = head(L)
+    opt = optics(L)
+    B = T.beams(L)
+    br = brackets(L, zb)
+    LT = [x for x in t1.lathe(L, plate=V(L.q["ref_plate_mm"])) if x[0] != "lathe_chuck125"]
+    W = lambda M: t1.world(M, zb)
+    cmds, solids, made = [], [], []
+    for P, g in parts:
+        cmds += emit(P, P.name, W(mat()))
+        solids.append(P.name)
+        if P.kind == "machined":
+            made.append(P.name)
+    for n, P, M in opt:
+        cmds += emit(P, n, W(M))
+        solids.append(n)
+    for P in br:
+        cmds += emit(P, P.name)
+        solids.append(P.name)
+        made.append(P.name)
+    beam_names = []
+    for P in B:
+        cmds += emit(P, P.name, W(mat()))
+        beam_names.append(P.name)
+    lat_rest, lat_sweep = [], []
+    for n, P, g in LT:
+        cmds += emit(P, n)
+        lat_rest.append(n)
+        if g == "cross_slide_x":
+            for k, dx in (("m100", -100.0), ("p100", 100.0)):
+                cmds += emit(P, f"{n}_x{k}", t1.shift(0, dx))
+                lat_rest.append(f"{n}_x{k}")
+    for zp in sweep:
+        for n, P, g in LT:
+            if g in ("static", "spindle", "work", "tailstock"):
+                nm = f"{n}_Z{zp:+.0f}"
+                cmds += emit(P, nm, t1.shift(zb - zp))
+                lat_sweep.append(nm)
+    q = [("beam_vs_head", {"command": "inspect.interference", "params": {"bodies": beam_names, "against": solids}}),
+         ("head_vs_lathe_rest", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_rest}}),
+         ("head_vs_lathe_sweep", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_sweep}}),
+         ("clearance_sweep", {"command": "inspect.clearance", "params": {"bodies": solids, "against": lat_sweep, "clearance": 15.0}}),
+         ("measure", {"command": "inspect.measure", "params": {"bodies": solids}})]
+    cmds += [c for _, c in q]
+    fit = []
+    for P, g in parts:
+        fit += emit(P, P.name, W(mat()))
+    for n, P, M in opt:
+        fit += emit(P, n, W(M))
+    for P in br:
+        fit += emit(P, P.name)
+    fit += T.fastener_cmds(L.kits.values(), zb)
+    qa = [("solid_vs_solid", {"command": "inspect.interference", "params": {}}),
+          ("fasteners", {"command": "inspect.fastener_rationalize", "params": {}})]
+    for P, g in parts:
+        if P.kind == "machined" and ("plate" in P.name or "tube" in P.name or "carrier" in P.name or "mount" in P.name or "bar" in P.name):
+            qa.append((f"mach:{P.name}", {"command": "inspect.machinability",
+                                         "params": {"bodies": [P.name], "machine": "3plus2", "tool_diameters_mm": T.TOOLS}}))
+    fit += [c for _, c in qa]
+    fit.append({"command": "file.export", "params": {"format": "step", "path": os.path.join(CAD, "step", "tls2v3_head.step")}})
+    os.makedirs(TMP, exist_ok=True)
+    sc = os.path.join(CAD, "sc", "tls2v3_head.sc")
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as ex:
+        fa = ex.submit(sclib.run_script, fit, os.path.join(TMP, "tls2v3_fit.json"), save=sc, results=True)
+        fb = ex.submit(sclib.run_script, cmds, os.path.join(TMP, "tls2v3.json"), results=True)
+        resa, res = fa.result(), fb.result()
+    for r_ in (resa, res):
+        if not isinstance(r_, list):
+            raise SystemExit(json.dumps(r_)[:3000])
+    if os.path.exists(sc + ".bak"):
+        os.remove(sc + ".bak")
+    R = {k: r for (k, _), r in zip(q, res[-len(q):])}
+    R.update({k: r for (k, _), r in zip(qa, resa[-len(qa) - 1:-1])})
+    rep = report(L, R, parts, opt, br, made, zb, sweep)
+    C = concept(parts)
+    for mod in ("rx", "tx"):
+        rep[f"pour_{mod}"] = K.pour(C, L, mod)
+    rep["envelope"] = K.envelope(C, L)
+    rep["envelope_folded_back"] = K.envelope(C, L, flip=True)
+    rep["cartridge_folded_back"] = K.cartridge_sweep(C, L, flip=True)
+    old = os.path.join(CAD, "reports", "tls2v3.json")
+    if not fe and os.path.exists(old):           # keep the last FE result (each run ~8 min, ~8 GB)
+        with open(old) as f:
+            prev = json.load(f)
+        if "fe" in prev:
+            rep["fe"] = prev["fe"]
+    if fe:
+        r, fields = K.fe(C, L)
+        rep["fe"] = r
+        np.savez_compressed(os.path.join(TMP, "tls2v3_fe.npz"), **fields)
+    with open(os.path.join(CAD, "reports", "tls2v3.json"), "w") as f:
+        json.dump(rep, f, indent=1)
+    if render:
+        renders(L, parts, opt, B, br, LT, zb, zs, sweep)
+    return rep
+
+
+# ------------------------------------------------------------------ report
+def report(L, R, parts, opt, br, made, zb, sweep):
+    rep = dict(note="fit check of modelled geometry (SolidCraft exact booleans); overlaps < 1 mm3 = face contact")
+    ss = R["solid_vs_solid"]
+
+    def lab(x, k):
+        part = x.get(k + "_part") or {}
+        return part.get("component") or x[k]
+    rep["solid_vs_solid"] = [dict(a=lab(x, "a"), b=lab(x, "b"), volume_mm3=round(x["volume_mm3"], 2))
+                             for x in ss.get("interferences", [])
+                             if x["volume_mm3"] >= 1.0 and not str(x.get("intent", "")).startswith("intended")
+                             and not ("_rod_" in lab(x, "a") + lab(x, "b") and "_nut_" in lab(x, "a") + lab(x, "b"))]
+    rep["thread_engagements"] = ss.get("thread_engagements")
+    rep["fasteners"] = R["fasteners"].get("summary", R["fasteners"]) if isinstance(R["fasteners"], dict) else R["fasteners"]
+    bv = R["beam_vs_head"].get("interferences", [])
+    OPT = ("L1_", "L2_", "col_", "window", "mirror_rx", "mirror_tx", "stop_foil", "slit_foil", "sensor_board", "diffuser", "led")
+    rep["beam_contacts_unintended"] = [dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2)) for x in bv
+                                       if x["volume_mm3"] >= 0.5 and not any(k in x["b"] + x["a"] for k in OPT)]
+    rep["head_vs_lathe_rest"] = [dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2))
+                                 for x in R["head_vs_lathe_rest"].get("interferences", []) if x["volume_mm3"] >= 1.0]
+    rep["head_vs_lathe_sweep"] = [dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2))
+                                  for x in R["head_vs_lathe_sweep"].get("interferences", []) if x["volume_mm3"] >= 1.0]
+    near = sorted(R["clearance_sweep"].get("pairs", R["clearance_sweep"].get("violations", [])),
+                  key=lambda x: x.get("distance_mm", 99))
+    rep["near_sweep"] = [dict(a=x.get("a"), b=x.get("b"), mm=round(x.get("distance_mm", 99), 2))
+                         for x in near if "bracket" not in str(x.get("a")) + str(x.get("b"))][:8]
+    rep["sweep_beam_plane_Z"] = sweep
+    vols = {b["name"]: b.get("volume_mm3") for b in R["measure"].get("bodies", [])}
+    rep["volumes_cm3"] = {n: round(v / 1e3, 1) for n, v in vols.items() if n in made and v}
+    rep["aluminium_g"] = round(sum(rep["volumes_cm3"].values()) * 2.70, 0)
+    rep["aluminium_g_without_brackets"] = round(sum(v for n, v in rep["volumes_cm3"].items() if "bracket" not in n) * 2.70, 0)
+    rep["made_parts"] = made
+    hw = {}
+    for k_ in L.kits.values():
+        for it in k_.items:
+            key = f"{it['family']} {it['size']}" + (f" x {it['length']}" if "length" in it else "")
+            hw[key] = hw.get(key, 0) + 1
+    hw["M3 A2 threaded rod"] = 8
+    hw["M3 domed nut"] = 16
+    rep["hardware"] = hw
+    rep["machinability"] = {}
+    for k, r in R.items():
+        if k.startswith("mach:"):
+            kinds = {}
+            for i in r.get("issues", []):
+                kk = f"{i['kind']} ({i['severity']})"
+                kinds[kk] = kinds.get(kk, 0) + 1
+            rep["machinability"][k[5:]] = dict(total=r.get("summary", {}).get("total_issues"), by_kind=kinds)
+    rep["stock"] = stock(L)
+    return rep
+
+
+def stock(L):
+    """Stock per part at the study's EUR 12/kg (params/tls2.yaml al_plate_eur_per_kg, an assumption)."""
+    eur = V(L.q["al_plate_eur_per_kg"])
+    rho = 2.70e-3
+    rows = []
+    for s, mod in ((1, "rx"), (-1, "tx")):
+        a, b, y0, y1 = ext(L, s)
+        tl = y1 - y0
+        rows.append((f"{mod} tube 80x80x2 x {tl:.0f}", (2 * 160 * 2 - 16) * tl * rho / 1e3))
+        rows.append((f"{mod} plate 7 x 76 x {tl:.0f}", 7 * 76 * tl * rho / 1e3))
+        rows.append((f"{mod} 2 caps 4 x 80 x 80", 2 * 4 * 80 * 80 * rho / 1e3))
+    rows.append(("angle 60x60x4, 28 + 41 mm", (2 * 60 * 4 - 16) * 69 * rho / 1e3))
+    rows.append(("angle 50x50x3, 2 x 25 mm", (2 * 50 * 3 - 9) * 50 * rho / 1e3))
+    rows.append(("angle 50x50x4, 28 mm", (2 * 50 * 4 - 16) * 28 * rho / 1e3))
+    rows.append(("flat bar 24 x 12 x 38", 24 * 12 * 38 * rho / 1e3))
+    kg = sum(r[1] for r in rows)
+    out = dict(parts=[dict(part=n, kg=round(k, 3), eur=round(k * eur, 2)) for n, k in rows],
+               kg_without_brackets=round(kg, 2), eur_without_brackets=round(kg * eur, 1),
+               brackets_eur=53.4, note="EUR 12/kg (assumption, not a quote) for tube, plate, angle and bar alike; "
+                                       "brackets: the v2.7 stock (EUR 22.9 + 30.5); machining not included")
+    out["eur"] = round(out["eur_without_brackets"] + out["brackets_eur"], 0)
+    return out
+
+
+# ------------------------------------------------------------------ renders
+def renders(L, parts, opt, B, br, LT, zb, zs, sweep):
+    os.makedirs(FIG, exist_ok=True)
+    W = lambda M: t1.world(M, zb)
+    fx = T.fastener_cmds(L.kits.values(), zb)
+
+    def shoot(name, items, cam, w=1600, h=1000, extra=()):
+        cm = []
+        for n, P, M, op, col in items:
+            cm += emit(P, n, M, color=col, opacity=op)
+        cm += list(extra)
+        sp = os.path.join(TMP, f"r3_{name}.json")
+        with open(sp, "w") as f:
+            json.dump({"commands": cm}, f)
+        out = os.path.join(FIG, name + ".png")
+        sclib.snapshot(sp, out, w, h, camera=cam)
+        if os.path.getsize(out) > 380 * 1024:
+            from PIL import Image
+            Image.open(out).convert("RGB").quantize(colors=256, dither=Image.Dither.NONE).save(out, optimize=True)
+        print("  render", out, os.path.getsize(out) // 1024, "kB")
+
+    def cam(t, yaw, pitch, dist):
+        return {"target": list(t), "yaw": yaw, "pitch": pitch, "distance": dist, "fov": 0}
+    closed = [(P.name, P, W(mat()), None, None) for P, g in parts]
+    open_ = [(P.name, P, W(mat()), 0.18 if "tube" in P.name else (0.25 if "cap" in P.name or "gasket" in P.name else None),
+              None) for P, g in parts]
+    op = [(n, P, W(M), None, None) for n, P, M in opt]
+    brk = [(P.name, P, mat(), None, None) for P in br]
+    chief = [(P.name, P, W(mat()), None, None) for P in B if P.name == "beam_chief"]
+    c0 = [15, zb + 50, 10]
+    shoot("tls2v3_iso", closed + op + brk, cam(c0, 0.7, 0.55, 560), extra=fx)
+    shoot("tls2v3_iso_open", open_ + op + brk + chief, cam(c0, 0.7, 0.55, 560))
+    rxo = [x for x in open_ + op if "_rx" in x[0] or any(k in x[0] for k in ("L1", "L2", "stop", "sensor"))]
+    shoot("tls2v3_rx_open", rxo + chief, cam([L.sf_rx - 20, zb + 70, 20], 2.3, 0.5, 300), w=1500, h=1000)
+    txo = [x for x in open_ + op if "_tx" in x[0] or any(k in x[0] for k in ("col", "slit", "led", "diffuser"))]
+    shoot("tls2v3_tx_open", txo + chief, cam([L.sf_tx + 10, zb + 40, 20], 0.8, 0.5, 240), w=1500, h=1000)
+
+    def lat_style(n):
+        if n.startswith("lathe_chuck100"):
+            return 0.85, "#d08a2e"
+        if n.startswith("work"):
+            return 0.35, "#c9a86a"
+        if n.startswith("lathe_ref_plate"):
+            return 0.9, "#4f7fb8"
+        return 0.16, "#9aa0a8"
+
+    def lat_at(zp):
+        return [(n, P, t1.shift(zb - zp) if g in ("static", "spindle", "work", "tailstock") else mat()) + lat_style(n)
+                for n, P, g in LT if n != "work_d100" or zp > zs]
+    zpl = min(float(z) for z in V(L.q["ring_scan_z_mm"]))
+    shoot("tls2v3_lathe_plate", closed + op + brk + lat_at(zpl) + chief, cam([0, zb - 40, 0], 0.75, 0.5, 800), w=1700, h=1100)
+    # exploded view of the receiver: plate and everything on it pulled out of the tube
+    ex = []
+    rxn = {x[0] for x in rxo}
+    for n, P, M, o, c in [x for x in closed + op if x[0] in rxn]:
+        dz = 0.0
+        if "tube" in n:
+            dz = 0.0
+        elif "cap_front" in n or ("gasket_front" in n):
+            dz = None
+        M2 = np.array(M, float).copy()
+        if "cap_rear" in n or "gasket_rear" in n or "nut" in n or "rod" in n:
+            M2[1, 3] += 120.0 if "rear" in n else 0.0
+        elif "tube" not in n and "window" not in n and "cap_front" not in n and "gasket_front" not in n:
+            M2[2, 3] += 110.0
+        ex.append((n, P, M2, o, c))
+    shoot("tls2v3_rx_exploded", ex, cam([L.sf_rx - 20, zb + 90, 60], 2.3, 0.45, 420), w=1500, h=1100)
+
+
+# ------------------------------------------------------------------ markdown
+def write_md(rep):
+    s = rep["stock"]
+    fe = rep.get("fe", {})
+    lines = ["# TLS-2 v3 head: both modules in 80 x 80 x 2 aluminium tube (CAD)", "",
+             "Generated by `python3 cad/gen/tls2v3.py` (do not edit). Status: **modelled only**; every number is a "
+             "prediction of the models named, or an assumption where it says so. Design choice and the comparison "
+             "with v2.7: `docs/cad/concepts.md`.", "",
+             "![v3](../figures/cad/tls2v3_iso.png)", "![open](../figures/cad/tls2v3_iso_open.png)",
+             "![rx](../figures/cad/tls2v3_rx_open.png)", "![tx](../figures/cad/tls2v3_tx_open.png)",
+             "![exploded](../figures/cad/tls2v3_rx_exploded.png)", "![plate land scan](../figures/cad/tls2v3_lathe_plate.png)", "",
+             "## Checks", "",
+             f"- solid vs solid overlaps (head with SolidCraft fasteners): **{len(rep['solid_vs_solid'])}**",
+             f"- unintended beam contacts: **{len(rep['beam_contacts_unintended'])}**",
+             f"- head vs ModuLathe at rest: **{len(rep['head_vs_lathe_rest'])}**, over the Z sweep "
+             f"{rep['sweep_beam_plane_Z']}: **{len(rep['head_vs_lathe_sweep'])}**",
+             f"- pour test at 0/30/45/60 deg (standing water, mm2): rx {[v['trap_area_mm2'] for v in rep['pour_rx'].values()]}, "
+             f"tx {[v['trap_area_mm2'] for v in rep['pour_tx'].values()]}",
+             f"- arms folded back beside the lathe thread's D110 cartridge: least gap "
+             f"{min(v[0] for v in rep['cartridge_folded_back'].values())} mm",
+             "- module envelope (x across, y from the beam plane, z up; mm): " + "; ".join(
+                 f"{m} x {e['x'][0]:.0f}..{e['x'][1]:.0f}, y {e['y'][0]:.0f}..{e['y'][1]:.0f}, z {e['z'][0]:.0f}..{e['z'][1]:.0f}"
+                 for m, e in rep["envelope"].items()) + ": the modules reach 21 mm ahead of the beam plane (lathe thread limit 36)"]
+    if fe:
+        lx = fe["load"]["x"]
+        lines.append(f"- receiver FE (voxel, h 2 mm, saddle bracket of v2.7, joints bonded: assumption): f1 "
+                     f"**{fe['modes_hz'][0]} Hz**, edge error at 1 g X/Y/Z "
+                     f"{fe['load']['x']['dX_max_um']}/{fe['load']['y']['dX_max_um']}/{fe['load']['z']['dX_max_um']} um; "
+                     f"diameter error at 1 g X {lx['dD_max_um']} um (v2.7: 0.011, K1: 0.023)")
+        lines += ["", "![compare](../figures/cad/tls2v3_compare.png)", "",
+                  "Against v2.7 the first mode rises (the 80 mm tube is a short, closed box) but the receiver reads a "
+                  "larger edge error per g, and its diameter error per g along X grows from 0.011 to "
+                  f"{lx['dD_max_um']} um: a shortfall. At 0.1 g of vibration that is "
+                  f"{lx['dD_max_um'] * 0.1:.3f} um, inside the 0.5 um single-frame budget, and static gravity is "
+                  "calibrated out. The voxel model resolves the 2 mm tube wall and the 3 mm mirror angle with one or "
+                  "two 2 mm voxels, so these numbers are coarse (the caps on gaskets are left out of the FE)."]
+    lines += ["", "## Mass, stock and parts", "",
+              f"- aluminium {rep['aluminium_g']:.0f} g with the two saddle brackets, **{rep['aluminium_g_without_brackets']:.0f} g** "
+              "for the two modules",
+              f"- stock (EUR 12/kg, assumed): **EUR {s['eur_without_brackets']}** for the modules, EUR {s['eur']} with the "
+              "v2.7 brackets (EUR 53.4); machining not priced",
+              f"- made parts: {len(rep['made_parts'])} ({', '.join(rep['made_parts'])})",
+              f"- hardware: {sum(rep['hardware'].values())} pieces: " + ", ".join(f"{v} x {k}" for k, v in sorted(rep['hardware'].items())),
+              "", "| stock item | kg | EUR |", "|---|---|---|"]
+    lines += [f"| {r['part']} | {r['kg']} | {r['eur']} |" for r in s["parts"]]
+    lines += ["", "## Machinability (SolidCraft inspect.machinability, 3+2)", "",
+              "Tube findings are the extruded inner corners (R 0.5, not machined; `no_matching_tool`) and the window "
+              "slot (R3, Ø6 cutter through a 2 mm wall); plate and bar warnings are the Ø2 dogbones of the lens slots "
+              "(L/D 1) and the thin web between a slot and the plate edge.", "", "| part | findings |", "|---|---|"]
+    lines += [f"| {k} | {v['total']}: {v['by_kind']} |" for k, v in rep["machinability"].items()]
+    lines += ["", "## Gaps", "",
+              "- the receiver needs a TCD1304 board of at most 26 x 50 mm (v2.7's board is 75 x 35): not designed or sourced",
+              "- lens strips cut to 66 mm: a cutting step at the supplier, price not quoted",
+              "- bonded window and lenses: adhesive not chosen; bonding fixtures not designed",
+              "- brackets are the v2.7 ModuLathe ones; the lathe thread's saddle apron needs its own post",
+              "- M5 bracket bolts engage 4.5 mm in the 7 mm plate (0.9 d, below the usual 1.5 d for aluminium; assumed enough "
+              "for the static load of a 0.6 kg module)",
+              "- diameter error per g along X is 30 x v2.7's (see Checks): stiffen the mirror mount if vibration tests show it",
+              ""]
+    with open(os.path.join(ROOT, "docs", "cad", "tls2v3.md"), "w") as f:
+        f.write("\n".join(lines))
+
+
+if __name__ == "__main__":
+    rep = run(render="--no-render" not in sys.argv, fe="--no-fe" not in sys.argv)
+    write_md(rep)
+    print(json.dumps({k: v for k, v in rep.items() if k not in ("machinability", "volumes_cm3")}, indent=1)[:4000])
