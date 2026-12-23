@@ -291,7 +291,12 @@ const FRAME_BODY: usize = INFO_LEN + PACKED_LEN;
 /// Two 12-bit values in three bytes, lowest bits first (`Mono12p` of the EMVA pixel format
 /// naming convention, PFNC).
 pub fn pack12(pixels: &[u16], out: &mut [u8]) {
-    for (p, o) in pixels.chunks_exact(2).zip(out.chunks_exact_mut(3)) {
+    for (p, o) in pixels
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(out.as_chunks_mut::<3>().0)
+    {
         o[0] = p[0] as u8;
         o[1] = (p[0] >> 8 & 0x0F) as u8 | (p[1] << 4) as u8;
         o[2] = (p[1] >> 4) as u8;
@@ -300,7 +305,7 @@ pub fn pack12(pixels: &[u16], out: &mut [u8]) {
 
 /// Inverse of [`pack12`], value by value.
 pub fn unpack12(packed: &[u8]) -> impl Iterator<Item = u16> + '_ {
-    packed.chunks_exact(3).flat_map(|b| {
+    packed.as_chunks::<3>().0.iter().flat_map(|b| {
         let [a, m, c] = [u16::from(b[0]), u16::from(b[1]), u16::from(b[2])];
         [a | (m & 0x0F) << 8, m >> 4 | c << 4]
     })

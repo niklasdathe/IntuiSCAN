@@ -56,7 +56,7 @@ jobs:
       - name: run the firmware on the simulated controller
         run: |
           pip install pytest pytest-xdist unicorn pyelftools
-          pytest sim/firmware -q -n 4 -rP
+          python -m pytest sim/firmware -q -n 4 -rP
           python firmware/make_bin.py intuiscan-firmware.bin
       - uses: actions/upload-artifact@v4
         with:

@@ -213,6 +213,9 @@ pub struct ScannerSource<T: Read + Write> {
     pub damaged: u64,
     /// Turns after which the index did not come back at a whole number of counts per turn.
     pub index_slips: u64,
+    /// Frames sent before the first index pulse of Z: Z is relative, and nothing shows that the Z
+    /// encoder is alive (its lines are undefined while the drive is off).
+    pub no_z_index: u64,
 }
 
 impl<T: Read + Write> ScannerSource<T> {
@@ -234,6 +237,7 @@ impl<T: Read + Write> ScannerSource<T> {
             dropped: 0,
             damaged: 0,
             index_slips: 0,
+            no_z_index: 0,
         })
     }
 
@@ -271,6 +275,7 @@ impl<T: Read + Write> ScannerSource<T> {
             flags |= aux_flags::ENCODER_INDEX_MISSING;
             0
         };
+        self.no_z_index += u64::from(i.flags & frame_flags::Z_INDEX == 0);
         let led_ma = f64::from(i.led) * V_PER_CODE / LED_V_PER_A * 1000.0;
         if self.set.led && led_ma < LED_MIN * LED_MA {
             flags |= aux_flags::LED_NOT_SETTLED;
@@ -549,6 +554,7 @@ mod tests {
         // Reference: docs/formats/raw-v1.md, flags of aux.csv; carrier-board.md for the monitors.
         let mut p: Vec<FrameInfo> = (0..4).map(info).collect();
         p[0].flags = frame_flags::LED;
+        p[1].flags |= frame_flags::Z_INDEX;
         p[1].led = 2300; // 309 mA
         p[2].v5 = 2700; // 4.35 V
         p[3].index += 5; // five counts lost since the last index
@@ -563,6 +569,9 @@ mod tests {
         assert_eq!(a[3].flags, 0);
         assert!(a[3].temp_head_c.is_nan());
         assert_eq!(s.index_slips, 1);
+        // Reference: docs/electronics/lathe-board.md: one Z index per motor turn; before the first
+        // one nothing shows that the drive is on.
+        assert_eq!(s.no_z_index, 3);
     }
 
     #[test]

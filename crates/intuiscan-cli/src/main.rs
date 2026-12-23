@@ -283,6 +283,10 @@ fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
         "turns of the spindle encoder with lost or added counts",
     );
     count(
+        src.no_z_index,
+        "frames before the first Z index: switch the Z drive on and move Z by one motor turn",
+    );
+    count(
         flagged(aux_flags::LED_NOT_SETTLED),
         "frames with too little LED current",
     );
