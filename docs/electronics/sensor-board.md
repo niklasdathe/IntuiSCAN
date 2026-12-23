@@ -56,7 +56,7 @@ PA0. Pin 8 rises with light, so the capture must be marked
 | Unused CCD pins | pins 6–20 to ground | as in the datasheet's drive circuit (page 11, sourced) |
 | OS follower | half of an MCP6022 on 5 V | the CCD's output impedance is 0.5–1 kΩ (sourced); the follower drives the cable |
 | Gain stage | other half: V = 5.02 · V_trim − 4.02 · V_OS | 0.6 V swing becomes 2.4 V: about 3000 of the 4096 ADC codes instead of 745 (calculated) |
-| Reference | LM4040, 3.0 V, with the multi-turn trimmer RV1 | sets the dark level of pin 8 to 0.3 V for any OS level of 1.5–3.5 V (sourced spread; trimmer needs 1.26–2.86 V, has 1.21–3.0 V, calculated) |
+| Reference | TI LM4040C30IDBZR, 3.0 V, with the multi-turn trimmer RV1 | sets the dark level of pin 8 to 0.3 V for any OS level of 1.5–3.5 V (sourced spread; trimmer needs 1.26–2.86 V, has 1.21–3.0 V, calculated) |
 | Output clamp | BAT54C from both outputs into the 3.0 V reference | outputs end near 3.3 V when the CCD is unplugged; 14 mA worst case, the reference takes 15 mA (sourced) |
 
 Speed (calculated, upper estimate): a full-scale step settles to half a 12-bit LSB in 2.0 µs with a 300 pF
@@ -121,4 +121,4 @@ freerouting. Changes go into `design.py`, not into the KiCad files.
 
 Sources: [TCD1304DG](https://toshiba.semicon-storage.com/info/TCD1304DG_Web_Datasheet_en_20260520.pdf?did=13709&prodName=TCD1304DG),
 [TPS736](https://www.ti.com/lit/gpn/tps736), [SN74AHC86](https://www.ti.com/lit/gpn/sn74ahc86),
-[MCP6022](https://logosfoundation.org/instrum_gwr/rodo/MCP6023.pdf), [LM4040-N](https://www.ti.com/lit/gpn/lm4040-n).
+[MCP6022](https://logosfoundation.org/instrum_gwr/rodo/MCP6023.pdf), [LM4040](https://www.ti.com/lit/gpn/LM4040).

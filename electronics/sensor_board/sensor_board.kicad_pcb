@@ -5020,7 +5020,7 @@
 				)
 			)
 		)
-		(property "Part" "TI LM4040CIM3-3.0 (SOT-23)"
+		(property "Part" "TI LM4040C30IDBZR (SOT-23)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
