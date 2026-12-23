@@ -388,9 +388,10 @@ class Build:
         return x + self.window_shift_mm
 
     def render(self, features, rng, Y=0.0, dT=0.0, led_scale=1.0, exposure_us=None,
-               blur=None):
+               before=None):
         """One frame (uint16[3694]).  features: list of feature tuples in head X (mm),
-        or a list of such lists (sub-exposure positions for motion blur)."""
+        or a list of such lists (sub-exposure positions for motion blur).  before: electrons
+        of the frame before (self.last_e), for the lag of the shutter; None = same light."""
         exp_s = (exposure_us or self.exposure_us) * 1e-6
         rx = self.rx if not dT else self.rx.thermal(dT)
         Xu = rx.X_of_u(Y)
@@ -430,7 +431,8 @@ class Build:
 
         I = integrate_pixels(I_of_X, lambda u: Xu(u - du), n)
         e = I * self.rate_e_per_s * exp_s * led_scale * (1 + self.led_tc_per_K * dT)
-        return self.sensor.expose(e, exp_s, rng)
+        self.last_e = e
+        return self.sensor.expose(e, exp_s, rng, before_e_active=before)
 
     def render_dark(self, rng, exposure_us=None):
         exp_s = (exposure_us or self.exposure_us) * 1e-6
@@ -533,6 +535,7 @@ def capture(build: Build, machine: Machine, part: Part, shot: Shot, path, rng,
     w = 2 * np.pi * machine.rpm / 60.0
     slot = P.v(build.params, "receiver.field_mask_slot_um") * 1e-3 / abs(P.v(build.params, "receiver.magnification"))
     frames, aux, tr = [], [], []
+    build.last_e = None
     for k in range(shot.n):
         t_mid = shot.t0_s + k / fr
         subs = []
@@ -567,7 +570,7 @@ def capture(build: Build, machine: Machine, part: Part, shot: Shot, path, rng,
             tops.append(xtop)
             bots.append(bot)
             xcs.append(xc)
-        frame = build.render(subs, rng, Y=shot.Y, dT=shot.dT, led_scale=shot.led_scale)
+        frame = build.render(subs, rng, Y=shot.Y, dT=shot.dT, led_scale=shot.led_scale, before=build.last_e)
         # latched counters at the exposure midpoint, with latch jitter
         tl = t_mid + machine.jitter_us * 1e-6 * rng.standard_normal()
         th_l = shot.theta0 + w * (tl - shot.t0_s)

@@ -15,6 +15,7 @@ crates/
     edge        coarse localisation, 50 % threshold, erf-ESF fit, template fit, two-edge model
     calib       u_px -> X map + centerline, certified artifacts, calib-v1.json
     profile     Z bins, theta aggregation, runout harmonic, shoulders -> profile-v1.json
+    reference   chuck band and spindle flange: R(theta) tables, axis X_c(theta), checks
     harmonic    x(theta) = c + R + e cos(theta - phi) fit
     edges_io    edges-v1.csv
     pipeline    capture -> edges glue
@@ -64,6 +65,11 @@ intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
                  [--kind measure|dark|flat] [--artifact ID] [--byte-order le|be]
 intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                  [--dark DIR] [--flat DIR] [--max-edges N]
+                 [--rezero DIR [--rezero-center MM]]
+                 [--ref ref.json --band DIR [--band-after DIR] [--ref-out ref.json]]
+intuiscan reference flange <dir> [--pin DIR] --calib calib.json --out ref.json
+intuiscan reference band|check <dir> --flange DIR --ref ref.json --calib calib.json
+                 [--out ref.json] [--minutes MIN]
 intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                  [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
                  [--thermal DIR,DIR[,...]] [--sweep DIR[,DIR...]]
@@ -93,6 +99,11 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
   `replay` then subtracts `k (T_head - T_ref)` from every X. `replay --rezero DIR
   [--rezero-center MM]` instead (or as well) measures the datum pin's mid-point now
   and subtracts its offset from the centre (default 0: pin on the spindle axis).
+* Chuck band (issue #143): `replay --ref --band` takes the axis from the reference band on
+  the chuck rim, read for one turn before (and with `--band-after` also after) the scan:
+  `X_c(theta) = X_band(theta) - R_band(theta)`. `reference` records the tables, checks how
+  the chuck sits and whether the machine is warm: `docs/formats/reference-v1.md`. Rendered
+  two-hour warm-up run: D error 0.65 um instead of 15.4 um (`docs/sim/report.md` §8.1).
 * Swept pins (issue #103): `calibrate --sweep DIR[,DIR...]` takes captures of certified pins
   that are moved across the field, both edges in view, to positions nobody has to know, and
   fits a map with one knot per millimetre instead of a polynomial (`sweep`, key `field` in
@@ -132,7 +143,7 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
   "diameter_mm","u_diameter_um","center_x_mm","certificate"}], "captures":{...}}`.
 * Exit status is non-zero on any error; warnings go to stderr.
 
-Formats: `docs/formats/{raw-v1,edges-v1,calib-v1,artifacts-v1,aux-stream-v1}.md`. edges-v1 has three extra diagnostic
+Formats: `docs/formats/{raw-v1,edges-v1,calib-v1,reference-v1,artifacts-v1,aux-stream-v1}.md`. edges-v1 has three extra diagnostic
 columns after the documented ten (`sigma_px,width_px,contrast`); readers find columns by
 name. Flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
 4 too many edges, 5 outside calibrated range, 6 contamination.
@@ -188,6 +199,8 @@ thermal drift) are the subject of the simulation workstream (`docs/sim/`).
 * Sustained throughput, USB latency and dropped-frame handling.
 * The temporal speck check constants (open beam >= 40 px from an edge, >= 5 open
   frames, 40 px reach) are assumptions without an outside reference.
+* An edge is found only where the light reaches 70 % of the flat's (`DetectOptions`): when
+  the LED fades below that, a frame has no edges and nothing says why.
 * The contamination test constants (`CONTAMINATION_K` = 5, floor 0.5 %, 5-px box), the
   dark-in-flat limit (50 %, 3 px, 8 px margin) and the shoulder threshold (20 um) are
   assumptions without an outside reference.

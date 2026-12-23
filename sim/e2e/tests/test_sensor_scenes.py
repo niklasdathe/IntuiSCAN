@@ -98,3 +98,73 @@ def test_rust_estimator_on_capture_closed_form_scale(tmp_path):
     mag = abs(b.rx.system.f2 / b.rx.system.f1) if hasattr(b.rx.system, "f2") else 0.5
     expected = 10.0 * mag / 8e-3
     assert us[1] - us[0] == pytest.approx(expected, rel=2e-4)
+
+
+def quiet(**kw):
+    """A sensor without noise worth speaking of (many electrons, fine ADC)."""
+    base = dict(cg_uV_per_e=1e-4, adc_bits=16, analog_gain=4.0, dark_level_counts=3600, read_noise_mV=0.0,
+                prnu_rms=0.0, dsnu_mV=0.0, dark_mV_per_10ms=0.0)
+    return TCD1304(**{**base, **kw})
+
+
+def test_total_transfer_efficiency():
+    # Reference: Toshiba TCD1304DG datasheet rev. 1.5 (2026-05-20) p. 3, total transfer
+    # efficiency 95 % typ = the part of the last packet that arrives in its own element;
+    # two registers (block diagram p. 2), so the rest comes two elements later. Charge is
+    # conserved (Janesick, Scientific Charge-Coupled Devices, 2001, ch. 5).
+    s = quiet(tte=0.95)
+    e = np.zeros(s.elements)
+    last = s.elements - 1
+    e[last] = 1e5
+    assert s.transfer(e)[last] == pytest.approx(0.95e5, rel=1e-12)
+    e[:] = 0
+    e[1801] = 1e5                                # half way: half the transfers
+    o = s.transfer(e)
+    assert o[1801] == pytest.approx(1e5 * 0.95 ** (901 / 1847), rel=1e-12)
+    assert o.sum() == pytest.approx(1e5, rel=1e-9)
+    assert o[1802] == 0 and o[1803] > 0.99 * (1e5 - o[1801] - o[1805])
+
+
+def test_transfer_loss_moves_an_edge_by_two_elements_per_transfer_lost():
+    # Reference: closed form. Deferral by j packets is Poisson(L), so its mean is L packets =
+    # 2 L elements, and an edge (the integral of its line spread) moves by that mean whatever
+    # its shape. At the end of the line 2 * -ln(0.95) = 0.103 elements.
+    s = quiet(tte=0.95)
+    k = np.arange(s.elements)
+    u0 = 3000.0
+    e = 1e5 / (1 + np.exp((k - u0) / 1.5))       # bright before, dark after the edge
+    d = s.transfer(e) - e
+    d[:2980] = 0                                 # charge that crossed into the edge from the plateau
+    L = -np.log(0.95) * (u0 / 2 + 1) / 1847
+    assert d.sum() / 1e5 == pytest.approx(2 * L, rel=0.01)
+
+
+def test_register_imbalance():
+    # Reference: Toshiba TCD1304DG datasheet rev. 1.5 p. 3, note 3: |mean of the odd elements
+    # - mean of the even| / mean of all, <= 3 %.
+    s = quiet(imbalance=0.03)
+    sig = s.counts_to_e(s.expose(np.full(s.active_count, 0.5 * s.full_well_e), 1e-4, np.random.default_rng(0)))[s.active]
+    assert abs(sig[0::2].mean() - sig[1::2].mean()) / sig.mean() == pytest.approx(0.03, rel=0.02)
+
+
+def test_shutter_lag_limits():
+    # Reference: Toshiba TCD1304DG datasheet rev. 1.5 p. 3: at most 10 mV of image lag. A dark
+    # frame after a saturated one shows that, in both models of the lag.
+    for trap in (False, True):
+        s = quiet(lag_mV=10.0, lag_trap=trap)
+        full = np.full(s.active_count, s.full_well_e)
+        sig = s.counts_to_e(s.expose(0 * full, 1e-4, np.random.default_rng(0), before_e_active=full))[s.active]
+        assert sig.mean() * s.cg_uV_per_e * 1e-3 == pytest.approx(10.0, rel=0.01)
+
+
+def test_light_loss_of_the_glass_surfaces():
+    # Reference: Fresnel equations at normal incidence, R = ((n - 1)/(n + 1))^2 (Hecht, Optics,
+    # 5th ed., sec. 4.6.3), n of K9 at 527 nm (Sellmeier, sim/optics/materials.py). 6 lenses =
+    # 12 surfaces, 2 windows = 4; two aluminium mirrors at 0.90 (assumed).
+    from sim.optics import materials as mat
+    p = P.load()
+    n = float(mat.MATERIALS["K9"].n(P.v(p, "source.wavelength_nm") * 1e-3))
+    T = 1 - ((n - 1) / (n + 1)) ** 2
+    ph = P.sim(p)["photometry"]
+    assert ph["optics_transmission"] == pytest.approx(T ** 12 * 0.90 ** 2, abs=0.005)
+    assert ph["window_transmission"] == pytest.approx(T ** 4, abs=0.005)

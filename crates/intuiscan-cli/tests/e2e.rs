@@ -627,3 +627,150 @@ fn ptc_command_recovers_the_full_well_of_a_synthetic_sensor() {
     assert!(!run(&args).0);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// One revolution (125 frames) of a surface `r(θ)` on an axis displaced by `off`.
+fn ring(root: &Path, name: &str, z: f64, off: f64, seed: u64, r: impl Fn(f64) -> f64) -> String {
+    let mut cap = rod_capture(
+        125,
+        1.0,
+        0.0,
+        0.0,
+        seed,
+        |i| {
+            let th = (i as f64 * 4096.0 / 125.0).round() / 4096.0 * std::f64::consts::TAU;
+            (z, r(th), off)
+        },
+        None,
+    );
+    cap.meta.dark_capture = Some("../../dark".into());
+    cap.meta.flat_capture = Some("../../flat".into());
+    let dir = root.join("t").join(name);
+    write_capture(&dir, &cap).unwrap();
+    s(&dir).to_string()
+}
+
+#[test]
+fn the_chuck_band_carries_the_axis_through_drift_and_a_chuck_change() {
+    // Reference: closed form (docs/optics/reference-ring.md §1, §3b, §4): every reading is
+    // X_c + R(θ), so a part read while the axis stands `off` away is right again once
+    // X_band(θ) − R_band(θ) is taken off. Limits 2 µm (runout, jump) from the same document.
+    let w = world("reference");
+    let (root, cal) = (&w.root, s(&w.calib));
+    let flange = |t: f64| 13.0 + 0.004 * (t - 0.4).cos();
+    let band = |t: f64| 14.0 + 0.015 * (t + 1.1).cos() + 0.002 * (2.0 * t).cos();
+    let new = |t: f64| 14.05 + 0.009 * (t - 2.0).cos();
+    let rf = root.join("ref.json");
+    let rf = s(&rf);
+    let ok = |args: &[&str]| {
+        let (ok, out) = run(args);
+        assert!(ok, "{out}");
+        out
+    };
+    // the flange once, against a pin on an axis that has moved 6 µm since the calibration
+    let pin = ring(root, "pin", -60.0, 0.006, 400, |_| 2.25);
+    let f0 = ring(root, "f0", -62.0, 0.006, 401, flange);
+    ok(&[
+        "reference",
+        "flange",
+        &f0,
+        "--pin",
+        &pin,
+        "--calib",
+        cal,
+        "--out",
+        rf,
+    ]);
+    // the band from the flange, the axis 11 µm away by now
+    let f1 = ring(root, "f1", -62.0, 0.011, 402, flange);
+    let b1 = ring(root, "b1", 2.0, 0.011, 403, band);
+    ok(&[
+        "reference",
+        "band",
+        &b1,
+        "--flange",
+        &f1,
+        "--ref",
+        rf,
+        "--calib",
+        cal,
+        "--out",
+        rf,
+    ]);
+    // scan: the axis goes from 12 to 12.6 µm
+    let b2 = ring(root, "b2", 2.0, 0.0120, 404, band);
+    let part = ring(root, "part", 40.0, 0.0123, 405, |_| 7.0);
+    let b3 = ring(root, "b3", 2.0, 0.0126, 406, band);
+    let e = root.join("e.csv");
+    let e = s(&e);
+    let mean = |e: &str| {
+        let t = std::fs::read_to_string(e).unwrap();
+        let v: Vec<f64> = edges_io::parse(&t)
+            .unwrap()
+            .iter()
+            .filter(|r| r.flags == 0 && r.x_mm > 0.0)
+            .map(|r| r.x_mm)
+            .collect();
+        (
+            v.iter().sum::<f64>() / v.len() as f64,
+            edges_io::parse_info(&t).unwrap(),
+        )
+    };
+    ok(&["replay", &part, "--calib", cal, "--out", e]);
+    assert!((mean(e).0 - 7.0123).abs() < 0.4e-3, "{:?}", mean(e));
+    let with = ["replay", &part, "--calib", cal, "--ref", rf, "--out", e];
+    ok(&[&with[..], &["--band", &b2, "--band-after", &b3]].concat());
+    let (x, info) = mean(e);
+    assert!((x - 7.0).abs() < 0.3e-3, "{x}");
+    assert!((info.datum_drift_um.unwrap() - 0.6).abs() < 0.3);
+    assert!(info.datum_invalid.is_none(), "{info:?}");
+    assert!((info.datum_z_mm.unwrap() - 2.0).abs() < 1e-6);
+    // the chuck was changed: the old table does not fit, and the scan says so
+    let b4 = ring(root, "b4", 2.0, 0.0125, 407, new);
+    let out = ok(&[&with[..], &["--band", &b4]].concat());
+    assert!(out.contains("datum not valid"), "{out}");
+    assert!(mean(e).1.datum_invalid.is_some());
+    // it reaches the profile
+    let p = root.join("p.json");
+    ok(&["profile", e, "--calib", cal, "--dz", "1", "--out", s(&p)]);
+    let prof = Profile::parse(&std::fs::read_to_string(&p).unwrap()).unwrap();
+    assert!(prof
+        .warnings
+        .iter()
+        .any(|w| w.starts_with("datum not valid")));
+    // recorded again from the flange, without a pin
+    let f4 = ring(root, "f4", -62.0, 0.0125, 408, flange);
+    let args = ["--flange", &f4, "--ref", rf, "--calib", cal];
+    let out = ok(&[&["reference", "band", &b4][..], &args, &["--out", rf]].concat());
+    assert!(out.contains("CHANGED"), "{out}");
+    let out = ok(&[
+        &["reference", "check", &b4][..],
+        &args,
+        &["--minutes", "10"],
+    ]
+    .concat());
+    assert!(
+        out.contains("as before") && out.contains("ready        yes"),
+        "{out}"
+    );
+    ok(&[&with[..], &["--band", &b4]].concat());
+    assert!((mean(e).0 - 7.0).abs() < 0.4e-3 && mean(e).1.datum_invalid.is_none());
+    // tables of another calibration are refused
+    let other = root.join("other.json");
+    let mut c = Calibration::parse(&std::fs::read_to_string(&w.calib).unwrap()).unwrap();
+    c.id = "cal-other".into();
+    std::fs::write(&other, c.to_json()).unwrap();
+    let (ok, out) = run(&[
+        "replay",
+        &part,
+        "--calib",
+        s(&other),
+        "--ref",
+        rf,
+        "--band",
+        &b4,
+        "--out",
+        e,
+    ]);
+    assert!(!ok && out.contains("belong to calibration"), "{out}");
+    let _ = std::fs::remove_dir_all(&w.root);
+}

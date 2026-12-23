@@ -109,30 +109,46 @@
   "pcx f150": {
    "kind": "pcx",
    "f": 150.0,
-   "mismatch_mrad": 0.155056185,
-   "source_to_object_mm": 218.546492075,
-   "source_aperture_x_mm": 3.286516856
+   "mismatch_mrad": 4.179703936,
+   "source_to_object_mm": 219.944950861,
+   "source_shift_mm": -3.546113871,
+   "slit_needed_x_mm": 1.96626269,
+   "slit_needed_z_mm": 0.857997937,
+   "source_aperture_x_mm": 2.86626269,
+   "source_aperture_z_mm": 1.757997937
   },
   "bcx_pair f100": {
    "kind": "bcx_pair",
    "f": 100.0,
-   "mismatch_mrad": 2.754265973,
-   "source_to_object_mm": 178.151033905,
-   "source_aperture_x_mm": 2.710853195
+   "mismatch_mrad": 6.854417324,
+   "source_to_object_mm": 178.767572408,
+   "source_shift_mm": -4.865911499,
+   "slit_needed_x_mm": 1.963826342,
+   "slit_needed_z_mm": 0.59116795,
+   "source_aperture_x_mm": 2.863826342,
+   "source_aperture_z_mm": 1.49116795
   },
   "pcx f100": {
    "kind": "pcx",
    "f": 100.0,
-   "mismatch_mrad": 5.944743278,
-   "source_to_object_mm": 166.869487201,
-   "source_aperture_x_mm": 3.348948656
+   "mismatch_mrad": 13.366042717,
+   "source_to_object_mm": 167.896211841,
+   "source_shift_mm": -6.323556237,
+   "slit_needed_x_mm": 2.213882122,
+   "slit_needed_z_mm": 0.568191301,
+   "source_aperture_x_mm": 3.113882122,
+   "source_aperture_z_mm": 1.468191301
   },
   "biconvex f100": {
    "kind": "biconvex",
    "f": 100.0,
-   "mismatch_mrad": 8.127008598,
-   "source_to_object_mm": 169.288034892,
-   "source_aperture_x_mm": 3.78540172
+   "mismatch_mrad": 13.928032695,
+   "source_to_object_mm": 170.218274247,
+   "source_shift_mm": -9.199527146,
+   "slit_needed_x_mm": 2.794884642,
+   "slit_needed_z_mm": 0.576244253,
+   "source_aperture_x_mm": 3.694884642,
+   "source_aperture_z_mm": 1.476244253
   }
  },
  "calibration": {
@@ -518,7 +534,7 @@
    "across_mm": 322.3509441384633,
    "along_z_mm": 254.7617239785339,
    "rx_arm_mm": 167.7617239785339,
-   "tx_arm_mm": 78.151033905
+   "tx_arm_mm": 78.767572408
   }
  },
  "calibration_tls1_set_A_same_seeds": {

@@ -6,17 +6,24 @@
 frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags
 ```
 
-Lines starting with `#` may stand before the header. Two keys are defined, readers skip
+Lines starting with `#` may stand before the header. These keys are defined, readers skip
 any other:
 
 ```
 # source=sim
 # datum_z_mm=-10.000000
+# datum_drift_um=0.214
+# datum_invalid=axis moved by +1.4 um during the scan
 ```
 
 - `source`: `source` of the raw capture's `meta.json`: `sim` for simulated frames, `sensor`
   for a real capture. With `replay --rezero`, `sim` when either capture was simulated.
-- `datum_z_mm`: Z of the datum pin of `replay --rezero`; absent without a re-zero.
+- `datum_z_mm`: Z of the datum pin of `replay --rezero` or of the chuck band of
+  `replay --ref`; absent without either.
+- `datum_drift_um`: how far the axis moved between the band readings before and after the
+  scan (`--band-after`).
+- `datum_invalid`: why the chuck band must not be trusted ([reference-v1.md](reference-v1.md));
+  absent when every check passed.
 
 - `u_px`: edge position on the sensor in active-pixel units (0 = centre of first active pixel).
 - `x_mm`: physical radial position X (radius from the spindle axis) after calibration.
@@ -72,6 +79,9 @@ that sample. It combines the fit noise and the calibration, and with
   On 3000 random slides of the simulation (sums of three sine waves) the k = 2 interval
   covers 94 % of the errors at 10–30 mm, 96 % at 60 mm and all from 100 mm on
   (prediction; 88–92 % up to 60 mm when the datum is at the end of the slide).
+- **Drift term.** With `datum_drift_um` the centerline used is the mean of the two band
+  readings, so it is wrong by at most half the drift d: u(X) = (d/2)/√3 (rectangular,
+  as above). Two-edge samples do not contain it.
 - **`u95_excludes`** can list `guideway` (no slide term was asked for: `u95_um` is too small
   away from the datum), `datum-drift` (headstock and head temperature since the datum was
   measured; keep it small with `replay --rezero` before the scan) and `surface` (turned and
@@ -111,5 +121,6 @@ The extremes contain the noise of single frames and the error motion of the lath
 the part is measured where it was turned, not on a roundness tester.
 
 `flags` mark unreliable regions (shoulder transition, edge leaves field,
-contamination, invalid datum). Automatic machine corrections must not use samples with
+contamination, invalid datum). *Invalid datum* (16) is set on every one-edge sample when
+edges-v1 carries `datum_invalid`. Automatic machine corrections must not use samples with
 any flag set, and stay disabled during prototype validation.

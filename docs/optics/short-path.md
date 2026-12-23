@@ -112,4 +112,6 @@ Along the unfolded path Y (mm), object plane 0, from `short_path.json`:
 | source (collimator unchanged, 2 × biconvex f200) | −178.2 | −178.1 |
 
 The transmitter is unchanged: its source distance is set by the collimator, and the
-collimator-to-receiver mismatch drops from 2.8 to 2.2 mrad.
+collimator-to-receiver mismatch goes from 6.9 to 7.4 mrad (corrected 2026-12-22, issue #129;
+2.8 and 2.2 came from a sign error). The source slit for it is 3.10 × 1.60 mm
+([compact.md](compact.md) §3).

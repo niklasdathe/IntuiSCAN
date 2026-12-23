@@ -16,6 +16,11 @@ pub struct EdgesInfo {
     pub source: Option<String>,
     /// Z (mm) at which the X datum was measured on a re-zero (`replay --rezero`).
     pub datum_z_mm: Option<f64>,
+    /// Change of the centerline between the reference readings before and after the scan
+    /// (µm, `replay --ref --band --band-after`).
+    pub datum_drift_um: Option<f64>,
+    /// Why the centerline must not be trusted (a failed check of the reference readings).
+    pub datum_invalid: Option<String>,
 }
 
 impl EdgesInfo {
@@ -27,6 +32,15 @@ impl EdgesInfo {
         }
         if let Some(z) = self.datum_z_mm {
             s.push_str(&format!("# datum_z_mm={z:.6}\n"));
+        }
+        if let Some(d) = self.datum_drift_um {
+            s.push_str(&format!("# datum_drift_um={d:.3}\n"));
+        }
+        if let Some(v) = &self.datum_invalid {
+            s.push_str(&format!(
+                "# datum_invalid={}\n",
+                v.replace(['\r', '\n'], " ")
+            ));
         }
         s
     }
@@ -48,6 +62,13 @@ pub fn parse_info(text: &str) -> Result<EdgesInfo, String> {
                     .map_err(|_| format!("edges csv: bad datum_z_mm {v:?}"))?;
                 info.datum_z_mm = z.is_finite().then_some(z);
             }
+            "datum_drift_um" => {
+                let d: f64 = v
+                    .parse()
+                    .map_err(|_| format!("edges csv: bad datum_drift_um {v:?}"))?;
+                info.datum_drift_um = d.is_finite().then_some(d);
+            }
+            "datum_invalid" if !v.is_empty() => info.datum_invalid = Some(v.into()),
             _ => {}
         }
     }
@@ -199,9 +220,17 @@ mod tests {
         let info = EdgesInfo {
             source: Some("sim".into()),
             datum_z_mm: Some(-10.0),
+            ..Default::default()
         };
         let text = encode_with(std::slice::from_ref(&r), &info);
         assert!(text.starts_with("# source=sim\n# datum_z_mm=-10.000000\nframe,"));
+        let bad = EdgesInfo {
+            datum_drift_um: Some(-1.25),
+            datum_invalid: Some("dirt = 3 um".into()),
+            ..info.clone()
+        };
+        let back = parse_info(&encode_with(std::slice::from_ref(&r), &bad)).unwrap();
+        assert_eq!(back, bad);
         assert_eq!(parse(&text).unwrap(), vec![r]);
         assert_eq!(parse_info(&text).unwrap(), info);
         let v1 = "frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags\n0,0,0,nan,10.5,1.25,0.3,1,thr,0\n";

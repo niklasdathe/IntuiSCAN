@@ -85,9 +85,10 @@ across the fold plane.)
      adjustment stays small, and so a tilt across the fold plane can be re-centred (the stop
      only removes half of that, see table);
   3. **sensor: focus along the path ±2 mm, rotation about the path ±1°**, and X ±1 mm;
-  4. **transmitter fold mirror: tip/tilt ±1°.** It only steers the illumination: the 2.7 mm
-     source slit fills the stop with ±7.8 mrad margin, so ±3.9 mrad (0.22°) of tx mirror
-     error costs nothing, and more only dims one side of the field.
+  4. **transmitter fold mirror: tip/tilt ±1°.** It only steers the illumination: the 3.10 mm
+     source slit fills the stop with ±4.6 mrad margin, so ±2.3 mrad (0.13°) of tx mirror
+     error costs nothing, and more dims one side of the field (corrected 2026-12-22, issue
+     #129).
 - The image shift from a fold tilt (70 µm per mrad on the sensor) is static, so the
   calibration removes it. A slow drift of the mirror is common to the part and the chuck
   edge, so the per-scan chuck datum (`compact.md` §5) removes it too. What is left is the

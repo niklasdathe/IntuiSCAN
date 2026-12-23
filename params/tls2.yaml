@@ -4,8 +4,8 @@
 # Every entry: value, unit, tag (measured|sourced|calculated|assumed), optional range
 # [lo, hi] for uncertain inputs, and a note/source.
 # Change a value here, bump `version`, and say why in the commit message.
-version: "1.0.0"   # 1.0.0: TLS-2e adopted (docs/optics/compact.md, short-path.md, strip-lenses.md, reference-ring.md)
-date: "2026-12-21"
+version: "1.1.0"   # 1.1.0: source slit 3.10 x 1.60 mm at Y -178.8 (issues #129, #149), sensor transfer data (#141), light losses (#146); 1.0.0: TLS-2e adopted (docs/optics/compact.md, short-path.md, strip-lenses.md, reference-ring.md)
+date: "2026-12-22"
 design: {value: "TLS-2e", tag: calculated, note: "sim/optics/studies/short_path.py PROPOSED"}
 
 coordinates:
@@ -18,10 +18,10 @@ source:
   emitter_size_mm:    {value: 1.0, unit: mm, tag: sourced, note: "1.0 mm2 emitter, datasheet p.3"}
   radiant_flux_mW:    {value: 270, unit: mW, tag: sourced, range: [190, 350], note: "350 mA, 25 C, bins E-H, datasheet p.2"}
   diffuser:           {value: "opal PMMA offcut or frosted film in front of the LED", tag: assumed, note: "docs/bom/tls2_bom.csv T02"}
-  aperture_x_mm:      {value: 2.43, unit: mm, tag: calculated, note: "source slit X width for the TLS-1 stop fill sigma = slit * L1 EFL / (collimator EFL * stop) = 2.43 * 90.36 / (101.8 * 0.6) = 3.6 (sim/e2e/params.sigma_ill); compact.md sec. 3 quotes 2.7 for the 2a receiver"}
-  aperture_z_mm:      {value: 2.7, unit: mm, tag: calculated, range: [1.8, 6.0], note: "Z length, as TLS-1 (not re-optimised for TLS-2)"}
+  aperture_x_mm:      {value: 3.10, unit: mm, tag: calculated, note: "source slit, radial (issue #129): 2.15 mm lights the whole stop at every X of -4..51, traced through both trains, + 2 x 0.45 mm for a slit off centre (sim/optics/studies/source_slit.py); was 2.43 here and 2.61 in the CAD"}
+  aperture_z_mm:      {value: 1.60, unit: mm, tag: calculated, range: [0.7, 2.7], note: "source slit, along the spindle (issue #149): 0.67 mm needed + 2 x 0.45 mm off centre; was 2.7 from TLS-1. A longer slit only adds stray light and blurs shoulders"}
   aperture_orientation: {value: "rectangle sides along X and Z, centred on the collimator axis (X=23.5)", tag: calculated}
-  aperture_y_mm:      {value: -178.1, unit: mm, tag: calculated, note: "traced source position for the collimator below (sim/optics/out/short_path.json module.source_y); collimator-to-receiver chief-angle mismatch 2.2 mrad"}
+  aperture_y_mm:      {value: -178.8, unit: mm, tag: calculated, note: "traced source position that needs the shortest slit for the collimator below (compact.transmitter_metrics, cad/reports/tls2_layout.json); beam and receiver chief ray differ by 7.4 mrad at most (2.2 was a sign error, issue #129)"}
   aperture_tol_um:    {value: 10, unit: um, tag: assumed, note: "JLCPCB +-0.003 mm stated without definition; measure delivered foil"}
 
 collimator:
@@ -92,10 +92,13 @@ sensor:
   pixels_active:      {value: 3648, tag: sourced, note: "datasheet; 3694 elements incl. dummies"}
   pitch_um:           {value: 8.0, unit: um, tag: sourced}
   pixel_height_um:    {value: 200, unit: um, tag: sourced}
-  saturation_mV:      {value: 600, unit: mV, tag: sourced, note: "datasheet typ; verify"}
+  saturation_mV:      {value: 600, unit: mV, tag: sourced, range: [450, 600], note: "datasheet rev. 1.5 (2026-05-20) p. 3: min 450, typ 600"}
   dark_noise_mV_rms:  {value: 1.0, unit: mV, tag: assumed, range: [0.5, 3.0]}
   conversion_uV_per_e: {value: null, tag: assumed, note: "not in datasheet; estimate full well and range it"}
   prnu_pct:           {value: 3, unit: "%", tag: assumed, range: [1, 10]}
+  transfer_efficiency: {value: 0.95, tag: sourced, range: [0.92, 1.0], note: "total transfer efficiency TTE, datasheet rev. 1.5 p. 3: min 92 %, typ 95 % (issue #141)"}
+  register_imbalance_pct: {value: 3, unit: "%", tag: sourced, range: [0, 3], note: "mean of the odd against the mean of the even elements, datasheet p. 3 max (issue #141)"}
+  shutter_lag_mV:     {value: 10, unit: mV, tag: sourced, range: [0, 10], note: "image lag of the electronic shutter at t_int 100 us, datasheet p. 3 max (issue #141)"}
   adc_bits:           {value: 12, tag: assumed, note: "STM32 internal ADC on common modules; 16-bit option"}
   master_clock_MHz:   {value: 2.0, unit: MHz, tag: assumed, range: [0.8, 4.0]}
   frame_rate_hz:      {value: 125, unit: Hz, tag: calculated, note: "3694 px / (fM/4) + overhead"}
@@ -130,7 +133,7 @@ simulation:
   photometry:
     led_flux_W:        {value: 0.27, unit: W, tag: sourced, range: [0.19, 0.35], note: "SST-10-G at 350 mA"}
     diffuser_transmission: {value: 0.40, tag: assumed}
-    optics_transmission: {value: 0.80, tag: assumed}
-    window_transmission: {value: 0.92, tag: assumed}
+    optics_transmission: {value: 0.48, tag: calculated, range: [0.42, 0.85], note: "12 uncoated K9 surfaces (collimator, L1 and L2 pairs), Fresnel 4.25 % each at 527 nm: 0.594, times two first-surface aluminium mirrors at 0.90 (assumed, 0.84-0.92): issue #146; upper range: AR-coated lenses. Was 0.80 from TLS-1"}
+    window_transmission: {value: 0.84, tag: calculated, note: "two uncoated windows = 4 surfaces at 4.25 %; was 0.92, two surfaces short (issue #146)"}
   timing:
     latch_jitter_us_rms: {value: 2.0, unit: us, tag: assumed}
