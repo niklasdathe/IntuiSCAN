@@ -7,6 +7,7 @@ name = "intuiscan-acq"
 version = "0.1.0"
 dependencies = [
  "intuiscan-core",
+ "intuiscan-wire",
  "libc",
  "serde_json",
 ]
@@ -17,6 +18,7 @@ version = "0.1.0"
 dependencies = [
  "intuiscan-acq",
  "intuiscan-core",
+ "intuiscan-wire",
  "libc",
  "serde_json",
 ]
@@ -28,6 +30,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "intuiscan-wire"
+version = "0.1.0"
 
 [[package]]
 name = "itoa"

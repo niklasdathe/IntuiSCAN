@@ -200,6 +200,8 @@ pub mod aux_flags {
     pub const ENCODER_INDEX_MISSING: u32 = 1 << 2;
     /// No θ/Z row arrived for this frame: `z_counts` and `theta_counts` are placeholders.
     pub const AUX_MISSING: u32 = 1 << 3;
+    /// The 5 V supply at the electronics box was low during this frame.
+    pub const SUPPLY_LOW: u32 = 1 << 4;
 }
 
 pub const AUX_HEADER: &str =

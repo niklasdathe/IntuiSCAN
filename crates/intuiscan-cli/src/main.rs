@@ -2,6 +2,10 @@
 //!
 //! ```text
 //! intuiscan info <capture-dir>
+//! intuiscan record --port PORT --out DIR --frames N --exposure-us US
+//!                  --z-um-per-count K --theta-counts-per-rev N [--rate HZ] [...]
+//! intuiscan linktest --port PORT [--seconds S]
+//! intuiscan bootloader --port PORT
 //! intuiscan record --ccd PORT --aux PORT --out DIR --frames N --exposure-us US
 //!                  --z-um-per-count K --theta-counts-per-rev N [--rate HZ] [...]
 //! intuiscan replay <capture-dir> [--calib calib.json] --out edges.csv [--method fit|thr|tpl]
@@ -38,6 +42,14 @@ intuiscan — IntuiSCAN runtime
 
 USAGE:
   intuiscan info <capture-dir>
+  intuiscan record --port PORT --out DIR --frames N --exposure-us US [--rate HZ]
+                   --z-um-per-count K --theta-counts-per-rev N [--input gain|unity]
+                   [--kind measure|dark|flat] [--artifact ID]
+                                                       from the scanner's own controller
+                                                       (untested on hardware)
+  intuiscan linktest --port PORT [--seconds S]         how many frames per second USB carries;
+                                                       needs only the controller module
+  intuiscan bootloader --port PORT                     restart the controller for an update
   intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
                    [--aux PORT --z-um-per-count K --theta-counts-per-rev N]
                    [--kind measure|dark|flat] [--artifact ID] [--byte-order le|be]
@@ -211,10 +223,172 @@ fn cmd_info(a: &Args) -> Res<()> {
     Ok(())
 }
 
+/// Record from the scanner's own controller. **Untested on hardware**: checked against the real
+/// firmware on a simulated controller (`sim/firmware/`).
+#[cfg(unix)]
+fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
+    use intuiscan_acq::link::{check, Timed};
+    use intuiscan_acq::record;
+    use intuiscan_acq::scanner::{open, ScannerSource, Settings};
+    let need = |k: &str| a.num::<f64>(k)?.ok_or(format!("missing --{k}"));
+    let e = |x: intuiscan_acq::AcqError| format!("{port}: {x}");
+    let out = new_capture(a)?;
+    let n: usize = a.num("frames")?.ok_or("missing --frames")?;
+    let kind = capture_kind(a)?;
+    let set = Settings {
+        exposure_us: need("exposure-us")?,
+        rate_hz: a.num("rate")?.unwrap_or(125.0),
+        led: kind != "dark",
+        unity: match a.get("input").unwrap_or("gain") {
+            "gain" => false,
+            "unity" => true,
+            o => return Err(format!("--input: {o:?} is not gain|unity")),
+        },
+        z_um_per_count: need("z-um-per-count")?,
+        theta_counts_per_rev: need("theta-counts-per-rev")?,
+    };
+    // Settings are checked before the port is opened.
+    set.command().map_err(e)?;
+    let mut src = ScannerSource::new(open(port).map_err(e)?, set).map_err(e)?;
+    src.start().map_err(e)?;
+    let rate = src.rate_hz();
+    let mut t = Timed::new(src);
+    let cap = record(&mut t, n);
+    let arrived = t.rate_hz();
+    let mut src = t.inner;
+    // Whatever happened, the LED must go off. A failure to record is the first thing to tell.
+    let stopped = src.stop();
+    let mut cap = cap.map_err(e)?;
+    if let Err(x) = stopped {
+        eprintln!("warning: {port}: {x}");
+    }
+    cap.meta.kind = kind.into();
+    cap.meta.artifact_id = a.get("artifact").map(String::from);
+    write_capture(out, &cap).map_err(e)?;
+    let mut w = check(
+        &cap,
+        arrived.filter(|_| src.dropped + src.damaged == 0),
+        rate,
+    );
+    let mut count = |n: u64, text: &str| {
+        if n > 0 {
+            w.push(format!("{n} {text}"));
+        }
+    };
+    let flagged = |f: u32| cap.aux.iter().filter(|r| r.flags & f != 0).count() as u64;
+    count(src.dropped, "frames were not sent because USB was too slow");
+    count(src.damaged, "frames were damaged on the way");
+    count(
+        src.index_slips,
+        "turns of the spindle encoder with lost or added counts",
+    );
+    count(
+        src.no_z_index,
+        "frames before the first Z index: switch the Z drive on and move Z by one motor turn",
+    );
+    count(
+        flagged(aux_flags::LED_NOT_SETTLED),
+        "frames with too little LED current",
+    );
+    count(
+        flagged(aux_flags::SUPPLY_LOW),
+        "frames with a low 5 V supply",
+    );
+    count(
+        flagged(aux_flags::ENCODER_INDEX_MISSING),
+        "frames before the first spindle index: no angle",
+    );
+    warns_print("record", &w);
+    eprintln!(
+        "record: {} frames at {rate:.1} Hz -> {}",
+        cap.frames.len(),
+        out.display()
+    );
+    Ok(())
+}
+
+/// The output directory, which must not hold a capture yet.
+#[cfg(unix)]
+fn new_capture(a: &Args) -> Res<&Path> {
+    let out = Path::new(a.need("out")?);
+    if out.join("frames.u16").exists() {
+        return Err(format!("{}: already holds a capture", out.display()));
+    }
+    Ok(out)
+}
+
+#[cfg(unix)]
+fn capture_kind(a: &Args) -> Res<&str> {
+    let kind = a.get("kind").unwrap_or("measure");
+    if !matches!(kind, "measure" | "dark" | "flat") {
+        return Err(format!("--kind: {kind:?} is not measure|dark|flat"));
+    }
+    Ok(kind)
+}
+
+/// USB rate of the controller (issue #177): the first thing to measure on a bare module.
+#[cfg(unix)]
+fn cmd_linktest(a: &Args) -> Res<()> {
+    use intuiscan_acq::scanner::{link_test, open};
+    let port = a.need("port")?;
+    let e = |x: intuiscan_acq::AcqError| format!("{port}: {x}");
+    let s: f64 = a.num("seconds")?.unwrap_or(10.0);
+    if !(s > 0.0 && s <= 3600.0) {
+        return Err("--seconds: 0 to 3600".into());
+    }
+    let r = link_test(
+        open(port).map_err(e)?,
+        std::time::Duration::from_secs_f64(s),
+    )
+    .map_err(e)?;
+    println!("frames       {} ({} wrong)", r.frames, r.wrong);
+    println!("rate         {:.0} kB/s", r.bytes_per_s / 1000.0);
+    println!("carries      {:.0} frames/s", r.frames_per_s());
+    let ok = r.wrong == 0 && r.frames_per_s() >= 125.0;
+    println!(
+        "verdict      {}",
+        if ok {
+            "enough for full frames at 125 frames/s"
+        } else {
+            "NOT enough for full frames at 125 frames/s"
+        }
+    );
+    if ok {
+        Ok(())
+    } else {
+        Err("link test failed".into())
+    }
+}
+
+#[cfg(unix)]
+fn cmd_bootloader(a: &Args) -> Res<()> {
+    use intuiscan_acq::scanner::{open, Link};
+    use intuiscan_wire::{Command, Op};
+    let port = a.need("port")?;
+    let e = |x: intuiscan_acq::AcqError| format!("{port}: {x}");
+    Link::new(open(port).map_err(e)?)
+        .send(&Command::plain(Op::Bootloader))
+        .map_err(e)?;
+    eprintln!("the controller restarts as a USB DFU device; see docs/electronics/firmware.md");
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn cmd_linktest(_: &Args) -> Res<()> {
+    Err("linktest: serial ports are only supported on Unix so far".into())
+}
+#[cfg(not(unix))]
+fn cmd_bootloader(_: &Args) -> Res<()> {
+    Err("bootloader: serial ports are only supported on Unix so far".into())
+}
+
 /// Record a raw-v1 capture from the line sensor board and, with `--aux`, the θ/Z stream of
 /// the sync board. **Untested on hardware**: checked over pseudo-terminals only.
 #[cfg(unix)]
 fn cmd_record(a: &Args) -> Res<()> {
+    if let Some(port) = a.get("port") {
+        return cmd_record_scanner(a, port);
+    }
     use intuiscan_acq::link::{check, Timed};
     use intuiscan_acq::pico::PicoAux;
     use intuiscan_acq::rossel::{open_serial, ByteOrder, Command, RosselSource};
@@ -223,20 +397,14 @@ fn cmd_record(a: &Args) -> Res<()> {
 
     let open = |p: &str| open_serial(p).map_err(|e| format!("{p}: {e}"));
     let need = |k: &str| a.num::<f64>(k)?.ok_or(format!("missing --{k}"));
-    let out = Path::new(a.need("out")?);
-    if out.join("frames.u16").exists() {
-        return Err(format!("{}: already holds a capture", out.display()));
-    }
+    let out = new_capture(a)?;
     let n: usize = a.num("frames")?.ok_or("missing --frames")?;
     let order = match a.get("byte-order").unwrap_or("le") {
         "le" => ByteOrder::Little,
         "be" => ByteOrder::Big,
         o => return Err(format!("--byte-order: {o:?} is not le|be")),
     };
-    let kind = a.get("kind").unwrap_or("measure");
-    if !matches!(kind, "measure" | "dark" | "flat") {
-        return Err(format!("--kind: {kind:?} is not measure|dark|flat"));
-    }
+    let kind = capture_kind(a)?;
     let e = |e: intuiscan_acq::AcqError| e.to_string();
     let cmd = Command::for_exposure(need("exposure-us")?, a.num("rate")?.unwrap_or(125.0), 1)
         .map_err(e)?;
@@ -921,6 +1089,8 @@ fn run() -> Res<()> {
     match cmd.as_str() {
         "info" => cmd_info(&a),
         "record" => cmd_record(&a),
+        "linktest" => cmd_linktest(&a),
+        "bootloader" => cmd_bootloader(&a),
         "replay" => cmd_replay(&a),
         "calibrate" => cmd_calibrate(&a),
         "profile" => cmd_profile(&a),

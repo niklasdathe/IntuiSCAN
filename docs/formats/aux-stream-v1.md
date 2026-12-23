@@ -3,9 +3,8 @@
 What the controller that counts spindle and Z sends over USB serial while the line sensor runs: one text line per sensor frame. Read by
 `intuiscan record` (`crates/intuiscan-acq/src/pico.rs`).
 
-Since issue #160 one controller does both jobs (`docs/electronics/carrier-board.md`). It has too few USB endpoints for two serial
-ports, so its firmware needs one stream that carries pixels and this row together. That format is not defined yet; this one
-stays valid for a separate sync board.
+Since issue #160 one controller does both jobs (`docs/electronics/carrier-board.md`) and sends pixels and this row together:
+[scan-stream-v1](scan-stream-v1.md). This format stays valid for a separate sync board.
 
 **Our own definition; no firmware sends it yet and nothing has run on hardware.** No
 published standard covers this, the framing (`$ … *checksum`) follows the pattern of

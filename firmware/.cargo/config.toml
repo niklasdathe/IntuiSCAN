@@ -1,0 +1,6 @@
+[build]
+# "eabi": the firmware uses no floating point, so interrupts need not save those registers.
+target = "thumbv7em-none-eabi"
+
+[target.thumbv7em-none-eabi]
+rustflags = ["-C", "link-arg=-Tlink.x", "-C", "link-arg=--nmagic"]

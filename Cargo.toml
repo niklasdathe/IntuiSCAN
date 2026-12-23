@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/intuiscan-core", "crates/intuiscan-acq", "crates/intuiscan-cli"]
+members = ["crates/intuiscan-core", "crates/intuiscan-wire", "crates/intuiscan-acq", "crates/intuiscan-cli"]
+exclude = ["firmware"]
 
 [workspace.package]
 version = "0.1.0"

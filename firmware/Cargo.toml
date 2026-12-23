@@ -1,0 +1,32 @@
+[package]
+name = "intuiscan-firmware"
+description = "Firmware of the scanner's controller (STM32F401, WeAct Black Pill)"
+version = "0.1.0"
+edition = "2021"
+license-file = "../LICENSE"
+publish = false
+rust-version = "1.90"
+
+# Not a member of the host workspace: another target, another profile.
+[workspace]
+
+[[bin]]
+name = "intuiscan-firmware"
+test = false
+bench = false
+
+[dependencies]
+intuiscan-wire = { path = "../crates/intuiscan-wire" }
+cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7.5"
+stm32f4xx-hal = { version = "0.23", default-features = false, features = ["stm32f401", "usb_fs"] }
+usb-device = "0.3"
+usbd-serial = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = 2
+overflow-checks = false

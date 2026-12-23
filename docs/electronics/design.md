@@ -10,7 +10,7 @@ cited), **calculated** (from sourced numbers, formula shown), **assumed**,
 
 > **Changed on 2026-12-23 (issue #160):** on the lathe one STM32F401 does the work of both controllers, on our own board in the
 > electronics box: [carrier-board.md](carrier-board.md). The Pico 2 below is only the first bench proposal; sections 5 and 6 keep
-> its reasoning. Where they differ, carrier-board.md is right.
+> its reasoning. Its firmware is our own ([firmware.md](firmware.md)), not a fork of Rossel's. Where they differ, those two are right.
 
 ## 1. Decision: modules, two small MCUs, no custom PCB at first
 

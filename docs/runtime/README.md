@@ -20,7 +20,8 @@ crates/
     edges_io    edges-v1.csv
     pipeline    capture -> edges glue
     math        erf, Cholesky/least squares, Levenberg-Marquardt, SplitMix64 (test PRNG)
-  intuiscan-acq    LineSource, Rossel protocol, replay source, raw-v1 directory read/write
+  intuiscan-wire   scan-stream-v1 and the sensor timing, shared with the firmware (no_std)
+  intuiscan-acq    LineSource, the scanner's controller, Rossel protocol, replay source, raw-v1 directory read/write
   intuiscan-cli    binary `intuiscan`
 ```
 
@@ -60,6 +61,11 @@ pure eccentricity). A bin whose mean differs from its neighbour by more than
 
 ```
 intuiscan info <capture-dir>
+intuiscan record --port PORT --out DIR --frames N --exposure-us US [--rate HZ]
+                 --z-um-per-count K --theta-counts-per-rev N [--input gain|unity]
+                 [--kind measure|dark|flat] [--artifact ID]
+intuiscan linktest --port PORT [--seconds S]
+intuiscan bootloader --port PORT
 intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
                  [--aux PORT --z-um-per-count K --theta-counts-per-rev N]
                  [--kind measure|dark|flat] [--artifact ID] [--byte-order le|be]
@@ -81,7 +87,10 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
 
 * `ptc`: conversion gain, read noise and full well of the sensor by photon transfer from
   flats at several exposures (`docs/formats/ptc-v1.md`, bench procedure §4).
-* `record` (**untested on hardware**, Unix only) starts the line sensor board (Rossel
+* `record --port` (**untested on hardware**, Unix only) records from the scanner's own controller, pixels, angle, Z, LED
+  current and temperature in one stream (`docs/formats/scan-stream-v1.md`, `docs/electronics/firmware.md`). It warns about lost
+  frames, lost encoder counts, a weak LED and a low supply. `linktest` measures the USB rate with the bare module.
+* `record --ccd` (**untested on hardware**, Unix only) starts the line sensor board (Rossel
   protocol) and merges the θ/Z lines of the sync board by frame number
   (`docs/formats/aux-stream-v1.md`). A frame whose line was lost is kept with flag bit 3
   and gets no Z and no θ; `profile` leaves it out and says how many. It warns when pixel
@@ -147,7 +156,7 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
   "diameter_mm","u_diameter_um","center_x_mm","certificate"}], "captures":{...}}`.
 * Exit status is non-zero on any error; warnings go to stderr.
 
-Formats: `docs/formats/{raw-v1,edges-v1,calib-v1,reference-v1,artifacts-v1,aux-stream-v1}.md`. edges-v1 has three extra diagnostic
+Formats: `docs/formats/{scan-stream-v1,raw-v1,edges-v1,calib-v1,reference-v1,artifacts-v1,aux-stream-v1}.md`. edges-v1 has three extra diagnostic
 columns after the documented ten (`sigma_px,width_px,contrast`); readers find columns by
 name. Flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
 4 too many edges, 5 outside calibrated range, 6 contamination.
@@ -194,6 +203,7 @@ thermal drift) are the subject of the simulation workstream (`docs/sim/`).
 
 ## Not tested on hardware
 
+* The scanner's own controller and its stream: list in `docs/electronics/firmware.md`.
 * The Rossel protocol implementation (`rossel.rs`): the byte order of the u32 fields and
   of the u16 pixels is unpublished (selectable, default little-endian); which of the 3694
   values are dummies is assumed (active 32..3679, optical black 16..28); timing helper
