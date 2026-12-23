@@ -64,7 +64,7 @@ length has to be measured before the spacers are made.
 The distortion rises from 0.23 to 1.34 % (static). To see whether the runtime's calibration map
 follows it, 12 toleranced builds (seeds 1–12) ran through rendered captures and the Rust
 calibration (`sim/e2e/study_mc.py`, 20 calibration pins, 6 unseen diameters 2–75 mm at 0, 30 and
-60 min, 216 readings; `sim/e2e/out/mc_tls2_v1.2.0.json`). Predictions, with the head
+60 min, 216 readings; `sim/e2e/out/mc_tls2_v1.2.0.json`, `docs/figures/sim/mc_tls2_v1.2.0.png`). Predictions, with the head
 temperature compensated:
 
 | Receiver | D error rms / p95, `fit` (µm) | rms / p95, `tpl` (µm) | within 3 µm | one edge Ø20, single frame (µm, median) |
