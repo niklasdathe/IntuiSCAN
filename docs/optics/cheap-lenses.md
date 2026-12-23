@@ -1,0 +1,59 @@
+# TLS-2e with cheaper receiver lenses
+
+Status 2026-12-23: **design study, simulated only.** Every performance number is a prediction of
+the ray-trace model (`python3 -m sim.optics.studies.cheap_lenses`, results in
+`sim/optics/out/cheap_lenses.json`, 240 toleranced cheap-K9 builds per option, calibration set B).
+Nothing was bought or measured, and `params/tls2.yaml` is unchanged.
+
+## Answer
+
+**One of the two large lenses can be the double-convex D75 f200 lens that the collimator already
+uses. The accuracy stays the same, the field gets safer and the length does not change (option 2).
+Using it twice, or using one small lens instead of two, does not hold up.**
+
+![Options to scale and their simulated error](../figures/optics/cheap_lenses.png)
+
+| Option | D error after calibration, p50 / p95 (µm) | Traced field (mm) | Builds that see −4 … 51 | Defocus (waves) | Object → sensor (mm) | Result |
+|---|---|---|---|---|---|---|
+| 0 today: L1 plano f200 + f150, L2 2 × plano f80 | 0.83 / 1.30 | −5.75 … 52.75 | 89 % | 0.07 | 274.3 | reference |
+| 1 L1 = 2 × double-convex f200 | 1.04 / 1.53 | −5.0 … 52.0 | 79 % | 0.04 | 305.2 | less accurate, 26 mm longer arm |
+| **2 L1 = double-convex f200 + plano f150** | **0.84 / 1.35** | **−6.25 … 53.25** | **97 %** | **0.05** | **273.6** | **holds up** |
+| 3a L2 = one plano-convex f50 | – | – | – | 2.1 | – | no usable focus |
+| 3b L2 = one double-convex f50 | 8.9 / 14.7 | −3.25 … 50.25 | 21 % | 0.66 | 269.1 | blurred |
+| 3c L2 = 2 × double-convex f80 | 0.84 / 1.41 | −6.0 … 53.0 | 96 % | 0.15 | 272.5 | holds up, just |
+| 1 + 3c | 1.03 / 1.55 | −5.5 … 52.5 | 85 % | 0.11 | 304.2 | less accurate |
+| 2 + 3c (L1 gap 20) | 1.00 / 1.58 | −6.5 … 53.5 | 100 % | 0.11 | 275.9 | less accurate |
+
+"Holds up" means a defocus below Rayleigh's quarter wave and a p95 error within 10 % of today's.
+The 10 % is chosen here; no standard sets it. All builds of options 0, 1, 2 and 3c stay below 3 µm.
+
+- **Option 1** bends the light by 5.4 mrad instead of 3.2 at the field edge, so the error grows
+  with the depth of the edge. Its longer focal length also needs a 3.4 mm slit; the part has 3.1 mm.
+- **One small lens** (3a, 3b) has too much field curvature: the middle and the edge of the sensor
+  are not sharp together.
+- **Light** is the same in options 0, 1, 2 and 3c: four uncoated lenses, 0.71 transmission of the
+  lens faces, same aperture. One L2 lens would give 9 % more, but fails on sharpness.
+- **Slit:** option 2 needs 2.20 × 0.67 mm plus 0.45 mm centring allowance on each side, which is
+  3.10 × 1.57 mm. The slit of 3.10 × 1.60 mm stays.
+
+## Lens positions (distance from the spindle axis along the light path, mm)
+
+| Surface | today | option 2 | option 3c |
+|---|---|---|---|
+| L1 first lens, front / rear | 78.39 / 87.13 | **76.86 / 85.36** | 78.39 / 87.13 |
+| L1 second lens, front / rear | 101.13 / 113.83 | **99.36 / 112.06** | 101.13 / 113.83 |
+| Stop (0.60 mm) | 184.36 | **183.18** | 184.36 |
+| L2 first lens, front / rear | 213.75 / 220.75 | **213.20 / 220.20** | 217.26 / 223.76 |
+| L2 second lens, front / rear | 238.75 / 245.75 | **237.20 / 244.20** | 235.76 / 242.26 |
+| Sensor | 274.34 | **273.65** | 272.48 |
+
+Option 2: the double-convex lens comes first, then the f150 with its curved side to the part.
+L1 gap 14, L2 gap 17 (today 18). The reversed order is worse (8 mrad).
+
+## Check before buying
+
+The listing of the double-convex lens (eBay 173875481691) states f200, centre 8.5 mm and edge
+2.5 mm. These do not fit together: 3.0 mm sagitta per face at radius 37.5 mm is f = 228 mm. If the
+lens really is f228, option 2 still works (0.78 / 1.26 µm, 96 % of builds) but only with other
+spacers: L2 gap 24 and 285.2 mm to the sensor. The collimator uses the same lens, so the focal
+length has to be measured before the spacers are made.

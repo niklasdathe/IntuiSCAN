@@ -180,6 +180,19 @@ def lens_surfaces(spec, T_C=20.0, pert=None, el="L1"):
         out.append((tc, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
         out.append((g, dict(c=1 / R, material=mm, T_C=T_C, aperture=ap)))
         out.append((tc, dict(c=-1 / R, material=mat.AIR, aperture=ap)))
+    elif kind == "train":
+        # any row of commodity singlets, object side first: elements = [(shape, f_mm, tc_mm)],
+        # shape "bcx" (equiconvex), "cx" (plano-convex, convex to the object) or "px" (plano-
+        # convex, flat to the object); gaps = air gaps between them (docs/optics/cheap-lenses.md)
+        n0 = float(m.n(LAM_D))
+        for i, (shape, fe, te) in enumerate(spec["elements"]):
+            R = (2 if shape == "bcx" else 1) * fe * (1 + _p(pert, el, "f_rel")) * (n0 - 1) * (1 + a_l)
+            c1, c2 = {"bcx": (1 / R, -1 / R), "cx": (1 / R, 0.0), "px": (0.0, -1 / R)}[shape]
+            front = dict(c=c1, material=mm, T_C=T_C, aperture=ap)
+            if i == 0:
+                front.update(form=form, form_rnorm=ca)
+            out.append((spec["gaps"][i - 1] if i else 0.0, front))
+            out.append(((te + _p(pert, el, "dt")) * (1 + a_l), dict(c=c2, material=mat.AIR, aperture=ap)))
     elif kind == "asphere":
         n0 = float(m.n(LAM_D))
         R = f * (n0 - 1) * (1 + a_l)
@@ -336,6 +349,11 @@ def build_receiver(cfg, pert=None, dT=0.0, dTgrad=0.0, stop_shift=None, sensor_m
 
     def wedge_R(name, k, kind, orient):
         """Extra rotation of a lens's flat surface = wedge (centration error)."""
+        if kind == "train":       # centration error, on the rear surface of each element
+            if k % 2 == 0:
+                return np.eye(3)
+            sfx = "" if k == 1 else "2"
+            return rt.rot_x(_p(pert, name, "wedge%s_x" % sfx)) @ rt.rot_y(_p(pert, name, "wedge%s_z" % sfx))
         flat = {("pcx", True): [1], ("pcx", False): [0], ("pcx_pair", "facing"): [0, 3]}
         key = (kind, orient in ("convex_object", "convex_source")) if kind == "pcx" else (kind, orient)
         idx = flat.get(key, [])
