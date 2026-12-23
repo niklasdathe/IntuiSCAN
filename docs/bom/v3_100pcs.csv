@@ -16,7 +16,8 @@ electronics,Temperature sensor chip TMP117AIDRVR,1,1.00,read,"LCSC C699536, from
 electronics,"Temperature board 14 x 9 mm, capacitor, assembly",1,1.50,assumed,"own board, electronics/temp_board, made with the sensor board"
 electronics,Die-cast box 1550Z106,1,7.42,read,"Buerklin at 100"
 electronics,"Cable glands, 3 x M16 and 3 x M12",6,1.30,assumed,
-cables,"CF240.PUR.01.14, 0.6 m to the head and 3 m in the chain",3.6,8.58,read,"RS, 50 m reel at EUR 428.90, 2026-12-23"
+cables,"Sensor cable to the head, igus CF240.PUR.01.14, 0.6 m",0.6,8.58,read,"RS, 50 m reel at EUR 428.90, 2026-12-23"
+cables,"Cable in the chain, LAPP UNITRONIC FD CP plus 10 x 0.14 (0028885), 3 m",3,4.13,read,"letronic.de, 100 m reel at EUR 413.24 net, 2026-12-23"
 cables,"LED cable 0.8 m, USB cable for the chain 3 m, plugs",1,14.00,assumed,
 metal parts,Aluminium stock of both modules,1.44,12.00,assumed,"kg from cad/reports/tls2v3.json"
 metal parts,"Screws, tie rods, gaskets, adhesives",1,9.00,assumed,"64 screws, rods, nuts, washers and 4 spacers"
