@@ -90,8 +90,20 @@ def test_output_settles_inside_a_pixel():
 
 
 def test_clamp_current_stays_inside_the_reference():
-    # Reference: TI LM4040-N datasheet, section 5.3: 15 mA maximum operating reverse current.
+    # Reference: TI LM4040 datasheet SLOS456, recommended operating conditions: 15 mA maximum cathode current.
     assert D.clamp_current() < 15e-3
+
+
+def test_reference_pins_are_the_makers():
+    # Reference: TI LM4040 datasheet SLOS456, pin functions, DBZ package: 1 cathode, 2 anode, 3 must float or go to the anode.
+    # Editions of the Diodes Inc. sheet name another pin to leave open, so the part number belongs to the check (issue #179).
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("carrier_design", os.path.join(ROOT, "electronics", "carrier_board", "design.py"))
+    c = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(c)
+    for b in (D, c):
+        d = b.PARTS["D1"]
+        assert "LM4040C30IDBZR" in d["part"] and d["nets"] == {"1": "VREF3", "2": "GND"} and b.NC["D1"] == ["3"]
 
 
 # ------------------------------------------------------------------ board file

@@ -14,7 +14,7 @@ Sources (2026-12-23):
   [WE]   WeAct MiniSTM32F4x1 V3.1, maker's schematic and outline drawing
   [LVC]  TI SN74LVC14A datasheet SCAS285: thresholds, 5.5 V inputs
   [OPA]  Microchip MCP6021/2/3/4 datasheet DS20001685: 10 MHz, 7 V/us, offset 0.5 mV
-  [REF]  Diodes LM4040 datasheet: 3.0 V shunt reference, 0.5 %, up to 15 mA
+  [REF]  TI LM4040 datasheet SLOS456: 3.0 V shunt reference, 0.5 %, 82 uA to 15 mA; DBZ package: 1 cathode, 2 anode, 3 open
   [FET]  Infineon IRLR024N datasheet: threshold 1 to 2 V, 480 pF, 0.08 ohm at 5 V, 50 K/W on 1 inch2 of copper
   [JST]  JST PH series: 2 A with AWG 24, 6.0 mm header, 8.0 mm with the plug on
   [USB]  USB 2.0 specification table 5-9: 19 bulk packets of 64 bytes per 1 ms frame (unverified, from memory)
@@ -151,7 +151,7 @@ PARTS = {
     "R28": _r("1k", (-35.2, -8.2, 180), "SET", "GND", "led"),
     "Q2": _p("Transistor_FET:BSS138", "BSS138", "Package_TO_SOT_SMD:SOT-23", "BSS138", (-35.2, -11.3, 0), {"1": "LED_OFF", "2": "GND", "3": "SET"}, "led"),
     "R29": _r("10k", (-35.2, -14.4, 0), "+3V3", "LED_OFF", "led", "LED stays off until the firmware runs"),
-    "D1": _p("Reference_Voltage:LM4040DBZ-3", "LM4040-3.0", "Package_TO_SOT_SMD:SOT-23", "Diodes LM4040C30FTA", (-29.0, -11.3, 180), {"1": "VREF3", "2": "GND"}, "led"),
+    "D1": _p("Reference_Voltage:LM4040DBZ-3", "LM4040-3.0", "Package_TO_SOT_SMD:SOT-23", "TI LM4040C30IDBZR (SOT-23)", (-29.0, -11.3, 180), {"1": "VREF3", "2": "GND"}, "led"),
     "R30": _r("1k", (-29.0, -14.4, 0), "+5VA", "VREF3", "led"),
     "C15": _c("1u", (-29.0, -16.2, 180), "VREF3", "led"),
     "R31": _r("10k", (-21.8, -6.4, 180), "MINV", "GND", "mon"),

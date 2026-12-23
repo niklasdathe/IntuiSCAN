@@ -12,7 +12,7 @@ Sources (2026-12-22):
   [AHC]  TI SN74AHC86 datasheet SCLS249: thresholds, output current, pinout
   [LDO]  TI TPS736 datasheet SBVS038: V_FB 1.204 V, R1 || R2 near 19 kohm, C_FB
   [OPA]  Microchip MCP6021/2/3/4 datasheet DS20001685: 10 MHz, 7 V/us, rail-to-rail
-  [REF]  TI LM4040-N datasheet SNOS633: 3.0 V shunt reference, 62 uA to 15 mA, pin 3 left open
+  [REF]  TI LM4040 datasheet SLOS456: 3.0 V shunt reference, 82 uA to 15 mA; DBZ package: 1 cathode, 2 anode, 3 open
   [ROS]  E. Rossel, tcd1304.wordpress.com: firmware pins and its default (inverting) pulse polarity
 """
 from __future__ import annotations
@@ -86,7 +86,7 @@ PARTS = {
              "Microchip MCP6022-I/SN", (9.8, 12.5, 90),
              {"1": "OS_FOL", "2": "OS_FOL", "3": "OS", "4": "GND", "5": "V_TRIM", "6": "INV", "7": "GAIN_OUT",
               "8": "+5VA"}, "amp"),
-    "D1": _p("Reference_Voltage:LM4040DBZ-3", "LM4040-3.0", SMD["S3"], "TI LM4040CIM3-3.0 (SOT-23)", (9.8, -12.5, 0),
+    "D1": _p("Reference_Voltage:LM4040DBZ-3", "LM4040-3.0", SMD["S3"], "TI LM4040C30IDBZR (SOT-23)", (9.8, -12.5, 0),
              {"1": "VREF3", "2": "GND"}, "ref"),
     "D2": _p("Diode:BAT54C", "BAT54C", SMD["S3"], "BAT54C (SOT-23)", (9.8, 0.0, 0),
              {"1": "OS_BUF", "2": "OS_GAIN", "3": "VREF3"}, "amp", "output clamp for the 3.3 V ADC"),

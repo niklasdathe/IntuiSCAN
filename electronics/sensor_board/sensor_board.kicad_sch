@@ -7026,7 +7026,7 @@
 				(justify left)
 			)
 		)
-		(property "Part" "TI LM4040CIM3-3.0 (SOT-23)"
+		(property "Part" "TI LM4040C30IDBZR (SOT-23)"
 			(at 275 182.9 90)
 			(hide yes)
 			(effects
