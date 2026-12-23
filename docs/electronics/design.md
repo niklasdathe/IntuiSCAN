@@ -129,14 +129,14 @@ host's start command; the Rossel firmware fork should add the same counter to ea
 (`docs/optics/compact.md` section 5), so one sensor for the thermal term is enough (issue #140).
 ±0.1 °C from −20 to 50 °C, 1.7 to 5.5 V (sourced: TI SNOSD82D).
 
-- **Place:** a 25.5 × 17.7 mm breakout (Adafruit 4821 or equal), held with thermally conductive tape on the side of the
-  optics plate and the L2 bar of the receiver. It reads the metal that holds L2 and the CCD, not the air.
+- **Place:** our own 14 × 9 × 0.8 mm board (`temp-board.md`, issue #162), held with thermally conductive tape on the side
+  of the optics plate and the L2 bar of the receiver. It reads the metal that holds L2 and the CCD, not the air.
 - **Wires:** 3.3 V, GND, SDA and SCL are cores 9 to 12 of the receiver's 14-core cable (`sensor-board.md`).
 - **Bus check (calculated):** 100 kHz, about 0.55 m from Pico to sensor. With 150 pF/m and 20 pF of pins (assumed) the
-  bus holds about 100 pF, limit 400 pF. With 4.7 kΩ at the Pico beside the breakout's 10 kΩ the edges rise in
-  0.8473 · R · C = 0.28 µs, limit 1 µs (NXP UM10204, standard mode, **unverified** against the text).
+  bus holds about 100 pF, limit 400 pF. With 4.7 kΩ at the Pico and none on the board the edges rise in
+  0.8473 · R · C = 0.41 µs, limit 1 µs (NXP UM10204, standard mode, **unverified** against the text).
 - **Second sensor:** `temp_lens_C` stays `NaN`. If the thermal test on the bench shows a gradient along the plate, a
-  second breakout at 0x49 plugs into the first one's free connector. Nothing else changes.
+  second board is needed with ADD0 on 3.3 V (address 0x49), wired in parallel.
 
 Optional heaters (TLS-1 idea, not in the v3 head): 12 V polyimide film per lens cell, MOSFET-switched by Pico PWM.
 

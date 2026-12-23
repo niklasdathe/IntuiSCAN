@@ -1,0 +1,47 @@
+{
+ "board": {
+  "design_settings": {
+   "rules": {
+    "min_clearance": 0.15,
+    "min_track_width": 0.15,
+    "min_via_diameter": 0.6,
+    "min_through_hole_diameter": 0.3,
+    "min_copper_edge_clearance": 0.3,
+    "min_hole_to_hole": 0.25,
+    "min_via_annular_width": 0.13
+   }
+  }
+ },
+ "net_settings": {
+  "meta": {
+   "version": 4
+  },
+  "classes": [
+   {
+    "name": "Default",
+    "clearance": 0.15,
+    "track_width": 0.25,
+    "via_diameter": 0.6,
+    "via_drill": 0.3,
+    "microvia_diameter": 0.3,
+    "microvia_drill": 0.1,
+    "diff_pair_gap": 0.25,
+    "diff_pair_width": 0.2,
+    "diff_pair_via_gap": 0.25,
+    "priority": 2147483647
+   }
+  ],
+  "netclass_patterns": []
+ },
+ "meta": {
+  "filename": "temp_board.kicad_pro",
+  "version": 3
+ },
+ "schematic": {},
+ "sheets": [
+  [
+   "f6e0c9e7-5a47-5834-8393-0d9435842b1f",
+   "Root"
+  ]
+ ]
+}

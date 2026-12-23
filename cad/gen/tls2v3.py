@@ -46,6 +46,18 @@ import meshpour                     # noqa: E402
 sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "..", "electronics", "sensor_board")))
 import design as SB                 # noqa: E402  (sensor board: size, holes, parts)
 
+
+def _temp_board():
+    """electronics/temp_board/design.py, which has the same module name as the sensor board's."""
+    import importlib.util
+    s = importlib.util.spec_from_file_location("temp_board_design", os.path.join(HERE, "..", "..", "electronics", "temp_board", "design.py"))
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+TB = _temp_board()                  # temperature board: size
+
 V = T.V
 CAD, FIG, TMP, ROOT = t1.CAD, t1.FIG, t1.TMP, t1.ROOT
 
@@ -91,8 +103,9 @@ CABLE_TX = ("igus chainflex CF240.PUR.01.04, 4 x 0.14 mm2 shielded", 5.5)
 BEND_FIXED = 5.0                   # x d
 CORE_D = 1.0                       # one 0.14 mm2 core with its insulation: assumed
 BUNDLE_D = 4.0                     # the cores between the plug and the end of the jacket: assumed
-TEMP_BOARD = (25.5, 17.7, 4.6)     # TMP117 breakout, Adafruit 4821 (product page): length along y, height, thickness over all
-TEMP_Y = 82.0                      # its front end; bonded to the side of the plate arm and the L2 bar (issue #140)
+TEMP_BOARD = TB.SIZE                # our own TMP117 board (issue #162): length along y, height, thickness over all
+TEMP_TOP = 5.0                     # its upper edge above the plate: half on the plate, half on the L2 bar
+TEMP_Y = 93.5                      # its front end; bonded to the side of the plate arm and the L2 bar (issue #140)
 BUNDLE_T = 2.5                     # its four cores: assumed
 RX_GLAND = (130.0, 40.0)           # y, z: between the L2 bar and the sensor, clear of the rod and the image cone
 TX_GLAND = (85.0, 9.5)             # y, z: beside the LED; low, so the cable's turn stays under the lathe's lid
@@ -290,13 +303,13 @@ def cable_routes(L):
 
 
 def temp_sensor(L):
-    """TMP117 breakout, thermally bonded flat to the side of the plate arm and the L2 bar, which are flush there
+    """Our TMP117 board (electronics/temp_board), thermally bonded flat to the side of the plate arm and the L2 bar, which are flush there
     (issue #140): it reads the metal that holds L2 and carries the sensor."""
     n, h, t = TEMP_BOARD
     x = L.sf_rx - 12.0
     P = Part("tls2v3_temp_sensor", kind="bought", color="#1f8a5b",
-             material="TMP117 breakout 25.5 x 17.7 (Adafruit 4821 or equal), thermally conductive tape")
-    P.box([x - t, TEMP_Y, ZP + 11.5 - h], [x, TEMP_Y + n, ZP + 11.5])
+             material=f"own TMP117 board {n:g} x {h:g} x {TB.T:g} (electronics/temp_board), thermally conductive tape")
+    P.box([x - t, TEMP_Y, ZP + TEMP_TOP - h], [x, TEMP_Y + n, ZP + TEMP_TOP])
     return P
 
 
@@ -305,7 +318,7 @@ def temp_run(L, xj, zo):
     n, h, t = TEMP_BOARD
     y, z = RX_GLAND
     y -= 3.5
-    xs, xd, zs, yp = L.sf_rx - 12.0 - t / 2, L.sf_rx - 24.0, ZP + 11.5 - h / 2, TEMP_Y + n
+    xs, xd, zs, yp = L.sf_rx - 12.0 - TB.T - BUNDLE_T / 2 - 0.05, L.sf_rx - 24.0, ZP + TEMP_TOP - h / 2, TEMP_Y + n
     return [((xj, y, z), None), ((xj - 7.0, y, zo), 5.0), ((xd, y, zo), 5.0), ((xd, y, zs), 5.0),
             ((xs, y - 6.0, zs), 3.0), ((xs, yp, zs), None)]
 
@@ -1096,7 +1109,7 @@ def write_md(rep):
              "fixed): " + "; ".join(f"{'sensor' if m == 'rx' else 'LED'} {c['cable_d']} mm, {c['length_mm']:.0f} mm long outside the head"
                                     for m, c in rep["cables"].items()) + ". Both glands sit in the outer side walls, nothing passes the caps"]
     n, h, t = TEMP_BOARD
-    lines.append(f"- temperature (#140): one TMP117 breakout ({n:g} x {h:g} x {t:g}) taped to the side of the optics plate and the L2 bar, "
+    lines.append(f"- temperature (#140): one TMP117 on our own board (`electronics/temp_board`, {n:g} x {h:g} x {t:g}) taped to the side of the optics plate and the L2 bar, "
                  "four cores of the sensor cable (`docs/electronics/design.md` section 7)")
     lines += ["", "![temperature sensor](../figures/cad/tls2v3_temp_sensor.png)", ""]
     f = os.path.join(CAD, "reports", "cable_lathe.json")

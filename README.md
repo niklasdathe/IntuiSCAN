@@ -31,7 +31,7 @@ studies load it explicitly.
 | Field | X −6.25 … 53.25 mm (required −4 … 51: 97 % of 240 cheap-K9 builds with nominal spacers) |
 | Calibrated D error, set B | p50 / p95 0.84 / 1.35 µm (`docs/optics/cheap-lenses.md`, option 2) |
 | Running datum | reference band on the chuck rim at Z −20, read before and after every scan, after ~1 h warm-up (`docs/optics/reference-ring.md`) |
-| Cost | parts at 100 pieces without VAT €363 (`docs/bom/v3-cost.md`, €196 assumed); single build bench €455, lathe €561 with VAT (the price of the f150 lens is an estimate) |
+| Cost | parts at 100 pieces without VAT €355 (`docs/bom/v3-cost.md`, €197 assumed); single build bench €455, lathe €561 with VAT (the price of the f150 lens is an estimate) |
 
 ## Previous design: TLS-1 (record)
 
