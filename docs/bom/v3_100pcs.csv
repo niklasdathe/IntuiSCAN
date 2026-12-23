@@ -14,6 +14,8 @@ electronics,"Carrier board: chips, MOSFET, plugs and large capacitor",1,3.40,rea
 electronics,"Carrier board: bare board 90 x 44 mm, small parts, assembly",1,8.00,assumed,"own board, electronics/carrier_board; no quote"
 electronics,Temperature sensor chip TMP117AIDRVR,1,1.00,read,"LCSC C699536, from USD 1.07, 5445 in stock (page of 2026-12-20)"
 electronics,"Temperature board 14 x 9 mm, capacitor, assembly",1,1.50,assumed,"own board, electronics/temp_board, made with the sensor board"
+electronics,"Lathe board in the cabinet: chips, fuse, plugs",1,1.66,read,"AISLER catalogue at 100, 2026-12-23 (docs/electronics/lathe-board.md, issue #183)"
+electronics,"Lathe board 70 x 44 mm, bare, small parts and assembly",1,4.00,assumed,"own board, electronics/lathe_board"
 electronics,Die-cast box 1550Z106,1,7.42,read,"Buerklin at 100"
 electronics,"Cable glands, 3 x M16 and 3 x M12",6,1.30,assumed,
 cables,"Sensor cable to the head, igus CF240.PUR.01.14, 0.6 m",0.6,8.58,read,"RS, 50 m reel at EUR 428.90, 2026-12-23"

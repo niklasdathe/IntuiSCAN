@@ -59,7 +59,7 @@ All are JST PH, 2.0 mm, standing up, one per cable.
 | J3 | 10: 5 V, 5 V, GND, GND, spindle A, B, Z, Z axis A, B, Z | cable chain |
 | J4 | 4: VBUS, D−, D+, GND | USB cable |
 
-5 V comes only through J3. The USB plug's 5 V is used only to see that a computer is there.
+J3 is fed by the [lathe board](lathe-board.md) in the cabinet. 5 V comes only through J3. The USB plug's 5 V is used only to see that a computer is there.
 
 ## Circuit
 
@@ -67,7 +67,7 @@ All are JST PH, 2.0 mm, standing up, one per cable.
 
 | Block | Choice | Why |
 |---|---|---|
-| Encoder inputs | 2.2 kΩ to 5 V, 1 kΩ and 100 pF, then a 74LVC14A | takes open-collector encoders (Omron E6B2-CWZ6C) and 5 V logic outputs. The chip switches with hysteresis and stands 5.5 V (sourced). A differential signal needs a receiver at the lathe end |
+| Encoder inputs | 2.2 kΩ to 5 V, 1 kΩ and 100 pF, then a 74LVC14A | takes open-collector encoders (Omron E6B2-CWZ6C) and 5 V logic outputs. The chip switches with hysteresis and stands 5.5 V (sourced). A differential signal needs a receiver at the lathe end: [lathe-board.md](lathe-board.md) |
 | LED current | MCP6022, IRLR024N and 1 Ω, set from an LM4040 3.0 V reference | 0.350 A (calculated). The current does not depend on the supply |
 | LED off | a BSS138 pulls the set point to 0; 100 kΩ lifts the feedback by 30 mV | the LED is really off despite the amplifier's offset (27 mV of margin, calculated), and it stays off until the firmware runs |
 | Heat | the MOSFET sits on about 19 × 9 mm of copper on both sides | at most 0.65 W (calculated). No insulating pad, no screw to the box floor |

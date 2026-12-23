@@ -16,6 +16,7 @@ checks it for overlaps and writes `cad/reports/saddle_box.json`; `cad/gen/cable_
 | Glands to the scanner | M16 at z −40 for the sensor cable, M12 at z 2 for the LED cable |
 | Glands to the cable chain | M16 at z −70 and M12 at z −19. All four glands sit on x 212 of the face away from the turret (y 30), because the boring bars pass the other face when the turret turns (issue #170). They stick out 26 and 22 mm |
 | Chain cable 1 | 10 × 0.14 mm² shielded, PUR, 6.7 mm, at least 50 mm bend when moving, 75 mm in the chain (LAPP UNITRONIC FD CP plus 0028885, issue #175). All ten cores are used: 5 V and GND two each, spindle A/B/Z, Z scale or Z motor signal A/B/Z. The shield is no conductor for current |
+| At the cabinet end | [lathe-board.md](lathe-board.md): makes these six signals and the fused 5 V from the Z drive, the spindle encoder and a 5.2 V supply (issue #183) |
 | Chain cable 2 | USB, 2 twisted pairs of 0.25 mm² shielded, PUR, 6.6 mm (LAPP UNITRONIC FD CP (TP) plus 0030919, issue #178), at least 50 mm bend when moving, 27 mm fixed. See [carrier-board.md](carrier-board.md) |
 
 The model has no overlap with the lathe in six poses, nor with the space the
