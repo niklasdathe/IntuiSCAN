@@ -37,6 +37,7 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `artifacts` | array | copy of the artifacts-v1 entries used (`docs/formats/artifacts-v1.md`) |
 | `warnings` | array of strings | problems found while calibrating (e.g. side bias not estimable) |
 | `source` | string or absent | origin of the calibration captures: `sim` when any of them was simulated, `sensor` when all are real; absent when unknown or in files before issue #84 |
+| `signal_counts` | number or absent | open-beam signal of the calibration captures (counts, dark subtracted, median over the line and the captures); `replay` warns when the light later differs by more than 15 %; absent in files before issue #152 |
 | `thermal` | object or absent | head temperature term (below); absent in files before issue #7 |
 
 ## `maps.<method>`

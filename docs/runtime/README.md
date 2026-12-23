@@ -99,6 +99,10 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
   `replay` then subtracts `k (T_head - T_ref)` from every X. `replay --rezero DIR
   [--rezero-center MM]` instead (or as well) measures the datum pin's mid-point now
   and subtracts its offset from the centre (default 0: pin on the spindle axis).
+* Light (issue #152): each frame is referred to its own open beam before the edge search, so
+  a fading LED or a dirty window costs noise, not edges, down to 10 % of the flat. `replay`
+  warns about frames without an open beam, and when the light is more than 15 % off the
+  calibration's (`signal_counts` in calib-v1; the flat's for older files). Both limits are assumed.
 * Chuck band (issue #143): `replay --ref --band` takes the axis from the reference band on
   the chuck rim, read for one turn before (and with `--band-after` also after) the scan:
   `X_c(theta) = X_band(theta) - R_band(theta)`. `reference` records the tables, checks how
@@ -199,8 +203,6 @@ thermal drift) are the subject of the simulation workstream (`docs/sim/`).
 * Sustained throughput, USB latency and dropped-frame handling.
 * The temporal speck check constants (open beam >= 40 px from an edge, >= 5 open
   frames, 40 px reach) are assumptions without an outside reference.
-* An edge is found only where the light reaches 70 % of the flat's (`DetectOptions`): when
-  the LED fades below that, a frame has no edges and nothing says why (issue #152).
 * The contamination test constants (`CONTAMINATION_K` = 5, floor 0.5 %, 5-px box), the
   dark-in-flat limit (50 %, 3 px, 8 px margin) and the shoulder threshold (20 um) are
   assumptions without an outside reference.

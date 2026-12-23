@@ -481,6 +481,7 @@ mod tests {
                     t_us: 0.0,
                     z_mm: -10.0,
                     aux_flags: 0,
+                    light: None,
                 }
             })
             .collect()

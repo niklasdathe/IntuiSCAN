@@ -31,8 +31,8 @@
 
 use crate::edge::{Edge, Method, Template};
 use crate::harmonic::fit_first_harmonic;
-use crate::math::lstsq;
-use crate::pipeline::FrameEdges;
+use crate::math::{lstsq, median};
+use crate::pipeline::{median_light, FrameEdges};
 use crate::preprocess::NoiseModel;
 use crate::sweep::fit_sweep_map;
 use serde::{Deserialize, Serialize};
@@ -227,6 +227,11 @@ pub struct Calibration {
     /// simulated (issue #84); absent in older files or when no capture says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// Open-beam signal of the calibration captures (counts, median): the sensor's charge
+    /// transfer loss shifts edges when the light later differs (issues #141, #152). Absent
+    /// in older files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal_counts: Option<f64>,
 }
 
 /// Head temperature coefficient of the centerline, fitted from a thermal step on a
@@ -1057,6 +1062,12 @@ pub fn calibrate(
     // Calibrated range: the observed u span, extended by 2 % of the field each way
     // (the polynomial is not trusted for extrapolation further than that).
     let margin = 0.02 * active_count as f64;
+    let signal: Vec<f64> = caps
+        .iter()
+        .filter_map(|c| median_light(c.edges.get(&Method::Fit)?))
+        .map(|l| l.1)
+        .collect();
+    let signal_counts = (!signal.is_empty()).then(|| median(&signal));
     let id_src = serde_json::to_string(&maps).unwrap_or_default();
     let id = format!("cal-{:016x}", fnv1a(id_src.as_bytes()));
     Ok(Calibration {
@@ -1079,6 +1090,7 @@ pub fn calibrate(
         warnings,
         thermal: None,
         source: None,
+        signal_counts,
     })
 }
 
@@ -1315,6 +1327,7 @@ mod tests {
             warnings: vec![],
             thermal: None,
             source: Some("sim".into()),
+            signal_counts: None,
         };
         assert_eq!(cal.datum_z_mm(Method::Fit), Some(-10.0));
         for u in (100..3380).step_by(50) {
