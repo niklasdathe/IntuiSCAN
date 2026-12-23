@@ -17,21 +17,21 @@ Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views s
 ## Build design: TLS-2e (adopted 2026-12-21)
 
 The owner adopted TLS-2 as the scanner to build, in the 274 mm layout "2e" of
-`docs/optics/short-path.md`. Its numbers are in **`params/tls2.yaml` (v1.1.0), the one
+`docs/optics/short-path.md`. Its numbers are in **`params/tls2.yaml` (v1.2.0), the one
 parameter set from now on**; `params/tls1.yaml` stays as the TLS-1 record and the TLS-1
 studies load it explicitly.
 
 | | TLS-2e (predictions, ray-trace model) |
 |---|---|
-| L1 | K9 PCX Ø75 f200 + Ø75 f150, 14 mm gap (EFL 90.4) |
-| L2 | 2 × K9 PCX Ø40 f80, facing, 18 mm gap (EFL 44.8) |
+| L1 | glass biconvex Ø75 f200 (same lens as the collimator) + K9 PCX Ø75 f150, 14 mm gap (EFL 89.8) |
+| L2 | 2 × K9 PCX Ø40 f80, facing, 17 mm gap (EFL 44.5) |
 | Collimator | 2 × glass biconvex Ø75 f200 (EFL 101.8), source slit 3.10 × 1.60 mm |
-| Magnification / distortion | −0.496 / 0.23 % |
+| Magnification / distortion | −0.496 / 1.34 % (static, calibrated) |
 | Object → sensor (unfolded) | 274 mm |
-| Field | X −5.75 … 52.75 mm (required −4 … 51: 92 % of 60 cheap-K9 builds with nominal spacers) |
-| Calibrated D error, set B | p50 / p95 0.78 / 1.31 µm |
+| Field | X −6.25 … 53.25 mm (required −4 … 51: 97 % of 240 cheap-K9 builds with nominal spacers) |
+| Calibrated D error, set B | p50 / p95 0.84 / 1.35 µm (`docs/optics/cheap-lenses.md`, option 2) |
 | Running datum | reference band on the chuck rim at Z −20, read before and after every scan, after ~1 h warm-up (`docs/optics/reference-ring.md`) |
-| Cost | parts at 100 pieces without VAT €380 (`docs/bom/v3-cost.md`, €221 assumed); single build bench €469, lathe €575 with VAT (the f150 element is priced like the f200, unverified) |
+| Cost | parts at 100 pieces without VAT €363 (`docs/bom/v3-cost.md`, €196 assumed); single build bench €455, lathe €561 with VAT (the price of the f150 lens is an estimate) |
 
 ## Previous design: TLS-1 (record)
 
@@ -129,7 +129,7 @@ This uses no receiver optics, so it costs nothing that a failed result would was
 
 | Path | Content |
 |---|---|
-| `params/tls2.yaml` | the one parameter set (v1.0.0, TLS-2e) for optics, simulation, runtime and CAD |
+| `params/tls2.yaml` | the one parameter set (v1.2.0, TLS-2e) for optics, simulation, runtime and CAD |
 | `params/tls1.yaml` | the TLS-1 record (v0.2.0), loaded by the TLS-1 studies |
 | `docs/spec/baseline.md` | task, coordinates, datum problem, interfaces |
 | `docs/optics/design.md` | ray tracing, options, prescription (ISO 10110 style), thermal, tolerances |

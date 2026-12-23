@@ -40,7 +40,7 @@ def lit_fraction(T, rays, nx, ax, az, dx=0.0, dz_=0.0):
 def main():
     p = load_params()
     AX, AZ = p["source"]["aperture_x_mm"]["value"], p["source"]["aperture_z_mm"]["value"]
-    c = cp.make_cfg(sp.CANDIDATES[sp.PROPOSED])
+    c = dz._cfg_from_params(p, "bitelecentric")
     tx = cp.transmitter_metrics(c, "bcx_pair", 100.0, 8.5)
     cases = dict(CASES)
     cases[f"{AX:.2f} x {AZ:.2f} (now)"] = (AX, AZ, tx["source_shift_mm"], C["blue"])

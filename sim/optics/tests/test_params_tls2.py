@@ -27,13 +27,18 @@ def test_default_is_tls2(p):
 
 
 def test_l1_efl_matches_gullstrand(p):
-    # Reference: Gullstrand 1/F = 1/fa + 1/fb - e/(fa fb) (Hecht, Optics, 5th ed., sec. 6.2);
-    # PCX curved side first: e = gap + tc_a / n.
+    # Reference: thick lens 1/f = (n-1)(2/R - (n-1)t/(n R^2)) of an equiconvex lens, its rear
+    # principal plane f (n-1) t / (n R) before the rear vertex, and Gullstrand 1/F = 1/fa + 1/fb
+    # - e/(fa fb) (Hecht, Optics, 5th ed., sec. 6.1, 6.2). The second lens has its curved side
+    # first, so its front principal plane is on that vertex. Radii from the d-line focal length.
     g = mat.MATERIALS["K9"]
-    n = float(g.n(LAM))
-    fa = 2 * rv(p, "L1_focal_mm") * (float(g.n(dz.LAM_D)) - 1) / (n - 1)
-    fb = fa * rv(p, "L1_f_ratio_b")
-    e = rv(p, "L1_pair_gap_mm") + rv(p, "L1_tc_mm") / n
+    n, nd = float(g.n(LAM)), float(g.n(dz.LAM_D))
+    (sa, f_a, t), (sb, f_b, _) = rv(p, "L1_elements")
+    assert (sa, sb) == ("bcx", "cx")
+    R = 2 * f_a * (nd - 1)
+    fa = 1 / ((n - 1) * (2 / R - (n - 1) * t / (n * R ** 2)))
+    fb = f_b * (nd - 1) / (n - 1)
+    e = rv(p, "L1_pair_gap_mm") + fa * (n - 1) * t / (n * R)
     F = 1 / (1 / fa + 1 / fb - e / (fa * fb))
     assert rv(p, "L1_efl_mm") == pytest.approx(F, rel=3e-3)
 
@@ -69,6 +74,21 @@ def test_traced_receiver_matches_the_parameter_file(p):
     lo, hi = rv(p, "field_X_mm")
     req = p["object"]["required_field_X_mm"]["value"]
     assert lo <= req[0] and hi >= req[1]
+
+
+def test_receiver_is_option_2_of_the_lens_study(p):
+    # Reference: the study's own ray trace, which places stop and sensor from scratch
+    # (sim/optics/studies/cheap_lenses.py, docs/optics/cheap-lenses.md; issue #167). Its stop is
+    # 0.596 mm wide and its L2 sits 0.02 mm further, the parameter file rounds to 0.60.
+    from sim.optics.studies import cheap_lenses as cl
+    from sim.optics.studies import short_path as sp
+    a = sp.surfaces(cl.option_cfg(cl.OPTIONS["2 L1 double-convex f200 + plano f150"])[0])
+    b = sp.surfaces(dz._cfg_from_params(p, "bitelecentric"))
+    assert list(a) == list(b)
+    assert np.allclose(list(a.values()), list(b.values()), atol=0.04)
+    for k, names in (("L1_y_mm", "L1.1"), ("stop_y_mm", "stop"), ("sensor_y_mm", "sensor")):
+        assert rv(p, k) == pytest.approx(b[names], abs=0.02)
+    assert rv(p, "L2_y_mm") == pytest.approx([b["L2.1"], b["L2.4"]], abs=0.02)
 
 
 def test_na_and_source_fill(p):
@@ -134,4 +154,5 @@ def test_cad_layout_uses_the_parameter_file(p):
     assert lay["source_aperture_x_mm"] == p["source"]["aperture_x_mm"]["value"]
     assert lay["source_aperture_z_mm"] == p["source"]["aperture_z_mm"]["value"]
     assert -lay["source_y"] == pytest.approx(-p["source"]["aperture_y_mm"]["value"], abs=0.1)
-    assert lay["slit_needed_mm"][0] + 0.9 <= lay["source_aperture_x_mm"]
+    # needed: 3.1002 mm since issue #167; rounded to the foil's cutting tolerance
+    assert lay["slit_needed_mm"][0] + 0.9 <= lay["source_aperture_x_mm"] + p["source"]["aperture_tol_um"]["value"] * 1e-3

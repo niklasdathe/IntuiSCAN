@@ -3,7 +3,8 @@
 Status 2026-12-23: **design study, simulated only.** Every performance number is a prediction of
 the ray-trace model (`python3 -m sim.optics.studies.cheap_lenses`, results in
 `sim/optics/out/cheap_lenses.json`, 240 toleranced cheap-K9 builds per option, calibration set B).
-Nothing was bought or measured, and `params/tls2.yaml` is unchanged.
+Nothing was bought or measured. **Option 2 is adopted: `params/tls2.yaml` 1.2.0 (issue #167).**
+"Today" below means the receiver of version 1.1.0, two plano-convex lenses in L1.
 
 ## Answer
 
@@ -57,3 +58,24 @@ The listing of the double-convex lens (eBay 173875481691) states f200, centre 8.
 lens really is f228, option 2 still works (0.78 / 1.26 µm, 96 % of builds) but only with other
 spacers: L2 gap 24 and 285.2 mm to the sensor. The collimator uses the same lens, so the focal
 length has to be measured before the spacers are made.
+
+## Adopted: check with the real calibration software (issue #167)
+
+The distortion rises from 0.23 to 1.34 % (static). To see whether the runtime's calibration map
+follows it, 12 toleranced builds (seeds 1–12) ran through rendered captures and the Rust
+calibration (`sim/e2e/study_mc.py`, 20 calibration pins, 6 unseen diameters 2–75 mm at 0, 30 and
+60 min, 216 readings; `sim/e2e/out/mc_tls2_v1.2.0.json`). Predictions, with the head
+temperature compensated:
+
+| Receiver | D error rms / p95, `fit` (µm) | rms / p95, `tpl` (µm) | within 3 µm | one edge Ø20, single frame (µm, median) |
+|---|---|---|---|---|
+| 1.1.0, two plano-convex lenses (same seeds of `mc_tls2.json`) | 0.14 / 0.25 | 0.09 / 0.18 | 100 % | 0.41 |
+| **1.2.0, double-convex first** | 0.19 / 0.40 | 0.15 / 0.31 | 100 % | 0.39 |
+
+The error p95 grows by about 0.15 µm and stays far below the 3 µm target. Without temperature
+compensation both receivers miss the target (46 and 51 % of readings within 3 µm). The results in
+`docs/sim/report.md` are those of the 1.1.0 receiver and were not repeated in full.
+
+**CAD changes:** the window slot is 64.5 instead of 63.5 mm high, because the lit field is 1 mm
+taller, and the thin rib between the two collimator seats is open in the middle. The fold mirror
+stays where it was, so the housing keeps its size.

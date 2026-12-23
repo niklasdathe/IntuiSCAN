@@ -60,7 +60,7 @@
    "a": "Body14",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.8900000000000015
+   "engagement_length_mm": 4.890000000000002
   },
   {
    "a": "Body24",
@@ -72,13 +72,13 @@
    "a": "Body26",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.8900000000000015
+   "engagement_length_mm": 4.890000000000002
   },
   {
    "a": "Body27",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.69
+   "engagement_length_mm": 4.690000000000001
   },
   {
    "a": "Body28",
@@ -102,25 +102,25 @@
    "a": "Body19",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.119979135767039
+   "engagement_length_mm": 4.120004676549769
   },
   {
    "a": "Body20",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.119979135767039
+   "engagement_length_mm": 4.120004676549769
   },
   {
    "a": "Body21",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.119979135767039
+   "engagement_length_mm": 4.120004676549769
   },
   {
    "a": "Body22",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.119979135767039
+   "engagement_length_mm": 4.120004676549769
   },
   {
    "a": "Body29",
@@ -168,37 +168,37 @@
    "a": "Body43",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000002
+   "engagement_length_mm": 4.890000000000003
   },
   {
    "a": "Body45",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000002
+   "engagement_length_mm": 4.890000000000003
   },
   {
    "a": "Body46",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.690000000000002
+   "engagement_length_mm": 4.690000000000001
   },
   {
    "a": "Body47",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.690000000000002
+   "engagement_length_mm": 4.690000000000001
   },
   {
    "a": "Body39",
    "b": "tls2v3_slit_carrier",
    "designation": "M3",
-   "engagement_length_mm": 3.77004632196119
+   "engagement_length_mm": 3.769972101426789
   },
   {
    "a": "Body41",
    "b": "tls2v3_slit_carrier",
    "designation": "M3",
-   "engagement_length_mm": 3.77004632196119
+   "engagement_length_mm": 3.769972101426789
   },
   {
    "a": "Body48",
@@ -211,8 +211,8 @@
   "consolidation_candidates": [
    {
     "affected_occurrences": [
-     445,
-     456
+     446,
+     457
     ],
     "delta_length_mm": 2.0,
     "from_sku": "socket_head_cap_screw M3x6",
@@ -228,8 +228,8 @@
     "family": "set_screw",
     "length": 3.0,
     "occurrences": [
-     527,
-     642
+     528,
+     643
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -239,10 +239,10 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     463,
-     470,
-     477,
-     484
+     464,
+     471,
+     478,
+     485
     ],
     "size": "M2.5",
     "thread": "cosmetic"
@@ -252,8 +252,8 @@
     "family": "socket_head_cap_screw",
     "length": 5.0,
     "occurrences": [
-     588,
-     599
+     589,
+     600
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -263,8 +263,8 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     445,
-     456
+     446,
+     457
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -274,18 +274,18 @@
     "family": "socket_head_cap_screw",
     "length": 8.0,
     "occurrences": [
-     355,
-     362,
-     369,
-     376,
-     513,
-     520,
-     534,
-     541,
-     548,
-     555,
-     628,
-     635
+     356,
+     363,
+     370,
+     377,
+     514,
+     521,
+     535,
+     542,
+     549,
+     556,
+     629,
+     636
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -295,12 +295,12 @@
     "family": "socket_head_cap_screw",
     "length": 10.0,
     "occurrences": [
-     423,
-     434,
-     495,
-     506,
-     610,
-     621
+     424,
+     435,
+     496,
+     507,
+     611,
+     622
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -310,8 +310,8 @@
     "family": "socket_head_cap_screw",
     "length": 12.0,
     "occurrences": [
-     405,
-     412
+     406,
+     413
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -321,10 +321,10 @@
     "family": "socket_head_cap_screw",
     "length": 20.0,
     "occurrences": [
-     387,
-     398,
-     566,
-     577
+     388,
+     399,
+     567,
+     578
     ],
     "size": "M5",
     "thread": "cosmetic"
@@ -350,16 +350,16 @@
   240.0
  ],
  "volumes_cm3": {
-  "tls2v3_rx_tube": 110.6,
-  "tls2v3_rx_plate": 51.8,
-  "tls2v3_L2_bar": 13.3,
+  "tls2v3_rx_tube": 110.1,
+  "tls2v3_rx_plate": 51.7,
+  "tls2v3_L2_bar": 13.0,
   "tls2v3_stop_carrier": 8.1,
   "tls2v3_sensor_carrier": 9.0,
   "tls2v3_mirror_mount_rx": 4.2,
   "tls2v3_rx_cap_front": 25.5,
   "tls2v3_rx_cap_rear": 25.0,
   "tls2v3_tx_tube": 82.3,
-  "tls2v3_tx_plate": 51.8,
+  "tls2v3_tx_plate": 51.9,
   "tls2v3_slit_carrier": 12.2,
   "tls2v3_mirror_mount_tx": 4.4,
   "tls2v3_tx_cap_front": 25.5,
@@ -368,8 +368,8 @@
   "tls2v3_bracket_pos": 137.5,
   "tls2v3_bracket_neg": 101.3
  },
- "aluminium_g": 1862.0,
- "aluminium_g_without_brackets": 1217.0,
+ "aluminium_g": 1860.0,
+ "aluminium_g_without_brackets": 1215.0,
  "made_parts": [
   "tls2v3_rx_tube",
   "tls2v3_rx_plate",
@@ -413,10 +413,10 @@
    }
   },
   "tls2v3_rx_plate": {
-   "total": 18,
+   "total": 19,
    "by_kind": {
     "small_internal_radius (warning)": 12,
-    "thin_wall (warning)": 6
+    "thin_wall (warning)": 7
    }
   },
   "tls2v3_L2_bar": {
@@ -448,10 +448,10 @@
    }
   },
   "tls2v3_tx_plate": {
-   "total": 9,
+   "total": 10,
    "by_kind": {
     "small_internal_radius (warning)": 4,
-    "thin_wall (warning)": 5
+    "thin_wall (warning)": 6
    }
   },
   "tls2v3_slit_carrier": {
@@ -467,13 +467,13 @@
   "parts": [
    {
     "part": "rx tube 80x80x2 x 182",
-    "kg": 0.307,
-    "eur": 3.69
+    "kg": 0.306,
+    "eur": 3.67
    },
    {
     "part": "rx plate 7 x 76 x 182",
-    "kg": 0.262,
-    "eur": 3.14
+    "kg": 0.261,
+    "eur": 3.13
    },
    {
     "part": "rx 2 caps 4 x 80 x 80",
@@ -483,7 +483,7 @@
    {
     "part": "tx tube 80x80x2 x 137",
     "kg": 0.23,
-    "eur": 2.76
+    "eur": 2.77
    },
    {
     "part": "tx plate 7 x 76 x 137",
@@ -522,7 +522,7 @@
    }
   ],
   "kg_without_brackets": 1.46,
-  "eur_without_brackets": 17.6,
+  "eur_without_brackets": 17.5,
   "brackets_eur": 53.4,
   "note": "EUR 12/kg (assumption, not a quote) for tube, plate, angle and bar alike; brackets: the v2.7 stock (EUR 22.9 + 30.5); machining not included",
   "eur": 71.0
@@ -631,7 +631,7 @@
    ],
    "y": [
     -20.8,
-    171.2
+    170.2
    ],
    "z": [
     -16.8,
@@ -645,7 +645,7 @@
    ],
    "y": [
     -20.8,
-    125.2
+    126.2
    ],
    "z": [
     -16.8,
@@ -728,7 +728,7 @@
     148.2
    ],
    "y": [
-    -171.2,
+    -170.2,
     20.8
    ],
    "z": [
@@ -742,7 +742,7 @@
     -68.8
    ],
    "y": [
-    -125.2,
+    -126.2,
     20.8
    ],
    "z": [
@@ -775,175 +775,175 @@
  },
  "fe": {
   "h_mm": 2.0,
-  "voxels": 44391,
+  "voxels": 44355,
   "dropped_voxels": 3200,
-  "structure_kg": 0.959,
+  "structure_kg": 0.958,
   "modes_hz": [
-   156.4,
-   200.2,
-   256.3
+   156.6,
+   200.4,
+   254.3
   ],
   "load": {
    "x": {
-    "dX_max_um": 3.5688,
-    "dD_max_um": 0.3087,
+    "dX_max_um": 3.5421,
+    "dD_max_um": 0.1626,
     "dX_um": [
-     3.0914,
-     3.182,
-     3.2601,
-     3.3274,
-     3.385,
-     3.4338,
-     3.4745,
-     3.5075,
-     3.5332,
-     3.552,
-     3.5638,
-     3.5688,
-     3.5668,
-     3.5578,
-     3.5413,
+     3.2798,
+     3.3345,
+     3.3795,
+     3.4166,
+     3.4471,
+     3.4721,
+     3.4924,
+     3.5087,
+     3.5214,
+     3.5309,
+     3.5374,
+     3.5411,
+     3.5421,
+     3.5403,
+     3.5357,
+     3.528,
      3.517,
-     3.4843,
-     3.4426,
-     3.3909,
-     3.3281,
-     3.2525,
-     3.1624,
-     3.055
+     3.5023,
+     3.4835,
+     3.46,
+     3.4312,
+     3.3963,
+     3.3545
     ],
     "field_mm": [
-     -5.65,
-     -3.0,
-     -0.35,
-     2.3,
-     4.95,
-     7.6,
-     10.25,
-     12.9,
-     15.55,
-     18.2,
-     20.85,
+     -6.15,
+     -3.45,
+     -0.76,
+     1.94,
+     4.63,
+     7.33,
+     10.02,
+     12.72,
+     15.41,
+     18.11,
+     20.8,
      23.5,
-     26.15,
-     28.8,
-     31.45,
-     34.1,
-     36.75,
-     39.4,
-     42.05,
-     44.7,
-     47.35,
-     50.0,
-     52.65
+     26.2,
+     28.89,
+     31.59,
+     34.28,
+     36.98,
+     39.67,
+     42.37,
+     45.06,
+     47.76,
+     50.45,
+     53.15
     ]
    },
    "y": {
-    "dX_max_um": 2.4248,
-    "dD_max_um": 0.0116,
+    "dX_max_um": 2.4448,
+    "dD_max_um": 0.0254,
     "dX_um": [
-     2.405,
-     2.4095,
-     2.4132,
-     2.4163,
-     2.4188,
-     2.4208,
-     2.4223,
-     2.4235,
-     2.4242,
-     2.4247,
-     2.4248,
-     2.4246,
-     2.4241,
-     2.4233,
-     2.4223,
-     2.421,
-     2.4196,
-     2.4179,
-     2.4161,
-     2.4141,
-     2.412,
-     2.4099,
-     2.4078
+     2.4448,
+     2.4415,
+     2.439,
+     2.4372,
+     2.4358,
+     2.4347,
+     2.434,
+     2.4333,
+     2.4329,
+     2.4324,
+     2.4321,
+     2.4317,
+     2.4312,
+     2.4307,
+     2.43,
+     2.4292,
+     2.4281,
+     2.4269,
+     2.4252,
+     2.4232,
+     2.4207,
+     2.4176,
+     2.4136
     ],
     "field_mm": [
-     -5.65,
-     -3.0,
-     -0.35,
-     2.3,
-     4.95,
-     7.6,
-     10.25,
-     12.9,
-     15.55,
-     18.2,
-     20.85,
+     -6.15,
+     -3.45,
+     -0.76,
+     1.94,
+     4.63,
+     7.33,
+     10.02,
+     12.72,
+     15.41,
+     18.11,
+     20.8,
      23.5,
-     26.15,
-     28.8,
-     31.45,
-     34.1,
-     36.75,
-     39.4,
-     42.05,
-     44.7,
-     47.35,
-     50.0,
-     52.65
+     26.2,
+     28.89,
+     31.59,
+     34.28,
+     36.98,
+     39.67,
+     42.37,
+     45.06,
+     47.76,
+     50.45,
+     53.15
     ]
    },
    "z": {
-    "dX_max_um": 1.287,
-    "dD_max_um": 0.071,
+    "dX_max_um": 1.2966,
+    "dD_max_um": 0.0345,
     "dX_um": [
-     -1.1708,
-     -1.1954,
-     -1.216,
-     -1.2332,
-     -1.2474,
-     -1.2591,
-     -1.2685,
-     -1.2758,
-     -1.2812,
-     -1.2848,
-     -1.2867,
-     -1.287,
-     -1.2856,
-     -1.2827,
-     -1.2782,
-     -1.2721,
-     -1.2643,
-     -1.2548,
-     -1.2434,
-     -1.23,
-     -1.2144,
-     -1.1963,
-     -1.1753
+     -1.24,
+     -1.252,
+     -1.2621,
+     -1.2706,
+     -1.2776,
+     -1.2833,
+     -1.2879,
+     -1.2914,
+     -1.294,
+     -1.2957,
+     -1.2965,
+     -1.2966,
+     -1.2959,
+     -1.2945,
+     -1.2922,
+     -1.2892,
+     -1.2855,
+     -1.2808,
+     -1.2753,
+     -1.2689,
+     -1.2615,
+     -1.2529,
+     -1.2431
     ],
     "field_mm": [
-     -5.65,
-     -3.0,
-     -0.35,
-     2.3,
-     4.95,
-     7.6,
-     10.25,
-     12.9,
-     15.55,
-     18.2,
-     20.85,
+     -6.15,
+     -3.45,
+     -0.76,
+     1.94,
+     4.63,
+     7.33,
+     10.02,
+     12.72,
+     15.41,
+     18.11,
+     20.8,
      23.5,
-     26.15,
-     28.8,
-     31.45,
-     34.1,
-     36.75,
-     39.4,
-     42.05,
-     44.7,
-     47.35,
-     50.0,
-     52.65
+     26.2,
+     28.89,
+     31.59,
+     34.28,
+     36.98,
+     39.67,
+     42.37,
+     45.06,
+     47.76,
+     50.45,
+     53.15
     ]
    }
   }
