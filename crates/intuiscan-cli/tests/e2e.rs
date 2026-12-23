@@ -774,3 +774,50 @@ fn the_chuck_band_carries_the_axis_through_drift_and_a_chuck_change() {
     assert!(!ok && out.contains("belong to calibration"), "{out}");
     let _ = std::fs::remove_dir_all(&w.root);
 }
+
+#[test]
+fn edges_stay_when_the_light_fades() {
+    // Reference: closed form: dimming the lamp multiplies the line by one factor and moves
+    // no edge, so a R 7 rod stays R 7 (issue #152: below 70 % there were no edges at all).
+    // Only the noise grows: read noise 3 counts of 2500·k, averaged over 125 frames.
+    let w = world("light");
+    let cal = s(&w.calib);
+    let c = Calibration::parse(&std::fs::read_to_string(cal).unwrap()).unwrap();
+    // open beam of the synthetic sensor: 2500·(1 − 0.2 t²), median over |t| ≤ 1 at t = 0.5
+    let signal = c.signal_counts.unwrap();
+    assert!((signal - 2500.0 * 0.95).abs() < 10.0, "{signal}");
+    let out = w.root.join("e.csv");
+    for (k, warned) in [
+        (1.0, false),
+        (0.9, false),
+        (0.65, true),
+        (0.3, true),
+        (0.0, true),
+    ] {
+        let dir = ring(&w.root, "rod", 10.0, 0.0, 500, |_| 7.0);
+        let mut cap = read_capture(Path::new(&dir)).unwrap().0;
+        for f in cap.frames.iter_mut() {
+            for v in f[32..32 + N].iter_mut() {
+                *v = (OB - k * (OB - *v as f64)).round() as u16;
+            }
+        }
+        write_capture(Path::new(&dir), &cap).unwrap();
+        let (ok, msg) = run(&["replay", &dir, "--calib", cal, "--out", s(&out)]);
+        assert!(ok, "{msg}");
+        assert_eq!(msg.contains("light is"), warned && k > 0.0, "{k}: {msg}");
+        assert_eq!(msg.contains("no open beam"), k == 0.0, "{k}: {msg}");
+        let rows = edges_io::parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
+        let x: Vec<f64> = rows
+            .iter()
+            .filter(|r| r.flags == 0 && r.x_mm > 0.0)
+            .map(|r| r.x_mm)
+            .collect();
+        assert_eq!(x.len(), if k > 0.0 { 125 } else { 0 }, "{k}");
+        assert!(k > 0.0 || rows.is_empty());
+        if k > 0.0 {
+            let m = x.iter().sum::<f64>() / 125.0;
+            assert!((m - 7.0).abs() < 0.3e-3, "{k}: {m}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&w.root);
+}
