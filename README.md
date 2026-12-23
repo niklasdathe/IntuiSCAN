@@ -51,8 +51,8 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
   lenses are rejected (`docs/optics/design.md` §9, `docs/sim/report.md` §6).
 - Stencil apertures for source, stop and field mask on one 100 × 100 mm JLCPCB foil
   (`stencil/out/`).
-- TCD1304DG on Esben Rossel's open STM32F401 driver. A Pico 2 latches spindle angle and Z at the
-  exposure midpoint (`docs/electronics/design.md`).
+- TCD1304DG on Esben Rossel's open STM32F401 driver. The same STM32F401 latches spindle angle and Z at
+  the exposure midpoint (`docs/electronics/carrier-board.md`); its firmware is not written yet.
 - Rust runtime: edge fit, calibration, profile output for IntuiCAM (`crates/`, `docs/runtime/`).
 
 ![Bi-telecentric ray paths](docs/figures/optics/raypaths_bitelecentric.png)

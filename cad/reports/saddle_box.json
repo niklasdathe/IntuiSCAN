@@ -45,14 +45,12 @@
  ],
  "heat": {
   "watts": {
-   "led_driver": 0.71,
-   "black_pill": 0.3,
-   "pico": 0.1,
-   "hub": 0.1
+   "led_driver": 0.77,
+   "black_pill": 0.3
   },
-  "total_w": 1.21,
+  "total_w": 1.07,
   "area_m2": 0.0261,
-  "rise_k": 4.6
+  "rise_k": 4.1
  },
  "parts": [
   {
@@ -81,7 +79,7 @@
   },
   {
    "name": "box_carrier",
-   "what": "carrier board, 2 layers (not designed yet)"
+   "what": "carrier board, 2 layers, electronics/carrier_board"
   },
   {
    "name": "box_standoff_0",
@@ -101,55 +99,59 @@
   },
   {
    "name": "box_blackpill",
-   "what": "WeAct Black Pill STM32F401CCU6: line sensor"
+   "what": "WeAct Black Pill STM32F401CCU6: line sensor, spindle, Z, temperature, LED pulse, USB"
   },
   {
-   "name": "box_blackpill_pins_0",
+   "name": "box_blackpill_usb",
+   "what": "its USB-C socket, not used in the box"
+  },
+  {
+   "name": "box_blackpill_chip",
+   "what": "STM32F401CCU6"
+  },
+  {
+   "name": "box_blackpill_pins_a",
    "what": "2.54 mm pin header, soldered"
   },
   {
-   "name": "box_blackpill_pins_1",
-   "what": "2.54 mm pin header, soldered"
-  },
-  {
-   "name": "box_pico",
-   "what": "Raspberry Pi Pico 2: spindle, Z, temperature, LED pulse"
-  },
-  {
-   "name": "box_pico_pins_0",
-   "what": "2.54 mm pin header, soldered"
-  },
-  {
-   "name": "box_pico_pins_1",
+   "name": "box_blackpill_pins_b",
    "what": "2.54 mm pin header, soldered"
   },
   {
    "name": "box_j_sensor",
-   "what": "14-way 2.0 mm plug: sensor cable (size assumed)"
+   "what": "JST PH, 14-way, plugged: sensor cable"
   },
   {
    "name": "box_j_led",
-   "what": "4-way 2.0 mm plug: LED cable (size assumed)"
+   "what": "JST PH, 2-way, plugged: LED cable"
   },
   {
    "name": "box_j_chain",
-   "what": "14-way 2.0 mm plug: chain cable (size assumed)"
+   "what": "JST PH, 10-way, plugged: chain cable"
   },
   {
    "name": "box_j_usb",
-   "what": "4-way 2.0 mm plug: USB (size assumed)"
-  },
-  {
-   "name": "box_usb_hub",
-   "what": "USB hub chip: one cable for both modules (type not chosen)"
-  },
-  {
-   "name": "box_driver",
-   "what": "LED driver: op-amp and 1 ohm sense resistor"
+   "what": "JST PH, 4-way, plugged: USB cable"
   },
   {
    "name": "box_mosfet",
-   "what": "LED driver MOSFET, TO-220, on the box floor with an insulating thermal pad"
+   "what": "IRLR024N, LED current source, cooled by the board's copper"
+  },
+  {
+   "name": "box_driver",
+   "what": "MCP6022, LED current source"
+  },
+  {
+   "name": "box_bulk",
+   "what": "100 uF, supply"
+  },
+  {
+   "name": "box_inputs",
+   "what": "74LVC14A, spindle and Z inputs"
+  },
+  {
+   "name": "box_clamp",
+   "what": "SMAJ5.0A, supply clamp"
   }
  ]
 }

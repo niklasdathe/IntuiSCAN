@@ -1,8 +1,11 @@
 # θ/Z stream v1 (`aux-stream-v1`)
 
-What the sync board (Raspberry Pi Pico 2, `docs/electronics/design.md` §1 and §5) sends over
-USB serial while the line sensor runs: one text line per sensor frame. Read by
+What the controller that counts spindle and Z sends over USB serial while the line sensor runs: one text line per sensor frame. Read by
 `intuiscan record` (`crates/intuiscan-acq/src/pico.rs`).
+
+Since issue #160 one controller does both jobs (`docs/electronics/carrier-board.md`). It has too few USB endpoints for two serial
+ports, so its firmware needs one stream that carries pixels and this row together. That format is not defined yet; this one
+stays valid for a separate sync board.
 
 **Our own definition; no firmware sends it yet and nothing has run on hardware.** No
 published standard covers this, the framing (`$ … *checksum`) follows the pattern of
@@ -18,7 +21,7 @@ $ISA,1,12000,-12308,19,8000,350.0,22.125,22.000,0*D878
 | Field | Unit | Meaning |
 |---|---|---|
 | `frame` | | number of ICG edges since the start command, 0 for the first frame |
-| `t_us` | µs | exposure midpoint since the start command, Pico clock |
+| `t_us` | µs | exposure midpoint since the start command, controller clock |
 | `z_counts` | counts | Z scale latched at the exposure midpoint |
 | `theta_counts` | counts | spindle encoder latched at the exposure midpoint, 0 at the index, modulo counts per revolution |
 | `exposure_us`, `led_mA` | µs, mA | exposure and measured LED current |

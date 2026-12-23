@@ -7,7 +7,7 @@ under solder mask and is taped flat to the metal it measures.
 Source [TMP]: TI TMP117 datasheet SNOSD82D (read 2026-12-23): DRV package 2 x 2 mm, pins, address table, 0.1 uF at the
 supply pin, and for solid surfaces a thin board with a copper plane on its underside. On a rigid board the thermal pad stays
 unsoldered, because solder there strains the chip and shifts the reading. Pull-up resistors make heat, so they sit at the
-Pico 2, not here.
+carrier board, not here.
 """
 W, H, T = 14.0, 9.0, 0.8                          # mm
 PART_H = 1.0                                      # tallest part above the board: capacitor 0603 0.9, chip 0.8
