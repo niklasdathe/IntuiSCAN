@@ -1,7 +1,7 @@
 """What the controller's pins are connected to on the carrier board: line sensor, LED, encoders, thermometer, computer.
 
-Line sensor: a behavioural model of the TCD1304DG with the timing rules of Toshiba's datasheet (from memory, unverified, see
-docs/electronics/firmware.md). It keeps a list of everything that breaks a rule.
+Line sensor: a behavioural model of the TCD1304DG with the timing rules of Toshiba's datasheet, rev. 1.3 of 2019-01-08
+(charts on pages 6 and 7, requirements t1 to t4 on page 8). It keeps a list of everything that breaks a rule.
 """
 from __future__ import annotations
 

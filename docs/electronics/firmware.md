@@ -77,8 +77,8 @@ These need the hardware, in this order:
 1. USB rate (above).
 2. Latching: the manual describes a capture on the internal trigger and the encoder mode separately. That both work together in one
    timer is our reading. Test: with the spindle standing still, `spindle` must stay constant, and turning by hand it must follow.
-3. Sensor pulses with an oscilloscope: ICG, SH and the clock's phase at the rising ICG edge (`FM_LEAD`). The limits in
-   `crates/intuiscan-wire/src/timing.rs` are from memory of Toshiba's datasheet and **unverified** against its text.
+3. Sensor pulses with an oscilloscope: ICG, SH, and the clock, which must be high when ICG rises (`FM_LEAD`). The planned times
+   keep the limits t1 to t4 of Toshiba's datasheet (rev. 1.3, page 8).
 4. Pixel 32 must be the first light one: `record --kind flat` checks it. The delay of the amplifier can shift the best sampling
    moment (`SAMPLE_TICK`).
 5. Polarity: the firmware expects the inverting bridge JP1 of the sensor board, as delivered (`INVERTING`).

@@ -11,8 +11,8 @@
 //! The LED flashes only after the last element was read, so its current does not disturb the
 //! conversion. The charge of a flash is read out in the next frame.
 //!
-//! References: Toshiba TCD1304DG datasheet: φM 2 MHz, one element lasts 4 φM periods, ICG and SH
-//! pulse timing (limits **unverified** against the text, see `docs/electronics/firmware.md`);
+//! References: Toshiba TCD1304DG datasheet rev. 1.3 (2019-01-08): φM 2 MHz, data rate φM / 4,
+//! timing charts on pages 6 and 7, timing requirements t1 to t4 on page 8;
 //! ST RM0368 rev. 4 for the timers.
 
 use crate::PIXELS;
@@ -34,11 +34,11 @@ pub const LEAD: usize = 9;
 
 /// ICG falls this long after the LED went off.
 const ICG_FALL: u32 = 10 * US;
-/// SH rises after ICG fell: 0.5 µs (datasheet typical).
+/// SH rises after ICG fell: 0.5 µs (t2: 0.1 to 1 µs, typical 0.5).
 const SH_RISE: u32 = ICG_FALL + US / 2;
-/// SH pulse 2 µs (datasheet at least 1 µs).
+/// SH pulse 2 µs (t3: at least 1 µs).
 const SH_FALL: u32 = SH_RISE + 2 * US;
-/// ICG rises: element 0 starts here. About 4.7 µs after SH fell (datasheet at least 1 µs, typical 5).
+/// ICG rises: element 0 starts here. About 4.7 µs after SH fell (t1: at least 1 µs, typical 5).
 const ICG_RISE: u32 = LEAD as u32 * PIXEL_TICKS + TRIGGER_TICK - SAMPLE_TICK;
 const US: u32 = TIMER_HZ / 1_000_000;
 
@@ -126,9 +126,9 @@ mod tests {
 
     #[test]
     fn pulses_keep_the_sensor_datasheets_limits() {
-        // Reference: Toshiba TCD1304DG datasheet, timing requirements (from memory, unverified):
-        // ICG to SH 100..1000 ns, SH pulse >= 1000 ns, SH to ICG rise >= 1000 ns; an element
-        // lasts 4 periods of φM; 3694 elements at 0.5 MHz = 7.388 ms.
+        // Reference: Toshiba TCD1304DG datasheet rev. 1.3, page 8: t2 (ICG to SH) 100..1000 ns,
+        // t3 (SH pulse) >= 1000 ns, t1 (SH to ICG rise) >= 1000 ns; page 6: one line is 3694
+        // elements, at 0.5 MHz 7.388 ms.
         let ns = |t: u32| t as f64 * 1e9 / TIMER_HZ as f64;
         for (b, m, e) in [
             (4000, 1, 20),
