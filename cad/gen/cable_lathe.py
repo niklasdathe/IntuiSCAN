@@ -3,14 +3,15 @@
 
     INTUILATHE=/path/to/intuilathe python3 cad/gen/cable_lathe.py [--no-render]
 
-Needs a checkout of github.com/niklasdathe/IntuiLATHE and its Python packages (gmsh). Builds the lathe
-in each of its poses, puts the outside cable runs of cad/gen/tls2v3.py (as cylinders of the largest cable
+Needs a checkout of github.com/niklasdathe/IntuiLATHE and its Python packages (gmsh, manifold3d). Builds the lathe
+in each of its poses, takes out the lathe's own copy of the head, puts the outside cable runs of cad/gen/tls2v3.py (as cylinders of the largest cable
 diameter along the rounded path), the glands, both module envelopes and the box envelope into it, and
-asks SolidCraft for overlaps. Writes cad/reports/cable_lathe.json and docs/figures/cad/tls2v3_lathe_cables.png.
+asks SolidCraft for overlaps. The space that the turning turret
+sweeps (IntuiLATHE design/fit.py) is compared as meshes. Writes cad/reports/cable_lathe.json and docs/figures/cad/tls2v3_lathe_cables.png.
 
 Frame: the head stands on the lathe as it is built, arms back beside the headstock:
-machine X = x, machine Y = z, machine Z = beam plane - y. That is a rotation (determinant +1). The lathe
-model draws the head as its mirror image (machine X = -x), which no copy of the built head can take up.
+machine X = x, machine Y = z, machine Z = beam plane - y. That is a rotation (determinant +1). The way of the
+two outgoing cables to the cable chain is the lathe's (its mechanics/params/scanner_head.yaml).
 """
 from __future__ import annotations
 
@@ -29,12 +30,8 @@ import tls2v3 as V3                 # noqa: E402
 
 LATHE = os.environ.get("INTUILATHE", os.path.join(V3.ROOT, "..", "intuilathe"))
 FRAME = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])     # head -> machine, without the beam plane's Z
-REPLACED = ("scan_rx", "scan_tx", "scan_gland", "scan_beam", "scan_bridge")
+KEPT = ("scan_foot", "scan_cable_arm", "scan_pocket")       # lathe parts named scan_* that are not the head
 BOX = SX.ENVELOPE                                            # electronics box (issue #128), head frame
-# What the lathe has to change for this layout; its overlaps stay in the report
-CHANGES = {"wall_left": "the pocket for the receiver's rear end moves to the other side of the headstock",
-           "scan_foot": "15 mm wider (machine X to 230), so the electronics box can stand on it",
-           "scan_bridge": "ends at x -158 instead of -170, so the LED cable can turn onto it"}
 
 
 def lathe():
@@ -42,7 +39,13 @@ def lathe():
     sys.modules.pop("design", None)                    # the sensor board module has the same name
     from design import enclosure
     from intuilathe import scene
+    global load
+    from intuilathe.params import load
     return enclosure, scene
+
+
+def of_head(n):
+    return n.startswith("scan_") and n not in KEPT
 
 
 def bodies(E, L):
@@ -73,13 +76,15 @@ def bodies(E, L):
             if np.linalg.norm(v - u) > 0.05:
                 cyl(f"cable_{m}.{i}", u, v, d, "#3b82d6" if m == "rx" else "#e08a1e")
     box("electronics_box", *BOX, "#e3d24b")
-    for n, g, s, z, d, _ in SX.GLANDS:                 # its glands; the chain cables with their first bend, 5 x d, downwards
+    lathe_runs = load("scanner_head")["cables"]
+    for n, g, s, z, d, _ in SX.GLANDS:                 # its glands; the outgoing cables on the lathe's way to its chain
         y = SX.Y1 if s > 0 else SX.Y1 - SX.WID
         tip = y + s * (g["length"] - g["thread"])
         cyl(f"box_gland_{n}", (SX.AX, y + s * 0.05, z), (SX.AX, tip, z), g["af"] / np.cos(np.pi / 6), "#222222")
-        if s < 0:
-            R = V3.BEND_FIXED * d
-            q = V3.rounded([((SX.AX, tip, z), None), ((SX.AX, tip - R - 1.0, z), R), ((SX.AX, tip - R - 1.0, z - R - 1.0), None)], 9)
+        if n in ("chain", "usb"):
+            way = [[(p[0], -p[2], p[1]), r] for p, r in lathe_runs[f"scan_cable_{n}"]["path"]]       # machine -> head
+            way[0][0], way[1][0] = (SX.AX, tip, z), (SX.AX, way[1][0][1], z)                         # from our gland
+            q = V3.rounded([(p, r or None) for p, r in way], 9)
             for i, (u, v) in enumerate(zip(q[:-1], q[1:])):
                 if np.linalg.norm(v - u) > 0.05:
                     cyl(f"chain_cable_{n}.{i}", u, v, d, "#7a7f86")
@@ -92,9 +97,9 @@ def script(pose, z0, E, S, mine):
     """Commands of one pose. Built one after the other: the lathe's scene keeps module state."""
     from sclib import mat
     zb = z0 - E.M.BEAM_D
-    parts = [p for p in E.scene(pose) if p[0] not in REPLACED[:4]]
+    parts = [p for p in E.scene(pose) if not of_head(p[0])]
     place = mat(np.eye(3), (0, 0, zb))
-    ours = [(n, P, place, "scanner_new") for n, P in mine if n != "bridge_new"]
+    ours = [(n, P, place, "scanner_new") for n, P in mine]
     cmds = S.scene_cmds(parts + ours, 0) + [{"command": "inspect.interference", "params": {
         "bodies": [p[0] for p in ours], "against": [p[0] for p in parts], "budget_s": 600}}]
     return pose, cmds, {p[0] for p in ours}
@@ -121,6 +126,27 @@ def poses(E):
     return {"cut": 124.0, "bore": 124.0, "scan": 114.0 + M.BEAM_D, "master": -8.0 + M.BEAM_D, "tailstock": M.TS_TOOL, "chuck": 86.0}
 
 
+def sweep(E, mine):
+    """Overlaps of our bodies with the ring that the disc, all tools and the longest boring bars sweep in one full
+    turn of the lifted turret, at both ends of the slide's way: {pose: {(ours, "swept"): mm3}}."""
+    from design import concept as C, fit as F
+    from turret.meshfit import meshes, overlaps
+    disc = {p.name if p.name.startswith("turret_") else f"turret_{p.name}" for p in F.T.groups()[0]}
+    xa, out = C.X_TIP[1] + F.T.P["tip_r"], {}
+    solid = meshes([(n, P, None, "scanner_new") for n, P in mine], F.CHORD)
+    for pose, (_, z0) in C.SWING.items():
+        on = [p for p in E.scene(pose) if p[3] == "turret" and (p[0] in disc or p[0].startswith("tool_"))]
+        solid["swept"] = F.turning([(n, P, C.compose(C.mat(None, (-xa, 0, -z0)), A), g) for n, P, A, g in on])
+        at = [(n, P, C.mat(None, (0, 0, z0 - E.M.BEAM_D)), "scanner_new") for n, P in mine]
+        r = overlaps(at + [("swept", None, C.mat(None, (xa, 0, z0)), "turret")], solid)
+        out[pose] = {}
+        for a, b, v in (q[:3] for q in r):
+            if "swept" in (a, b):
+                k = ((b if a == "swept" else a).split(".")[0], "swept")
+                out[pose][k] = round(out[pose].get(k, 0.0) + v, 1)
+    return out
+
+
 def main(render=True):
     E, S = lathe()
     from sclib import mat
@@ -131,17 +157,18 @@ def main(render=True):
     jobs = [script(k, z, E, S, mine) for k, z in P.items()]
     with ThreadPoolExecutor(3) as ex:
         res = dict(zip(P, ex.map(check, jobs)))
-    rep = dict(note="SolidCraft overlaps (mm3) of the scanner's envelopes with IntuiLATHE's design in each pose; model against model",
+    res |= sweep(E, mine)
+    rep = dict(note="overlaps (mm3) of the scanner's envelopes with IntuiLATHE's design in each pose; model against model. "
+               "SolidCraft, and meshes for the space the turning turret sweeps (swing, swing_master)",
                overlaps={k: [dict(ours=a, lathe=b, mm3=v) for (a, b), v in sorted(r.items())] for k, r in res.items()},
-               lathe_changes_needed=CHANGES,
                cable_length_mm={m: round(V3.run_length(p)) for m, (d, p) in V3.cable_runs(L).items()})
-    rep["unexplained"] = [dict(pose=k, **x) for k, r in rep["overlaps"].items() for x in r if x["lathe"] not in CHANGES]
+    rep["unexplained"] = [dict(pose=k, **x) for k, r in rep["overlaps"].items() for x in r]
     with open(os.path.join(V3.CAD, "reports", "cable_lathe.json"), "w") as f:
         json.dump(rep, f, indent=1)
     if render:
         hide = ("enclosure", "drive", "motors", "cover")
         zb = P["scan"] - E.M.BEAM_D
-        parts = [p for p in E.scene("scan") if p[0] not in REPLACED and p[3] not in hide and "wall" not in p[0] and "bay" not in p[0]]
+        parts = [p for p in E.scene("scan") if not of_head(p[0]) and p[3] not in hide and "wall" not in p[0] and "bay" not in p[0]]
         cm = S.scene_cmds(parts + [(n, q, mat(np.eye(3), (0, 0, zb)), "scanner_new") for n, q in mine], 45)
         V3.shot(cm, "tls2v3_lathe_cables", CAM, 1700, 1100)
     return rep
