@@ -1,6 +1,6 @@
 # Carrier board of the electronics box
 
-Issue #160. Status: **designed, not built or measured. The firmware does not exist yet** (issue #FWISSUE). Numbers are tagged
+Issue #160. Status: **designed, not built or measured. The firmware does not exist yet** (issue #177). Numbers are tagged
 **sourced**, **calculated** or **assumed**.
 
 ![board](../figures/electronics/carrier_board_iso.png)
@@ -73,7 +73,7 @@ LED voltage (4.0 V), 0.37 V are left over the MOSFET.
 | PA11, PA12 | USB_DM, USB_DP | USB | data |
 | PB12 | VBUS_S | input | computer present |
 
-The 74LVC14A inverts all six encoder signals. For A and B that changes nothing but the phase; the index is active low.
+The 74LVC14A inverts all six encoder signals. For A and B that changes nothing but the phase; for the index the firmware must choose the matching edge.
 
 ## Checks
 
@@ -93,7 +93,7 @@ USBLC6-2SC6 0.17, SMAJ5.0A 0.10, B10B 0.08, B4B 0.05, B2B 0.04, BSS138 0.03. Tog
 ## Before ordering
 
 1. Lay the Black Pill V3.1 you bought on a 1:1 print. Copies with other pin rows exist.
-2. Test the LED current with a resistor in place of the LED: 0.35 A, and 0 with the module unplugged from USB.
+2. Test the LED current with a resistor in place of the LED: 0.35 A, and 0 before any firmware is loaded.
 3. Check with an oscilloscope that the LED current does not overshoot. The settling time is calculated, not simulated.
 
 ## Files and rebuilding
