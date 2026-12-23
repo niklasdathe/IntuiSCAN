@@ -879,9 +879,9 @@ def modules(L: Lay2):
     sl.thru([xt, ya - 1, za], [0, 1, 0], 22.0, 7.0)
     sl.box([xt - 16.2, ya + 5.0, za - 16.2], [xt + 16.2, ya + 10.06 + EPS, za + 16.2], op="cut")
     sf_ = Part("tls2v2_slit_foil", kind="bought", color="#b8bcc2",
-               material=f"0.12 mm stainless stencil, slit {L.src_ap:.2f} (radial) x 2.7 mm, 2 x 6 mm holes")
+               material=f"0.12 mm stainless stencil, slit {L.src_ap:.2f} (radial) x {L.src_az:.2f} mm, 2 x 6 mm holes")
     sf_.box([xt - 19.0, ya - 0.06, za + FOIL_Z[0]], [xt + 19.0, ya + 0.06, za + FOIL_Z[1]])
-    sf_.box([xt - 1.35, ya - 1, za - L.src_ap / 2], [xt + 1.35, ya + 1, za + L.src_ap / 2], op="cut")
+    sf_.box([xt - L.src_az / 2, ya - 1, za - L.src_ap / 2], [xt + L.src_az / 2, ya + 1, za + L.src_ap / 2], op="cut")
     fp = [(xt - 13.0, za + FOIL_SCREW_Z), (xt + 13.0, za + FOIL_SCREW_Z)]
     for x, z in fp:
         sf_.thru([x, ya - 1, z], [0, 1, 0], 6.0, 2.0)

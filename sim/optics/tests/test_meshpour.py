@@ -52,3 +52,11 @@ def test_counterbore_cup_holds_water_closed_form(tmp_path):
     assert res["0"]["trap_area_mm2"] == pytest.approx(100.0, rel=0.12)
     assert res["0"]["trap_depth_max_mm"] == pytest.approx(10.0, abs=0.6)
     assert res["60"]["trap_area_mm2"] > 0.0
+
+
+def test_x_cylinder_volume_closed_form(tmp_path):
+    # Reference: closed form pi d^2 / 4 l. The stub that stands for a cable in its gland.
+    p = tmp_path / "c.stl"
+    meshpour.write_x_cylinder(str(p), 10.0, -20.0, 3.0, 4.0, 8.0)
+    occ, lo = meshpour.voxelise_stl([str(p)], 0.5)
+    assert occ.sum() * 0.125 == pytest.approx(np.pi * 16.0 * 30.0, rel=0.03)

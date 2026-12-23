@@ -1,0 +1,62 @@
+{
+ "note": "SolidCraft overlaps (mm3) of the scanner's envelopes with IntuiLATHE's design in each pose; model against model",
+ "overlaps": {
+  "cut": [
+   {
+    "ours": "cable_tx",
+    "lathe": "scan_bridge",
+    "mm3": 16.7
+   }
+  ],
+  "bore": [
+   {
+    "ours": "cable_tx",
+    "lathe": "scan_bridge",
+    "mm3": 16.7
+   }
+  ],
+  "scan": [
+   {
+    "ours": "cable_tx",
+    "lathe": "scan_bridge",
+    "mm3": 16.7
+   }
+  ],
+  "master": [
+   {
+    "ours": "cable_tx",
+    "lathe": "scan_bridge",
+    "mm3": 16.7
+   }
+  ],
+  "tailstock": [
+   {
+    "ours": "cable_tx",
+    "lathe": "scan_bridge",
+    "mm3": 16.7
+   }
+  ],
+  "chuck": [
+   {
+    "ours": "cable_tx",
+    "lathe": "scan_bridge",
+    "mm3": 16.7
+   },
+   {
+    "ours": "head_rx",
+    "lathe": "wall_left",
+    "mm3": 19200.0
+   }
+  ]
+ },
+ "lathe_changes_needed": {
+  "wall_left": "the pocket for the receiver's rear end moves to the other side of the headstock",
+  "scan_foot": "15 mm wider (machine X to 230), so the electronics box can stand on it",
+  "scan_bridge": "ends at x -158 instead of -170, so the LED cable can turn onto it"
+ },
+ "cable_length_mm": {
+  "rx": 185,
+  "tx": 593
+ },
+ "unexplained": []
+}
