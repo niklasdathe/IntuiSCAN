@@ -86,6 +86,15 @@ def test_usb_load():
     assert D.usb_load(12) < D.usb_load() < 0.8
 
 
+def test_usb_over_the_chain_cable():
+    # Reference: lossless line, Z = sqrt(L/C) and t = l sqrt(LC), by hand with LAPP's 0.65 uH/m and 60 pF/m: 104.1 ohm, 6.245 ns/m.
+    # Limit: USB-IF cable ECN, section 7.1.16: one-way delay below 26 ns. Source matched to 90 ohm: first edge 2 Z / (Z + 90) = 1.073.
+    z, t, over = D.usb_line()
+    assert z == pytest.approx(104.1, abs=0.1) and t == pytest.approx(3 * 6.245e-9, rel=1e-3)
+    assert t < 26e-9 and over == pytest.approx(0.0726, abs=1e-3)
+    assert sorted(D.USB_CORES.values()) == sorted(D.PARTS["J4"]["nets"].values())
+
+
 def test_led_current_source():
     # Reference: Kirchhoff on the set-point and feedback dividers, solved by hand: set point 3 V x 1/7.98 = 0.37594 V;
     # (0.37594 x 101 - 3) / 100 = 0.34970 A. Luminus SST-10-G: 2.8 to 4.0 V at 350 mA. Microchip DS20001685: offset 0.5 mV at most.

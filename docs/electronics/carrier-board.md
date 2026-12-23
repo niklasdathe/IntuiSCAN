@@ -28,6 +28,26 @@ full-speed USB (calculated; the limit is from the USB specification, **unverifie
 firmware cannot reach that, it sends only the pixels around the edges (`design.md` section 4). A second controller behind a hub
 would share the same 12 Mbit/s, so it would not help.
 
+## USB cable in the chain
+
+Cables sold as "USB for cable chains" cost EUR 55 to 80 for 3 m. The scanner uses a chain-rated data cable with twisted pairs instead:
+LAPP UNITRONIC FD CP (TP) plus 2 × 2 × 0.25 mm² (0030919). Cable 9.92 and a USB-A plug with screw terminals 3.59, **EUR 13.51** (prices read, plug as a single piece).
+
+| | value | needed | kind |
+|---|---|---|---|
+| Life in a chain | 10 million bends at 7.5 × d = 50 mm | the lathe's chain bends at 75 mm | sourced (LAPP) |
+| One-way delay, 3 m | 18.7 ns | below 26 ns | calculated; limit sourced (USB-IF cable ECN) |
+| Impedance | 104 Ω | 90 Ω ± 15 %, so at most 103.5 | calculated from LAPP's 60 pF/m and 0.65 µH/m; limit **unverified** |
+| Overshoot of an edge from that | 7 % | no figure found | calculated |
+
+The impedance is just outside the limit, so this is not a USB cable by the book. At the 12 Mbit/s of this board that should not matter; it
+would at 480 Mbit/s. **Test before ordering 100 m:** 3 m of it at full data rate for an hour, counting lost frames.
+
+Wiring: white D−, brown D+ (pair 1); green VBUS, yellow ground (pair 2). Crimp contacts on J4, screw terminals at the computer. The plug has no
+shield terminal: clamp the braid to the cabinet's metal plate where the cable enters.
+
+If it fails the test, the fallback is a ready-made chain cable, 3 m at EUR 67 without VAT (partsdata.de CU-CHAIN-030).
+
 ## Plugs
 
 All are JST PH, 2.0 mm, standing up, one per cable.

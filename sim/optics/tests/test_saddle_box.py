@@ -36,6 +36,14 @@ def test_chain_cable_fits_its_gland_and_the_chain():
     assert 4.0 <= S.CHAIN_D <= 10.0 and 7.5 * S.CHAIN_D <= 75.0
 
 
+def test_usb_cable_fits_its_gland_and_the_chain():
+    # Reference: LAPP UNITRONIC FD CP (TP) plus product information, 0030919: 6.6 mm, 7.5 x d moving; SKINTOP ST-M table: M12 clamps
+    # 3.5 to 7 mm; the lathe's chain bends at 75 mm (docs/electronics/saddle-box.md).
+    import saddle_box as S
+    k = S.CB.USB_CABLE
+    assert S.USB_D == k["d"] == 6.6 and 3.5 <= S.USB_D <= 7.0 and k["bend_moving"] * S.USB_D <= 75.0
+
+
 def test_all_glands_on_one_face_clear_each_other_and_the_corners():
     # Reference: closed form, a hexagon of width af turns in a circle of af / cos 30 deg; box 115.4 mm long and the
     # lid screws' 103.00 mm spacing: maker's drawing 1550Z106BK (issue #170).
