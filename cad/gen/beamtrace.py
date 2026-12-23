@@ -22,13 +22,12 @@ def cfgs():
     sys.path.insert(0, ROOT)
     from sim.optics import designs as dz
     from sim.optics import transmitter as txm
-    from sim.optics.studies import compact as cp
-    from sim.optics.studies import short_path as sp
+    from sim.optics.receiver import load_params
 
     v = lambda n: n["value"] if isinstance(n, dict) else n
     with open(os.path.join(HERE, "cad_params.yaml")) as f:
         cad = yaml.safe_load(f)["tls2"]
-    c = cp.make_cfg(sp.CANDIDATES[sp.PROPOSED])
+    c = dz._cfg_from_params(load_params(), "bitelecentric")
     S = dz.TracedReceiver(None, cfg=c)
     col = cad["collimator"]
     t = copy.deepcopy(txm.TX_DESIGN)

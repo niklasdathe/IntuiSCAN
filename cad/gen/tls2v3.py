@@ -68,8 +68,8 @@ MIR_ANGLE = (50.0, 3.0)   # mirror mounts: foot top at the mirror bottom (za - 2
 CAP_T, GASKET_T = 4.0, 1.0
 YFULL = 60.0                       # optics plate full width up to here (bracket bolts at y 40/52), then the arm
 TUBE_RO, TUBE_RI = 1.0, 0.5        # tube corner radii (EN 755-9 allows up to ~1.5 x t; Lemu value unverified)
-SLOT_W, SLOT_H = 20.0, 63.5       # window slot (y, z): the traced light is +-31.0 high here, 0.75 each side (issue #132)
-WIN = (24.0, 68.0, 2.0)           # window (y, z, t): 2 mm bond lands all round the slot
+SLOT_W, SLOT_H = 20.0, 64.5       # window slot (y, z): the traced light is +-31.6 high here, 0.6 each side (issues #132, #167)
+WIN = (24.0, 68.5, 2.0)           # window (y, z, t): 2 mm bond lands all round the slot
 RELIEF_D = 2.0                     # dogbone cutter for the lens slots
 NUT_CB_D, NUT_CB_H, NUT_M = 9.0, 2.0, 1.8   # rear-cap counterbore (fits a 5.5 mm nut driver, OD about 8) and thin-nut height
 ROD_D = 3.0                        # M3 A2 threaded rod
@@ -166,7 +166,7 @@ def tube_part(L, mod, s, kit):
     a, b, y0, y1 = ext(L, s)
     P = VPart(f"tls2v3_{mod}_tube", kind="machined", color="#aab3bf", opacity=1.0,
               material="aluminium tube 80 x 80 x 2, EN AW-6060 T66 (Lemu ARK5802)",
-              notes=f"sawn to {y1 - y0:.0f} mm, ends faced; window slot 63.5 x 20 milled through the "
+              notes=f"sawn to {y1 - y0:.0f} mm, ends faced; window slot {SLOT_H:g} x {SLOT_W:g} milled through the "
                     "side wall; floor holes drilled from below")
     pts_o, pts_i = rect(a, b, ZB, ZB + TUBE[1]), rect(a + TW, b - TW, ZF, ZT)
     dfm.rprism_y(P, pts_o, y0, y1, [TUBE_RO] * 4)
@@ -638,6 +638,9 @@ def illuminator(L):
     screws = [(-84.0, 15.0), (-128.0, -10.0), (xt - 12.0, 64.0), (xt + 12.0, 100.0)]
     bolts = [(-84.0, 40.0), (-84.0, 52.0)]     # flange x -118..-60, post under -118..-98
     PL = plate_part(L, mod, s, kit, outline, slots, screws, bolts)
+    # the light passes 0.3 mm below the plate top here: open the thin rib between the two lens slots (issue #167)
+    rib = sorted(slots)
+    PL.box([rib[0][1] - 0.05, -3.0, SLOT], [rib[1][0] + 0.05, 3.0, ZP + 1], op="cut")
     leg, t = ANG60
     yl0 = ya + 0.06
     sl = angle("tls2v3_slit_carrier", f"60 x 60 x 4 angle, 41 wide, foot sawn to 30; 22 mm aperture; foot slots "

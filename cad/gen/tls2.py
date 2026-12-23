@@ -81,16 +81,19 @@ class Lay:
         self.zt = self.za + self.H
         self.mir = V(p["mirror_mm"])
         # lenses: surfaces as (x_vertex, R) with R signed: centre of curvature at x_vertex + R
-        f1e = j.get("L1", {}).get("element_focal_mm", [200.0, 200.0])
-        R1 = f1e[0] * (N_K9 - 1)                           # L1 element toward the object (f200)
-        R1b = f1e[1] * (N_K9 - 1)                          # second element (f150 in TLS-2e)
+        # L1 row from the object side: [shape, focal, centre thickness], thin-lens radii
+        # (shapes as in sim/optics/designs.py: bcx equiconvex, cx plano-convex, curved side first)
+        l1e = j["L1"]["elements"]
         f2e = j.get("L2", {}).get("element_focal_mm", V(p["L2"]["f_element_mm"]))
         R2 = f2e * (N_K9 - 1)
         Rc = 2 * 2 * V(p["collimator"]["f_pair_mm"]) * (N_K9 - 1)   # biconvex f200: R = 2 f (n-1)
-        self.R1, self.R2, self.Rc = R1, R2, Rc
+        self.R2, self.Rc = R2, Rc
         inf = math.inf
-        self.L1 = [(s["L1.1"], R1, s["L1.2"], inf), (s["L1.3"], R1b, s["L1.4"], inf)]
-        self.f1e = f1e
+        self.L1, self.L1_note = [], []
+        for k, (shape, f, _) in enumerate(l1e):
+            R = (2 if shape == "bcx" else 1) * f * (N_K9 - 1)
+            self.L1.append((s[f"L1.{2 * k + 1}"], R, s[f"L1.{2 * k + 2}"], -R if shape == "bcx" else inf))
+            self.L1_note.append(f"{'glass biconvex' if shape == 'bcx' else 'K9 PCX'} D75 f{f:g}")
         # L2 'facing': flat, convex(+), gap, convex(-), flat; on the rx arm (path - fold)
         self.L2 = [(s["L2.1"], inf, s["L2.2"], -R2), (s["L2.3"], R2, s["L2.4"], inf)]
         c = sorted(cl.values())                             # -88, -79.5, -78.5, -70
@@ -339,18 +342,18 @@ def head(L: Lay):
         out.append((f"lens_col_{'ab'[k]}", lens(f"lens_col_{'ab'[k]}", el, L.D75, "K9 biconvex D75 f200"),
                     on_axis(L), "optics"))
     for k, el in enumerate(L.L1):
-        out.append((f"lens_L1_{'ab'[k]}", lens(f"lens_L1_{'ab'[k]}", el, L.D75, "K9 PCX D75 f200"), on_axis(L), "optics"))
+        out.append((f"lens_L1_{'ab'[k]}", lens(f"lens_L1_{'ab'[k]}", el, L.D75, L.L1_note[k]), on_axis(L), "optics"))
     for k, el in enumerate(L.L2):
         e = (el[0] - L.sf_rx, el[1], el[2] - L.sf_rx, el[3])
         out.append((f"lens_L2_{'ab'[k]}", lens(f"lens_L2_{'ab'[k]}", e, L.D40, "K9 PCX D40 f80"), on_axis(L, "rx"), "optics"))
     # spacers (contact the convex faces at the lip radius)
     rb = L.bore75 / 2
-    a = L.L1[0][2]
+    a = contact_x(L.L1[0][2], L.L1[0][3], rb, -1)
     b = contact_x(L.L1[1][0], L.L1[1][1], rb, 1)
     L.spacers = {}
     L.spacers["L1"] = b - a
     out.append(("tls2_spacer_L1", spacer("tls2_spacer_L1", L.D75, L.bore75, a, b,
-                                    f"L1 pair: 8 mm vertex gap -> ring {b - a:.2f} mm long at r {rb:.1f}"), on_axis(L), "optics"))
+                                    f"L1 pair: {L.j['L1']['vertex_gap_mm']:g} mm vertex gap -> ring {b - a:.2f} mm long at r {rb:.1f}"), on_axis(L), "optics"))
     a = contact_x(L.COL[0][2], L.COL[0][3], rb, -1)
     b = contact_x(L.COL[1][0], L.COL[1][1], rb, 1)
     L.spacers["collimator"] = b - a

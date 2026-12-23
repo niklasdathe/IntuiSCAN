@@ -4,9 +4,9 @@
 # Every entry: value, unit, tag (measured|sourced|calculated|assumed), optional range
 # [lo, hi] for uncertain inputs, and a note/source.
 # Change a value here, bump `version`, and say why in the commit message.
-version: "1.1.0"   # 1.1.0: source slit 3.10 x 1.60 mm at Y -178.8 (issues #129, #149), sensor transfer data (#141), light losses (#146); 1.0.0: TLS-2e adopted (docs/optics/compact.md, short-path.md, strip-lenses.md, reference-ring.md)
-date: "2026-12-22"
-design: {value: "TLS-2e", tag: calculated, note: "sim/optics/studies/short_path.py PROPOSED"}
+version: "1.2.0"   # 1.2.0: first L1 lens double-convex, as in the collimator (issue #167, docs/optics/cheap-lenses.md option 2; was plano-convex f200), L2 gap 17 (was 18); 1.1.0: source slit 3.10 x 1.60 mm at Y -178.8 (issues #129, #149), sensor transfer data (#141), light losses (#146); 1.0.0: TLS-2e adopted (docs/optics/compact.md, short-path.md, strip-lenses.md, reference-ring.md)
+date: "2026-12-23"
+design: {value: "TLS-2e", tag: calculated, note: "receiver of sim/optics/studies/cheap_lenses.py option 2, from short_path.py PROPOSED"}
 
 coordinates:
   note: "X radial (radius) from spindle axis, Z along spindle (ISO 841), Y along the unfolded optical path (object plane Y = 0), theta spindle angle. Diameter-mode machine X = 2*X."
@@ -18,10 +18,10 @@ source:
   emitter_size_mm:    {value: 1.0, unit: mm, tag: sourced, note: "1.0 mm2 emitter, datasheet p.3"}
   radiant_flux_mW:    {value: 270, unit: mW, tag: sourced, range: [190, 350], note: "350 mA, 25 C, bins E-H, datasheet p.2"}
   diffuser:           {value: "opal PMMA offcut or frosted film in front of the LED", tag: assumed, note: "docs/bom/tls2_bom.csv T02"}
-  aperture_x_mm:      {value: 3.10, unit: mm, tag: calculated, note: "source slit, radial (issue #129): 2.15 mm lights the whole stop at every X of -4..51, traced through both trains, + 2 x 0.45 mm for a slit off centre (sim/optics/studies/source_slit.py); was 2.43 here and 2.61 in the CAD"}
+  aperture_x_mm:      {value: 3.10, unit: mm, tag: calculated, note: "source slit, radial (issue #129): 2.20 mm lights the whole stop at every X of -4..51, traced through both trains, + 2 x 0.45 mm for a slit off centre (sim/optics/studies/source_slit.py); was 2.43 here and 2.61 in the CAD"}
   aperture_z_mm:      {value: 1.60, unit: mm, tag: calculated, range: [0.7, 2.7], note: "source slit, along the spindle (issue #149): 0.67 mm needed + 2 x 0.45 mm off centre; was 2.7 from TLS-1. A longer slit only adds stray light and blurs shoulders"}
   aperture_orientation: {value: "rectangle sides along X and Z, centred on the collimator axis (X=23.5)", tag: calculated}
-  aperture_y_mm:      {value: -178.8, unit: mm, tag: calculated, note: "traced source position that needs the shortest slit for the collimator below (compact.transmitter_metrics, cad/reports/tls2_layout.json); beam and receiver chief ray differ by 7.4 mrad at most (2.2 was a sign error, issue #129)"}
+  aperture_y_mm:      {value: -178.9, unit: mm, tag: calculated, note: "traced source position that needs the shortest slit for the collimator below (compact.transmitter_metrics, cad/reports/tls2_layout.json); beam and receiver chief ray differ by 7.7 mrad at most (2.2 was a sign error, issue #129)"}
   aperture_tol_um:    {value: 10, unit: um, tag: assumed, note: "JLCPCB +-0.003 mm stated without definition; measure delivered foil"}
 
 collimator:
@@ -41,45 +41,45 @@ object:
 
 receiver:
   architecture:       {value: "bi-telecentric 4f, aperture stop at common focus", tag: calculated, note: "docs/optics/design.md sec. 1 and 3; TLS-2: docs/optics/compact.md"}
-  L1_part:            {value: "K9 plano-convex D75 f200 (toward the object) + K9 plano-convex D75 f150, convex sides toward the object, 14 mm gap", tag: sourced, note: "docs/bom/tls2_bom.csv T07; Edmund #45-371 / #45-369 same prescriptions as fallback"}
-  L1_kind:            {value: "pcx_pair", tag: calculated}
-  L1_focal_mm:        {value: 100.0, unit: mm, tag: calculated, note: "model parameter: half the first element's focal (f200); the second element is f200 * L1_f_ratio_b"}
-  L1_f_ratio_b:       {value: 0.75, tag: calculated, note: "second element f150 / f200; reverse order traced at 2.1-2.4 % distortion and is not used"}
-  L1_efl_mm:          {value: 90.36, unit: mm, tag: calculated, note: "traced paraxial EFL of the pair at 527 nm"}
+  L1_part:            {value: "glass double-convex D75 f200 (toward the object, same part as the collimator) + K9 plano-convex D75 f150 (convex side toward the object), 14 mm gap", tag: sourced, note: "docs/bom/tls2_bom.csv T07; first lens was K9 plano-convex D75 f200 until 1.1.0 (issue #167). Focal length to be measured before the lens seats are made: the listing's CT 8.5 / ET 2.5 give f228 (docs/optics/cheap-lenses.md)"}
+  L1_kind:            {value: "train", tag: calculated, note: "row of commodity singlets, sim/optics/designs.py lens_surfaces"}
+  L1_focal_mm:        {value: 100.0, unit: mm, tag: calculated, note: "nominal focal length, scale of the paraxial model only; the traced model uses L1_elements"}
+  L1_elements:        {value: [["bcx", 200.0, 8.5], ["cx", 150.0, 12.7]], unit: mm, tag: sourced, note: "[shape, focal, centre thickness] from the object side; bcx equiconvex, cx plano-convex with the curved side toward the object. The reverse order is worse (8 mrad chief angle)"}
+  L1_efl_mm:          {value: 89.81, unit: mm, tag: calculated, note: "traced paraxial EFL of the pair at 527 nm (was 90.36)"}
   L1_clear_aperture_mm: {value: 72, unit: mm, tag: assumed}
   L1_D_mm:            {value: 75, unit: mm, tag: sourced}
-  L1_tc_mm:           {value: 8.74, unit: mm, tag: sourced, note: "f200 element: Edmund #45-371 CT 8.74 (same prescription)"}
+  L1_tc_mm:           {value: 8.5, unit: mm, tag: sourced, note: "double-convex f200: listing CT 8.5 / ET 2.5 (eBay 173875481691); was 8.74"}
   L1_tc_b_mm:         {value: 12.7, unit: mm, tag: assumed, note: "f150 element: Edmund #45-369 family / Thorlabs LA1002; commodity CT to measure"}
   L1_pair_gap_mm:     {value: 14.0, unit: mm, tag: calculated, note: "docs/optics/short-path.md; sets the field coverage"}
   L1_orient:          {value: "convex_object", tag: calculated}
   L1_material:        {value: "K9 (BK7-equivalent)", tag: sourced, note: "PMMA / cast epoxy rejected (design.md sec. 6)"}
-  L1_y_mm:            {value: 78.39, unit: mm, tag: calculated, note: "first vertex at the pair's front focal distance: object at the front focal plane (scale insensitive to L1-L2 spacing)"}
+  L1_y_mm:            {value: 76.86, unit: mm, tag: calculated, note: "first vertex at the pair's front focal distance: object at the front focal plane (scale insensitive to L1-L2 spacing); was 78.39"}
   L1_strip_height_mm: {value: 16, unit: mm, tag: calculated, range: [10, 16], note: "centred strip in Z is enough: traced rays use +-0.4 mm in Z (docs/optics/strip-lenses.md)"}
-  L2_part:            {value: "2 x K9 plano-convex D40 f80, convex sides facing, 18 mm gap", tag: sourced, note: "docs/bom/tls2_bom.csv T08 (eBay 389269425000); Edmund #33-382 fallback"}
+  L2_part:            {value: "2 x K9 plano-convex D40 f80, convex sides facing, 17 mm gap", tag: sourced, note: "docs/bom/tls2_bom.csv T08 (eBay 389269425000); Edmund #33-382 fallback"}
   L2_kind:            {value: "pcx_pair", tag: calculated}
   L2_focal_mm:        {value: 40.0, unit: mm, tag: calculated, note: "model parameter: half the element focal (f80)"}
-  L2_efl_mm:          {value: 44.85, unit: mm, tag: calculated, note: "traced paraxial EFL of the pair at 527 nm"}
+  L2_efl_mm:          {value: 44.53, unit: mm, tag: calculated, note: "traced paraxial EFL of the pair at 527 nm (was 44.85)"}
   L2_clear_aperture_mm: {value: 36, unit: mm, tag: assumed}
   L2_D_mm:            {value: 40, unit: mm, tag: sourced}
   L2_tc_mm:           {value: 7.0, unit: mm, tag: assumed, note: "CT 5.0 gives a negative edge (sag 5.16 mm), issue #29"}
-  L2_pair_gap_mm:     {value: 18.0, unit: mm, tag: calculated, note: "gap trims m to -0.496"}
+  L2_pair_gap_mm:     {value: 17.0, unit: mm, tag: calculated, note: "gap trims m to -0.496 (was 18)"}
   L2_orient:          {value: "facing", tag: calculated}
   L2_shift_mm:        {value: -3.2, unit: mm, tag: calculated, note: "-6 * f2 / 75, as compact.make_cfg"}
-  magnification:      {value: -0.4962, tag: calculated, range: [-0.5030, -0.4962], note: "traced at the axis; range over the field (0.23 % distortion, static, calibrated)"}
-  distortion_pct:     {value: 0.23, unit: "%", tag: calculated}
-  NA_object:          {value: 0.0033, tag: calculated, note: "stop 0.6 / (2 * L1 EFL 90.36); the study traced with the nominal 0.003 key"}
+  magnification:      {value: -0.4959, tag: calculated, range: [-0.4959, -0.4753], note: "traced at the axis; range over the field (1.34 % distortion, static, calibrated)"}
+  distortion_pct:     {value: 1.34, unit: "%", tag: calculated, note: "was 0.23 with two plano-convex lenses; static, removed by the calibration map"}
+  NA_object:          {value: 0.0033, tag: calculated, note: "stop 0.6 / (2 * L1 EFL 89.81)"}
   stop_x_mm:          {value: 0.60, unit: mm, tag: calculated, note: "stencil square, 2 * 0.003 * L1_focal_mm"}
   stop_z_mm:          {value: 0.60, unit: mm, tag: calculated}
-  stop_shift_mm:      {value: -2.4975, unit: mm, tag: calculated, note: "relative to the paraxial back focus of L1 (toward L1): minimax object-space telecentricity (designs.compute_nominal)"}
-  sensor_shift_mm:    {value: -1.6729, unit: mm, tag: calculated, note: "focus balance over the field (designs.compute_nominal)"}
-  max_chief_angle_mrad: {value: 3.2, unit: mrad, tag: calculated}
+  stop_shift_mm:      {value: -2.7923, unit: mm, tag: calculated, note: "relative to the paraxial back focus of L1 (toward L1): minimax object-space telecentricity (designs.compute_nominal)"}
+  sensor_shift_mm:    {value: -1.1379, unit: mm, tag: calculated, note: "focus balance over the field (designs.compute_nominal)"}
+  max_chief_angle_mrad: {value: 4.1, unit: mrad, tag: calculated, note: "over the traced field; was 3.2"}
   optical_axis_X_mm:  {value: 23.5, unit: mm, tag: calculated}
-  field_X_mm:         {value: [-5.75, 52.75], unit: mm, tag: calculated, note: "traced nominal field on 3648 px; required -4..51 met in 92 % of 60 cheap-K9 builds with nominal spacers (short-path.md)"}
+  field_X_mm:         {value: [-6.25, 53.25], unit: mm, tag: calculated, note: "traced nominal field on 3648 px; required -4..51 met in 97 % of 240 cheap-K9 builds (docs/optics/cheap-lenses.md; before 89 %)"}
   field_mask_slot_um: {value: 90, unit: um, tag: sourced, note: "JLCPCB minimum aperture > 0.08 mm"}
-  fold_rx_y_mm:       {value: 128.4, unit: mm, tag: calculated, note: "14.6 mm behind L1 (short-path.md sec. 5); tip/tilt +-1 deg adjustable"}
-  stop_y_mm:          {value: 184.36, unit: mm, tag: calculated}
-  L2_y_mm:            {value: [213.75, 245.75], unit: mm, tag: calculated, note: "first / last vertex"}
-  sensor_y_mm:        {value: 274.34, unit: mm, tag: calculated, note: "object to sensor, unfolded"}
+  fold_rx_y_mm:       {value: 128.4, unit: mm, tag: calculated, note: "16.3 mm behind L1 (was 14.6; kept so that the housing does not change); tip/tilt +-1 deg adjustable"}
+  stop_y_mm:          {value: 183.18, unit: mm, tag: calculated}
+  L2_y_mm:            {value: [213.18, 244.18], unit: mm, tag: calculated, note: "first / last vertex"}
+  sensor_y_mm:        {value: 273.62, unit: mm, tag: calculated, note: "object to sensor, unfolded"}
   adjust:             {value: "stop X/Z +-1.5 mm, both folds tip/tilt +-1 deg, sensor focus +-2 mm, rotation +-1 deg, X +-1 mm", tag: calculated, note: "docs/optics/strip-lenses.md"}
 
 calibration:

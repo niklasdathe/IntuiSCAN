@@ -1,9 +1,10 @@
 group,part,qty,unit_eur,kind,source
-glass,Receiver L1: K9 plano-convex D75 f200 and f150,2,25.21,assumed,"no listing read (issue #23); single-piece estimate EUR 30 with VAT"
+glass,Receiver L1 front: glass double-convex D75 f200,1,7.82,read,"single piece without freight, eBay 173875481691, same lens as the collimator (issue #167); measure its focal length first (issue #165)"
+glass,Receiver L1 rear: K9 plano-convex D75 f150,1,25.21,assumed,"no listing read (issue #23); single-piece estimate EUR 30 with VAT"
 glass,Receiver L2: K9 plano-convex D40 f80,2,21.81,read,"single piece, eBay 389269425000, USD 28.43 delivered; no price at 100 read"
 glass,Collimator: glass double-convex D75 f200,2,7.82,read,"single piece without freight, eBay 173875481691"
 glass,Fold mirrors 50 x 70 mm first surface,2,6.72,assumed,"parts list T09"
-glass,"Windows 24 x 68 x 2 float glass, diffuser",1,2.50,assumed,
+glass,"Windows 24 x 68.5 x 2 float glass, diffuser",1,2.50,assumed,
 sensor and light,Line CCD TCD1304DG,1,33.00,read,"DigiKey at 100, 2026-12-23; none in stock, 26 weeks"
 sensor and light,Green LED SST-10-G on star board,1,9.47,read,"DigiKey at 10, 2026-12-23 (at 250: 7.46)"
 sensor and light,"LED heatsink 40 x 40 x 20, stop and slit foils",1,3.00,assumed,

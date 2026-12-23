@@ -16,8 +16,8 @@ MINUTES = {"tubes: saw, window slot, gland and floor holes": (2, 5.0), "optics p
            "end caps: cut, holes or threads": (4, 4.0), "L2 bar": (1, 6.0), "stop, sensor and slit carriers from angle": (3, 5.0),
            "mirror mounts from angle": (2, 4.0), "LED spacer": (1, 2.0)}
 STEPS = (
-    ("L1 from two of the collimator's double-convex D75 f200 lenses", "35", "accuracy is being simulated"),
-    ("L2 as one lens or double-convex lenses", "up to 22", "accuracy is being simulated, no price read"),
+    ("L1 rear lens: a read price for the plano-convex D75 f150", "up to 17", "EUR 25.21 is assumed; the double-convex f200 of the same size costs 7.82"),
+    ("L2 from two double-convex D40 f80 lenses", "unknown", "just holds up with the old L1, not with the new one (docs/optics/cheap-lenses.md); no price read"),
     ("Cable in the chain: 14-core type from another maker, and only as long as the lathe needs", "up to 17", "EUR 8.58/m today, about 3 assumed"),
     ("Temperature sensor: the bare chip (EUR 1, LCSC) on a small board of our own", "8", "board not drawn"),
     ("One controller for line sensor and spindle signals, no USB hub", "8", "needs a converter test and new firmware"),

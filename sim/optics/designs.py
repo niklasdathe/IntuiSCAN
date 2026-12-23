@@ -303,6 +303,13 @@ def _cfg_from_params(params, option):
             v = r(key)
             if v is not None:
                 cfg[el][field] = conv(v)
+        # rows of commodity singlets (kind "train"): [[shape, focal, centre thickness], ...] from the
+        # object side, shapes as in lens_surfaces; all air gaps of the row equal L?_pair_gap_mm
+        for el in ("L1", "L2"):
+            rows = r(el + "_elements")
+            if rows:
+                cfg[el].update(kind="train", elements=[(str(a), float(f), float(t)) for a, f, t in rows],
+                               gaps=[cfg[el]["pair_gap"]] * (len(rows) - 1))
         if r("sensor_shift_mm") is not None:
             cfg["sensor"]["shift"] = float(r("sensor_shift_mm"))
         mat1 = r("L1_material")
