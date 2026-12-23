@@ -29,13 +29,13 @@ box(2, 52, 30, 28, "TCD1304DG + buffer", ["Rossel breakout (BSD) or own", "OS ->
 box(44, 52, 32, 28, "CCD MCU: STM32F401", ["WeAct 'black pill', Rossel FW", "fM = 2.0 MHz, pixel = fM/4",
     "12-bit internal ADC + DMA", "SH = ICG period (t_int = frame)", "USB-FS CDC -> host", "frame = 3694 x u16"], "#eef7e8")
 box(88, 52, 32, 28, "Sync MCU: Pico 2 (RP2350)", ["inputs: ICG, SH (3.3 V side)", "PIO quadrature: spindle, Z",
-    "strobe window -> LED driver", "latch theta, Z at strobe mid", "I2C: 3x TMP117", "USB CDC -> host (aux rows)"], "#fbf3e3")
+    "strobe window -> LED driver", "latch theta, Z at strobe mid", "I2C: 1x TMP117", "USB CDC -> host (aux rows)"], "#fbf3e3")
 box(122, 30, 16, 50, "Host PC", ["Rust runtime", "merges frames", "+ aux by", "frame counter", "-> raw-v1", "(frames.u16,", " aux.csv)"], "#f0f0f0")
 box(88, 14, 32, 26, "LED driver (linear CC sink)", ["op-amp + logic MOSFET +", "1 ohm sense, I_set 350 mA", "EN/strobe in, rise ~us (pred.)",
     "supply 5-12 V (not USB bus)", "LED: SST-10-G 527 nm, 1 mm2"], "#fde8e8")
 box(44, 14, 32, 26, "Machine signals (proposals)", ["spindle: E6B2-CWZ6C 600 P/R", "  NPN OC, A/B/Z, 5-24 V",
     "Z: Sino KA300 1 um TTL A/B/Z", "  (or RS422 -> receiver IC)", "level shift / opto to 3.3 V"], "#efe8fb")
-box(2, 14, 30, 26, "Sensors / heat", ["TMP117 x2 on L1, L2 mounts", "TMP117 x1 ambient / head", "optional: PI heater film +",
+box(2, 14, 30, 26, "Sensors / heat", ["TMP117 on the optics plate,", "beside L2 (0x48)", "optional: PI heater film +",
     "MOSFET, PWM from Pico", "(closed loop on lens temp)"], "#e8fbf6")
 box(2, 1, 118, 9, "Power", ["USB 5 V: CCD MCU + CCD (<0.5 W) and Pico; separate 12 V 2 A adapter: LED driver, heaters, encoder, scale (5 V buck)"], "#ffffff")
 

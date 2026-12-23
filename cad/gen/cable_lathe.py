@@ -24,13 +24,13 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import saddle_box as SX             # noqa: E402
 import tls2v3 as V3                 # noqa: E402
 
 LATHE = os.environ.get("INTUILATHE", os.path.join(V3.ROOT, "..", "intuilathe"))
 FRAME = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])     # head -> machine, without the beam plane's Z
 REPLACED = ("scan_rx", "scan_tx", "scan_gland", "scan_beam", "scan_bridge")
-# electronics box and its glands (issue #128), head frame: envelope the cables are laid out for
-BOX = ((196.8, -35.5, -90.9), (227.2, 30.0, 24.5))        # standing on its short side, 115 mm tall
+BOX = SX.ENVELOPE                                            # electronics box (issue #128), head frame
 # What the lathe has to change for this layout; its overlaps stay in the report
 CHANGES = {"wall_left": "the pocket for the receiver's rear end moves to the other side of the headstock",
            "scan_foot": "15 mm wider (machine X to 230), so the electronics box can stand on it",
@@ -73,6 +73,16 @@ def bodies(E, L):
             if np.linalg.norm(v - u) > 0.05:
                 cyl(f"cable_{m}.{i}", u, v, d, "#3b82d6" if m == "rx" else "#e08a1e")
     box("electronics_box", *BOX, "#e3d24b")
+    for n, g, s, z, d, _ in SX.GLANDS:                 # its glands; the chain cables with their first bend, 5 x d, downwards
+        y = SX.Y1 if s > 0 else SX.Y1 - SX.WID
+        tip = y + s * (g["length"] - g["thread"])
+        cyl(f"box_gland_{n}", (SX.AX, y + s * 0.05, z), (SX.AX, tip, z), g["af"] / np.cos(np.pi / 6), "#222222")
+        if s < 0:
+            R = V3.BEND_FIXED * d
+            q = V3.rounded([((SX.AX, tip, z), None), ((SX.AX, tip - R - 1.0, z), R), ((SX.AX, tip - R - 1.0, z - R - 1.0), None)], 9)
+            for i, (u, v) in enumerate(zip(q[:-1], q[1:])):
+                if np.linalg.norm(v - u) > 0.05:
+                    cyl(f"chain_cable_{n}.{i}", u, v, d, "#7a7f86")
     y, t, x = V3.BRIDGE["y"], V3.BRIDGE["t"], V3.BRIDGE["post"]
     box("bridge_new", (V3.BRIDGE_END, y[0], V3.BRIDGE["top"] - t), (x, y[1], V3.BRIDGE["top"]), "#8a5fb0")
     return out

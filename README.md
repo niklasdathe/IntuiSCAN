@@ -31,7 +31,7 @@ studies load it explicitly.
 | Field | X −5.75 … 52.75 mm (required −4 … 51: 92 % of 60 cheap-K9 builds with nominal spacers) |
 | Calibrated D error, set B | p50 / p95 0.78 / 1.31 µm |
 | Running datum | reference band on the chuck rim at Z −20, read before and after every scan, after ~1 h warm-up (`docs/optics/reference-ring.md`) |
-| Cost | bench €471, lathe €529 (TLS-2d BOM; the f150 element is priced like the f200, unverified) |
+| Cost | bench €469, lathe €575 (TLS-2 v3 BOM with electronics box; the f150 element is priced like the f200, unverified) |
 
 ## Previous design: TLS-1 (record)
 
@@ -89,7 +89,7 @@ sensor 303 mm instead of 444 mm, distortion 1.1 % instead of 4.3 %, field −6.7
 (covers Ø100 in all 60 simulated cheap-lens builds, TLS-1 60 %). One printed body, cheap
 glass collimator, one certified pin and one gauge block (calibration p95 1.2 µm), and the
 chuck itself as a running datum (datum drift p95 1.3 µm over 2 h after warm-up, against
-4.2 µm for a datum pin every 15 min; not met from a cold start). **Bench build €471, lathe build €529** (€196 and €249
+4.2 µm for a datum pin every 15 min; not met from a cold start). **Bench build €469, lathe build €575** (€189 and €279
 of them uncertain). Details: `docs/optics/compact.md`, BOM `docs/bom/tls2_bom.csv`; strip lenses and fold-mirror adjustment: `docs/optics/strip-lenses.md`; reference ring on the spindle: `docs/optics/reference-ring.md`.
 
 ![TLS-1 and TLS-2 folded heads, top view](docs/figures/optics/compact_package_top.png)

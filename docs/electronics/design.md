@@ -82,7 +82,7 @@ only, need 10–56 V input and give no rise time
 MOSFET with a sense resistor in its source; set point from a reference divider; the
 op-amp's non-inverting input is pulled to 0 by the Pico's STROBE line (open-drain) to
 switch the LED off. 350 mA through 0.5 Ω = 0.175 V. Supply 5 V from a separate adapter:
-MOSFET loss (5 − 3.4 − 0.175) × 0.35 = 0.50 W DC (calculated; 1.2 W at V_F min), so a
+MOSFET loss (5 − 3.4 − 0.175) × 0.35 = 0.50 W DC (calculated; 0.71 W at V_F min), so a
 small heatsink; at 12 V it would be 2.9 W. Rise/settle a few µs with a 1 MHz op-amp
 (**prediction**) → keep strobes ≥ 20 µs and flag frames where the LED current monitor
 (ADC on the sense resistor) is not settled (`aux.csv` flag bit 1).
@@ -124,12 +124,23 @@ host's start command; the Rossel firmware fork should add the same counter to ea
 
 ## 7. Temperature and heaters
 
-3 × TMP117 (±0.1 °C over 0…85 °C per the Soldered breakout page; 16-bit, 7.8 m°C/LSB) on
-one I²C bus of the Pico: L1 cell, L2 cell, head air. Up to four addresses via the ADD0
-pin (TMP117 datasheet — **unverified** here). Logged once per second into the
-`temp_*` columns of `aux.csv`. Optional heaters: 12 V polyimide film per lens cell,
-MOSFET-switched by Pico PWM, closed loop on the lens sensor at ambient + 3 K (assumed
-set point), 2.5–5 W each.
+**One TMP117** on I²C address 0x48, read by the Pico once per second between two frames and sent as `temp_head_C`
+(`docs/formats/aux-stream-v1.md`). TLS-1 planned three. In TLS-2 the chuck and flange datum corrects slow drift
+(`docs/optics/compact.md` section 5), so one sensor for the thermal term is enough (issue #140).
+±0.1 °C from −20 to 50 °C, 1.7 to 5.5 V (sourced: TI SNOSD82D).
+
+- **Place:** a 25.5 × 17.7 mm breakout (Adafruit 4821 or equal), held with thermally conductive tape on the side of the
+  optics plate and the L2 bar of the receiver. It reads the metal that holds L2 and the CCD, not the air.
+- **Wires:** 3.3 V, GND, SDA and SCL are cores 9 to 12 of the receiver's 14-core cable (`sensor-board.md`).
+- **Bus check (calculated):** 100 kHz, about 0.55 m from Pico to sensor. With 150 pF/m and 20 pF of pins (assumed) the
+  bus holds about 100 pF, limit 400 pF. With 4.7 kΩ at the Pico beside the breakout's 10 kΩ the edges rise in
+  0.8473 · R · C = 0.28 µs, limit 1 µs (NXP UM10204, standard mode, **unverified** against the text).
+- **Second sensor:** `temp_lens_C` stays `NaN`. If the thermal test on the bench shows a gradient along the plate, a
+  second breakout at 0x49 plugs into the first one's free connector. Nothing else changes.
+
+Optional heaters (TLS-1 idea, not in the v3 head): 12 V polyimide film per lens cell, MOSFET-switched by Pico PWM.
+
+Both modules, the LED driver and all plugs sit in a die-cast box on the scanner post: `saddle-box.md` (issue #128).
 
 ## 8. Power budget (sourced / calculated / assumed)
 
@@ -138,7 +149,7 @@ set point), 2.5–5 W each.
 | TCD1304DG | 4–5 V from MCU board | 25 mW typ, 75 mW max (sourced) |
 | STM32F401 board | USB 5 V | ~0.1–0.2 W (assumed) |
 | Pico 2 | USB 5 V | ~0.1 W (assumed) |
-| TMP117 × 3 | 3.3 V | < 1 mW (assumed) |
+| TMP117 | 3.3 V | < 1 mW (assumed) |
 | LED 350 mA DC | 5 V adapter | 1.19 W in LED + 0.50 W in MOSFET (calculated) |
 | Spindle encoder | 5 V | ≤ 0.5 W (assumed; current not read from the datasheet) |
 | Z scale | 5 V | 0.40 W (80 mA, sourced) |
@@ -154,6 +165,6 @@ clock drivers, OS buffer and gain stage). The ADC, LED driver and counters stay 
 
 TCD1304 socket + 74HC04 clock buffers (as Rossel), OS → offset-and-gain amplifier →
 16-bit SAR ADC (SPI) read by the STM32 or by the Pico's PIO, LED CC sink with current
-monitor, two quadrature input buffers (TTL and EIA-422), I²C header for TMP117s, heater
+monitor, two quadrature input buffers (TTL and EIA-422), I²C header for the TMP117, heater
 MOSFETs, 12 V in. Only if section 3/4 measurements show the module path limits
 repeatability or speed.
