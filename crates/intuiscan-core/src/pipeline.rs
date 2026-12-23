@@ -3,6 +3,7 @@
 use crate::calib::Calibration;
 use crate::edge::{detect, esf_samples, flags, DetectOptions, Edge, EsfSample, Method, Template};
 use crate::edges_io::EdgeRow;
+use crate::math::median;
 use crate::preprocess::Corrector;
 use crate::raw::{aux_flags, Capture};
 use crate::temporal::SpeckMap;
@@ -21,6 +22,9 @@ pub struct FrameEdges {
     pub temp_head_c: f64,
     pub temp_lens_c: f64,
     pub aux_flags: u32,
+    /// Light in the open beam: fraction of the flat, and counts (median over the line).
+    /// `None` when the frame is dark ([`crate::preprocess::MIN_LIGHT`]).
+    pub light: Option<(f64, f64)>,
     pub edges: Vec<Edge>,
 }
 
@@ -40,7 +44,8 @@ pub fn process_capture(
     // ESF samples per (frame, edge), kept until the temporal check has run.
     let mut pending: Vec<(usize, usize, EsfSamples)> = Vec::new();
     for (i, f) in cap.frames.iter().enumerate() {
-        let c = corr.apply(&cap.meta, f);
+        let mut c = corr.apply(&cap.meta, f);
+        let light = c.follow_light().map(|k| (k, median(&c.scale)));
         let mut edges = detect(&c, opts, template, &corr.contamination);
         map.add(&c.t, &edges);
         let a = cap.aux[i];
@@ -64,6 +69,7 @@ pub fn process_capture(
             temp_head_c: a.temp_head_c,
             temp_lens_c: a.temp_lens_c,
             aux_flags: a.flags,
+            light,
             edges,
         });
     }
@@ -79,6 +85,12 @@ pub fn process_capture(
         }
     }
     out
+}
+
+/// Median light of the frames that have any: (fraction of the flat, counts).
+pub fn median_light(frames: &[FrameEdges]) -> Option<(f64, f64)> {
+    let (k, c): (Vec<f64>, Vec<f64>) = frames.iter().filter_map(|f| f.light).unzip();
+    (!k.is_empty()).then(|| (median(&k), median(&c)))
 }
 
 /// Nominal object-space pixel size (mm/px) used for σ in µm when no calibration is

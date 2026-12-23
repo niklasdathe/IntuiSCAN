@@ -333,9 +333,21 @@ How the loss depends on the signal is not stated, so three assumptions were run.
   line. The calibration takes it up: at most 0.24 µm is left.
 - If the light falls 25 % below the calibration level, up to 1.7 µm comes back under the worst assumption
   (a fixed charge lost at each transfer), about 0.5 µm or less under the other two. **Keep the
-  light near its calibration level.** Below 70 % the runtime finds no edges at all (issue #152).
+  light near its calibration level.** `replay` warns when it is more than 15 % off.
 - The runs of §7.1, §8.1, §9.1 and §10.1 contain the typical loss (5 %, proportional), the lag and
   the odd/even difference.
+
+### 5.2 A fading lamp (TLS-2e, issue #152)
+
+`light_tls2.png`, `study_light.py`, `out/light_tls2.json`. The runtime found no edge below
+70 % of the flat's light, because the edge search used fixed levels. It now refers each frame to its
+own open beam. One build, Ø20 and Ø90 rods, one turn each, typical transfer loss:
+
+![Fading lamp](../figures/sim/light_tls2.png)
+
+Down to 12 % of the light the mean diameter stays within 0.5 µm of its value at full light. A single
+frame gets noisier: 0.20 µm on X at full light, 0.34 at 50 %, 0.65 at 25 %. With the worst
+transfer-loss assumption of §5.1 the diameter also shifts, by 1.7 µm at 25 % less light.
 
 ## 6. L1 surface ripple: Fourier-filter study (task 2)
 

@@ -21,8 +21,8 @@ use intuiscan_acq::capture_io::{read_capture, write_capture};
 use intuiscan_core::calib::{calibrate, ArtifactSet, CalCapture, Calibration};
 use intuiscan_core::edge::{DetectOptions, Method, Template};
 use intuiscan_core::edges_io;
-use intuiscan_core::pipeline::{process_capture, to_rows_datum, FrameEdges};
-use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel};
+use intuiscan_core::pipeline::{median_light, process_capture, to_rows_datum, FrameEdges};
+use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel, MIN_LIGHT};
 use intuiscan_core::profile::{self, ProfileOptions};
 use intuiscan_core::ptc;
 use intuiscan_core::raw::{aux_flags, combine_sources, Capture};
@@ -449,6 +449,41 @@ fn cmd_reference(a: &Args) -> Res<()> {
     Ok(())
 }
 
+/// Light further than this from the calibration's is reported. Assumed: 12 % less light
+/// costs up to 0.6 µm on the diameter, 25 % up to 1.7 µm (docs/sim/report.md §5.1).
+const LIGHT_CHANGE: f64 = 0.15;
+
+/// Say when a capture is dark, or its light is far from the calibration's (issue #152).
+fn light_warnings(
+    frames: &[FrameEdges],
+    calib: Option<&Calibration>,
+    has_flat: bool,
+    warns: &mut Vec<String>,
+) {
+    let dark = frames.iter().filter(|f| f.light.is_none()).count();
+    if dark > 0 {
+        warns.push(format!(
+            "{dark} of {} frames have no open beam (below {:.0} % of the flat): LED off, or the part fills the field; no edges there",
+            frames.len(),
+            100.0 * MIN_LIGHT
+        ));
+    }
+    let Some((rel, counts)) = median_light(frames) else {
+        return;
+    };
+    let (ratio, what) = match calib.and_then(|c| c.signal_counts) {
+        Some(s) if s > 0.0 => (counts / s, "calibration"),
+        _ if has_flat => (rel, "flat"),
+        _ => return,
+    };
+    if (ratio - 1.0).abs() > LIGHT_CHANGE {
+        warns.push(format!(
+            "light is {:.0} % of the {what}'s: the sensor then shifts edges by up to 1 to 2 um on the diameter; clean the windows or set the exposure back",
+            100.0 * ratio
+        ));
+    }
+}
+
 fn cmd_replay(a: &Args) -> Res<()> {
     let dir = Path::new(a.pos.first().ok_or("replay: capture directory required")?);
     let out = a.need("out")?;
@@ -472,6 +507,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
             warns.push("calibration has a head temperature term but frames have no temp_head_C: not applied to those frames".into());
         }
     }
+    light_warnings(&frames, calib.as_ref(), corr.has_flat(), &mut warns);
     // Re-zero on a datum pin (issue #7): its two-edge mid-point gives the centerline now.
     let mut info = edges_io::EdgesInfo {
         source: cap.meta.source().map(String::from),

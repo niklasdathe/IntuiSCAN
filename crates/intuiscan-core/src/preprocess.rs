@@ -135,6 +135,45 @@ pub struct Corrected {
     pub scale: Vec<f64>,
 }
 
+/// A frame whose brightest stretch is below this fraction of the flat has no light to
+/// measure with: it is left as it is and gives no edges. Assumed value; far above the
+/// noise (1 % of full well) and the stray light (0.2 %, simulation).
+pub const MIN_LIGHT: f64 = 0.1;
+/// Length (px) of the running median that finds the open beam: longer than a speck of
+/// noise or a hot pixel, shorter than the 41 px a Ø100 part leaves open at the field end
+/// (docs/sim/report.md §12, 4).
+const LIGHT_BOX: usize = 15;
+
+impl Corrected {
+    /// Refer `t` to the open beam of the frame itself instead of the flat (issue #152): an
+    /// ageing LED or a dirty window dims the whole line by one factor, which moves no edge
+    /// but took the beam below the fixed levels of the edge search. Returns the light as a
+    /// fraction of the flat, `None` below [`MIN_LIGHT`] (nothing changed then).
+    ///
+    /// The open beam is the median of all pixels above 70 % of the brightest running
+    /// median, so neither ringing next to an edge nor a small open stretch bias it.
+    pub fn follow_light(&mut self) -> Option<f64> {
+        let top = self
+            .t
+            .windows(LIGHT_BOX)
+            .step_by(LIGHT_BOX / 2)
+            .chain(self.t.windows(LIGHT_BOX).last())
+            .map(median)
+            .fold(0.0, f64::max);
+        if top < MIN_LIGHT {
+            return None;
+        }
+        let open: Vec<f64> = self.t.iter().copied().filter(|t| *t > 0.7 * top).collect();
+        let k = median(&open);
+        self.t.iter_mut().for_each(|t| *t /= k);
+        self.scale.iter_mut().for_each(|s| *s *= k);
+        if let Some(v) = &mut self.var {
+            v.iter_mut().for_each(|v| *v /= k * k);
+        }
+        Some(k)
+    }
+}
+
 /// Robust outlier factor of the flat-field contamination test: a pixel is suspect when
 /// its 5-pixel mean residual from the flat's smooth envelope exceeds
 /// `CONTAMINATION_K · 1.4826 · MAD` of all residuals (Hampel identifier; Hampel 1974,
@@ -442,6 +481,40 @@ mod tests {
             );
         }
         assert!(c.contamination.iter().all(|&b| !b));
+    }
+
+    #[test]
+    fn light_level_is_found_with_a_short_open_stretch_and_rejects_the_dark() {
+        // Reference: closed form: a line dimmed by k is k times the line, so t, scale and
+        // variance follow with 1/k, k and 1/k². The open stretch of 41 px is the least a
+        // Ø100 part leaves on 30 toleranced builds (docs/sim/report.md §12, 4).
+        let mut rng = SplitMix64(3);
+        for k in [0.12, 0.5, 0.68, 1.0, 1.3] {
+            let t0: Vec<f64> = (0..3648)
+                .map(|i| step(i as f64, 3648.0 - 41.0, 2.0) + 0.01 * rng.normal())
+                .collect();
+            let mut c = Corrected {
+                t: t0.iter().map(|t| k * t).collect(),
+                var: Some(vec![k * k * 1e-4; 3648]),
+                saturated: vec![false; 3648],
+                scale: vec![2000.0; 3648],
+            };
+            let got = c.follow_light().unwrap();
+            assert!((got / k - 1.0).abs() < 0.01, "{k}: {got}");
+            assert!((c.t[3640] - t0[3640]).abs() < 0.02);
+            assert!((c.scale[0] / (2000.0 * k) - 1.0).abs() < 0.01);
+            assert!((c.var.unwrap()[0] / 1e-4 - 1.0).abs() < 0.02);
+        }
+        // stray light in the shadow of a part that fills the field is not an open beam
+        let mut c = Corrected {
+            t: (0..3648).map(|_| 0.02 + 0.01 * rng.normal()).collect(),
+            var: None,
+            saturated: vec![false; 3648],
+            scale: vec![2000.0; 3648],
+        };
+        let before = c.t.clone();
+        assert_eq!(c.follow_light(), None);
+        assert_eq!(c.t, before);
     }
 
     #[test]
