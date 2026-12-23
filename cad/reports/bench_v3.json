@@ -6,15 +6,15 @@
   "rx": {
    "least_gap_to_tube_mm": 3.0,
    "at": "tls2v3_temp_sensor",
-   "least_gap_to_rod_mm": 0.5,
+   "least_gap_to_rod_mm": 0.52,
    "rod_at": "tls2v3_rx_plate",
    "ok": true
   },
   "tx": {
    "least_gap_to_tube_mm": 3.0,
    "at": "tls2v3_col_b",
-   "least_gap_to_rod_mm": 0.5,
-   "rod_at": "tls2v3_tx_plate",
+   "least_gap_to_rod_mm": 1.16,
+   "rod_at": "tls2v3_tx_plate_top",
    "ok": true
   }
  },

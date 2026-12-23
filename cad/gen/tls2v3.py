@@ -10,13 +10,13 @@ Same optics as v2.7 (TLS-2e, params/tls2.yaml), same frames as cad/gen/tls2v2.py
 the bed (beam), y = machine Z minus the beam plane, z up with the spindle axis at z = 0.
 
 Design for cost (the concept study docs/cad/concepts.md, K1 shrunk to the smallest listed tube):
-- each module is an 80 x 80 x 2 EN AW-6060 tube (Lemu ARK5802), sawn to length, with one milled
-  window slot and a few drilled holes in the floor;
-- one 7 mm optics plate per module: a 2-D profile (waterjet or laser) plus one milling setup for
-  2 mm lens slots and tapped holes; the L1 and collimator strips are cut to 66 mm along the field
+- each module is an 80 x 80 x 2 EN AW-6060 tube (Lemu ARK5802), cut on a tube laser in
+  one pass: both ends, one window slot and a few holes;
+- one optics plate per module from two laser-cut sheets bonded together, nothing milled: 5 mm with the
+  tapped holes, 2 mm on top with the lens slots cut through (issue #173); the L1 and collimator strips are cut to 66 mm along the field
   (the field uses 60 mm, sim/optics/tests/test_l1_crop.py) and bonded into their slots;
-- mirror mounts and the stop, sensor and slit carriers are pieces of 60 x 60 x 4 and 50 x 50 x 4
-  equal angle (EN 755-9), sawn and drilled; the L2 pair sits in a sawn 24 x 12 flat bar;
+- the stop, sensor and slit carriers are laser-cut from 4 mm sheet and bent once (issue #173); the mirror
+  mounts are pieces of 50 x 50 x 3 equal angle (EN 755-9), sawn and drilled; the L2 pair sits in a sawn 24 x 12 flat bar;
 - two 4 mm end caps per module (2-D cut) on 1 mm EPDM gaskets, clamped by four M3 tie rods in the
   inner corners; the window is bonded to the inside of the tube wall (neutral-cure silicone);
 - every screw head faces down or sideways; the outside has no ledge or pocket (pour test).
@@ -70,11 +70,13 @@ ZB = ZA - TUBE[1] / 2              # -16.5 tube underside
 TW = TUBE[2]
 ZF = ZB + TW                       # -14.5 inner floor
 ZT = ZB + TUBE[1] - TW             # 61.5 inner ceiling
-PT = 7.0                           # optics plate
+PT_BASE, PT_TOP = 5.0, 2.0         # optics plate: tapped base sheet, and the sheet with the lens slots on it (issue #173)
+PT = PT_BASE + PT_TOP
 ZP = ZF + PT                       # -7.5 plate top
 CROP = 66.0                        # L1 / collimator strip height along the field
 SLOT = ZA - CROP / 2               # -9.5 lens slot floor (= cropped lens bottom)
-ANG60, ANG50 = (60.0, 4.0), (50.0, 4.0)     # equal angles (leg, thickness), EN 755-9
+ANG60, ANG50 = (60.0, 4.0), (50.0, 4.0)     # bent carriers (height, sheet thickness)
+BEND_R = 4.0                       # inside bend radius of the carriers: 1 x t, the least for EN AW-5754 H22 (assumed, ask the shop)
 MIR_FOOT, MIR_PULL, MIR_PUSH = -17.5, -9.2, -14.5    # mirror mount foot behind the mirror: rear edge, pull and push screws
 MIR_ANGLE = (50.0, 3.0)   # mirror mounts: foot top at the mirror bottom (za - 28)
 CAP_T, GASKET_T = 4.0, 1.0
@@ -82,7 +84,7 @@ YFULL = 60.0                       # optics plate full width up to here (bracket
 TUBE_RO, TUBE_RI = 1.0, 0.5        # tube corner radii (EN 755-9 allows up to ~1.5 x t; Lemu value unverified)
 SLOT_W, SLOT_H = 20.0, 64.5       # window slot (y, z): the traced light is +-31.6 high here, 0.6 each side (issues #132, #167)
 WIN = (24.0, 68.5, 2.0)           # window (y, z, t): 2 mm bond lands all round the slot
-RELIEF_D = 2.0                     # dogbone cutter for the lens slots
+RELIEF_D = 2.0                     # dogbone cutter for the slots in the L2 bar
 NUT_CB_D, NUT_CB_H, NUT_M = 9.0, 2.0, 1.8   # rear-cap counterbore (fits a 5.5 mm nut driver, OD about 8) and thin-nut height
 ROD_D = 3.0                        # M3 A2 threaded rod
 ROD_IN = 3.25                      # rod axis from the inner walls: clears the window and the cropped lenses (0.25 mm)
@@ -121,7 +123,8 @@ LED_DIE_H = 0.9                    # LED chip above the star: assumed, read it o
 LED_GAP = 5.0                      # chip to diffuser, as the light model assumes (sim/optics/transmitter.py led_gap_mm)
 SPACER = (40.0, 2.0)               # LED spacer: 40 x 40 x 2 square tube, sawn (issue #127)
 AL_ANGLE = "aluminium EN AW-6060 T66 equal angle (EN 755-9)"
-AL_PLATE = "aluminium EN AW-5083 plate, waterjet profile + one milling setup"
+TAP_DRILL = {"M2.5": 2.05, "M3": 2.5, "M5": 4.2}       # tapping drill (coarse thread: diameter - pitch)
+AL_SHEET = "aluminium EN AW-5754 H22 sheet, laser cut"
 
 
 class VPart(Part):
@@ -130,6 +133,17 @@ class VPart(Part):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.vlog = []
+        self.cuts, self.taps, self.sinks, self.bends = [], 0, 0, 0      # laser contours (mm each) and drill-press work (issue #173)
+
+    def thru(self, p, u, d, depth, **k):
+        self.cuts.append(math.pi * d)
+        super().thru(p, u, d, depth, **k)
+
+    def std_hole(self, p, u, **k):
+        if k.get("thread"):
+            self.cuts.append(math.pi * TAP_DRILL[k["thread"]])
+            self.taps += 1
+        super().std_hole(p, u, **k)
 
     def vbox(self, lo, hi, op="join"):
         self.box(lo, hi, op=op)
@@ -155,6 +169,7 @@ def slot_z(P, x0, x1, y0, y1, z0, z1):
     """Through slot along z with full end radii (an end mill plunges and traverses)."""
     r = 0.48 * min(x1 - x0, y1 - y0)
     dfm.rprism_z(P, rect(x0, x1, y0, y1), z0, z1, [r] * 4, op="cut")
+    P.cuts.append(2 * (x1 - x0 + y1 - y0))
 
 
 def layout():
@@ -180,8 +195,8 @@ def tube_part(L, mod, s, kit):
     a, b, y0, y1 = ext(L, s)
     P = VPart(f"tls2v3_{mod}_tube", kind="machined", color="#aab3bf", opacity=1.0,
               material="aluminium tube 80 x 80 x 2, EN AW-6060 T66 (Lemu ARK5802)",
-              notes=f"sawn to {y1 - y0:.0f} mm, ends faced; window slot {SLOT_H:g} x {SLOT_W:g} milled through the "
-                    "side wall; floor holes drilled from below")
+              notes=f"{y1 - y0:.0f} mm long; ends, window slot {SLOT_H:g} x {SLOT_W:g}, floor and gland holes cut in "
+                    "one pass on a tube laser (issue #173)")
     pts_o, pts_i = rect(a, b, ZB, ZB + TUBE[1]), rect(a + TW, b - TW, ZF, ZT)
     dfm.rprism_y(P, pts_o, y0, y1, [TUBE_RO] * 4)
     dfm.rprism_y(P, pts_i, y0 - 1, y1 + 1, [TUBE_RI] * 4, op="cut")
@@ -190,6 +205,7 @@ def tube_part(L, mod, s, kit):
     x0 = xs - s * 1.0
     dfm.rprism(P, rect(-SLOT_W / 2, SLOT_W / 2, ZA - SLOT_H / 2, ZA + SLOT_H / 2), [x0, 0, 0], [0, s * 1.0, 0], [0, 0, 1],
                TW + 2.0, [3.0] * 4, op="cut")
+    P.cuts += [2 * (TUBE[0] + TUBE[1])] * 2 + [2 * (SLOT_W + SLOT_H)]        # both ends and the window slot
     return P
 
 
@@ -360,17 +376,19 @@ def caps(L, mod, s, kit):
     for k, (nm, ya, yb, yg0, yg1) in enumerate((("front", y0 - GASKET_T - CAP_T, y0 - GASKET_T, y0 - GASKET_T, y0),
                                                 ("rear", y1 + GASKET_T, y1 + GASKET_T + CAP_T, y1, y1 + GASKET_T))):
         C = VPart(f"tls2v3_{mod}_cap_{nm}", kind="machined", color="#8e98a5",
-                  material="aluminium EN AW-5083 4 mm plate, laser or waterjet cut",
+                  material=AL_SHEET,
                   notes="80 x 80 x 4, " + ("4 x M3 tapped through for the tie rods (threadlocker): nothing stands proud of "
                                            "the front, the side toward the tool" if nm == "front" else
                                            f"4 holes for the tie rods with Ø{NUT_CB_D:g} x {NUT_CB_H:g} counterbores for thin nuts"))
         C.vxz(rect(a, b, ZB, ZB + TUBE[1]), ya, yb)
+        C.cuts.append(2 * (b - a + TUBE[1]))
         for x, z in rods:
             if nm == "front":
                 C.std_hole([x, ya - 0.01, z], [0, 1, 0], thread="M3", depth=CAP_T)
             else:                    # thin nut sunk in a counterbore: nothing stands proud of the rear face
                 C.thru([x, ya - 1, z], [0, 1, 0], 3.4, CAP_T + 2)
                 C.cyl([x, yb + 0.01, z], [0, -1, 0], NUT_CB_D, NUT_CB_H + 0.01, op="cut")
+                C.sinks += 1
         G = Part(f"tls2v3_{mod}_gasket_{nm}", kind="bought", color="#1b1b1b",
                  material="EPDM sheet 1 mm, cut: 80 x 80 frame, 3 mm wide")
         G.prism([0, yg1, 0], [1, 0, 0], [0, 0, 1], rect(a, b, ZB, ZB + TUBE[1]), yg1 - yg0)
@@ -422,6 +440,27 @@ def angle(name, notes, leg, t, pts_leg_plane, z0, foot):
     return P
 
 
+def bent(name, notes, leg, t, x0, x1, yb, foot):
+    """A carrier laser-cut from sheet and bent once: the leg's back face is y = yb, the foot of length `foot` points to
+    -y (foot > 0) and the light passes along y. Inside radius BEND_R, outside BEND_R + t. The voxel log has it square."""
+    P = VPart(name, kind="machined", color="#4f7fb8", material=AL_SHEET + " and bent", notes=notes)
+    z0 = ZP
+    sec = [(yb - foot, z0), (yb, z0), (yb, z0 + leg), (yb - t, z0 + leg), (yb - t, z0 + t), (yb - foot, z0 + t)]
+    dfm.rprism(P, sec, [x0, 0, 0], [0, 1, 0], [0, 0, 1], x1 - x0, [0, BEND_R + t, 0, 0, BEND_R, 0])
+    ro, ri = BEND_R + t, BEND_R                 # flat length: straight parts + neutral line of the bend (at half thickness: assumed)
+    flat = (leg - ro) + (foot - ro) + math.pi / 2 * (ro + ri) / 2
+    P.cuts.append(2 * (x1 - x0 + flat))
+    P.bends = 1
+    P.vlog += [(np.asarray(rect(x0, x1, yb - t, yb)), z0, z0 + leg, "join"), (np.asarray(rect(x0, x1, yb - foot, yb)), z0, z0 + t, "join")]
+    return P
+
+
+def tap(plate, x, y):
+    """M3 through the plate's base sheet, with a clearance hole in the slot sheet above it (both cut on the laser)."""
+    plate.top.thru([x, y, ZP + 1], [0, 0, -1], 3.4, PT_TOP + 1.5)
+    plate.std_hole([x, y, ZF + PT_BASE + 0.01], [0, 0, -1], thread="M3", depth=PT_BASE)
+
+
 def mirror_mount(L, mod, kit, plate):
     """45 deg mirror on a 25 mm piece of 50 x 50 x 3 angle: mirror bonded to the leg (mirror bottom at the foot
     top, za - 28 = -4.5). The foot points away from the light, behind the mirror, so no screw head stands in the
@@ -445,7 +484,7 @@ def mirror_mount(L, mod, kit, plate):
     push = np.r_[q(-1.0 * sg, MIR_PUSH), ZP]
     for p in pulls:
         P.thru(p + [0, 0, -1], [0, 0, 1], 4.5, t + 2)
-        plate.std_hole(p + [0, 0, 0.01], [0, 0, -1], thread="M3", depth=5.0)
+        tap(plate, p[0], p[1])
         kit.screw(p + [0, 0, t], [0, 0, -1], "M3", 8)
     P.std_hole(push + [0, 0, t + 0.01], [0, 0, -1], thread="M3", depth=t + 0.5)
     kit.setscrew(push + [0, 0, t], [0, 0, -1], "M3", 3)
@@ -453,19 +492,24 @@ def mirror_mount(L, mod, kit, plate):
 
 
 def plate_part(L, mod, s, kit, outline, slots, screws, bolts):
-    P = VPart(f"tls2v3_{mod}_plate", kind="machined", color="#6f7b8a", material=AL_PLATE,
-              notes="7 mm: profile cut, then one setup from the top (2 mm lens slots, tapped holes); "
-                    "4 x M3 from below through the tube floor, 2 x M5 from the bracket")
-    P.vz(outline, ZF, ZP)
-    for x0, x1, y0, y1 in slots:
-        P.box([x0, y0, SLOT], [x1, y1, ZP + 1], op="cut")
-    if slots:          # Ø2 dogbones: the sawn strip corners are square
-        dfm.dogbones(P, [((x0 + x1) / 2, (y0 + y1) / 2, SLOT) for x0, x1, y0, y1 in slots], RELIEF_D)
+    """Base sheet (returned) with the threads; its slot sheet is .top. Both are laser parts, bonded face to face (issue #173)."""
+    P = VPart(f"tls2v3_{mod}_plate", kind="machined", color="#6f7b8a", material=AL_SHEET,
+              notes=f"{PT_BASE:g} mm sheet, laser cut, holes tapped through; 4 x M3 from below through the tube floor, 2 x M5 from the bracket")
+    Q = VPart(f"tls2v3_{mod}_plate_top", kind="machined", color="#8c97a6", material=AL_SHEET,
+              notes=f"{PT_TOP:g} mm sheet, laser cut: lens slots and clearance holes; bonded on the base sheet, set by the carrier screws")
+    P.vz(outline, ZF, ZF + PT_BASE)
+    Q.vz(outline, ZF + PT_BASE, ZP)
+    P.top = Q
+    for p in (P, Q):
+        p.cuts.append(sum(math.dist(outline[i - 1], outline[i]) for i in range(len(outline))))
+    for x0, x1, y0, y1 in slots:                # through: the lens stands on the base sheet
+        Q.box([x0, y0, SLOT - 0.5], [x1, y1, ZP + 1], op="cut")
+        Q.cuts.append(2 * (x1 - x0 + y1 - y0))
     for x, y in screws:
-        P.std_hole([x, y, ZF - 0.01], [0, 0, 1], thread="M3", depth=5.0)
-        kit.screw([x, y, ZB], [0, 0, 1], "M3", 8)
+        P.std_hole([x, y, ZF - 0.01], [0, 0, 1], thread="M3", depth=PT_BASE)
+        kit.screw([x, y, ZB], [0, 0, 1], "M3", 6)
     for x, y in bolts:
-        P.std_hole([x, y, ZF - 0.01], [0, 0, 1], thread="M5", depth=6.0)
+        P.std_hole([x, y, ZF - 0.01], [0, 0, 1], thread="M5", depth=PT_BASE)
         kit.screw([x, y, ZB - 12.0], [0, 0, 1], "M5", 20, washer="washer")
     return P
 
@@ -493,6 +537,7 @@ def optics(L):
             M[0, 3] -= K.TX_SHIFT
         if "slit_foil" in n:
             M[1, 3] += K.TX_SHIFT
+            P.box([-500, -500, -200], [500, 500, ZP + ANG60[1] + BEND_R + 0.3], op="cut")     # ends above the carrier's bend (issue #173)
         if "L1_" in n or "col_" in n:          # strips cut to CROP along the field (lens frame z = 0 at za)
             P.box([-500, -500, CROP / 2], [500, 500, 200], op="cut")
             P.box([-500, -500, -200], [500, 500, -CROP / 2], op="cut")
@@ -576,20 +621,21 @@ def receiver(L):
     dfm.dogbones(bar, [(sf, (T.box_x(e, L.pc)[0] + T.box_x(e, L.pc)[1]) / 2, zl2) for e in l2], RELIEF_D)
     for yy in (ya2 + 4.0, yb2 - 4.0):
         bar.thru([sf, yy, ZP - 1], [0, 0, 1], 3.4, 14.0)
-        bar.cyl([sf, yy, ZP + 12.01], [0, 0, -1], 6.5, 3.21, op="cut")       # heads sunk below the light
-        PL.std_hole([sf, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=5.0)
-        kit.screw([sf, yy, ZP + 8.8], [0, 0, -1], "M3", 12)
-    # stop carrier: 28 mm of 50 x 50 x 4 angle, foot forward (-y), slotted for X +-1.75
+        bar.cyl([sf, yy, ZP + 12.01], [0, 0, -1], 6.5, 5.21, op="cut")       # heads sunk below the light, 3.2 mm of thread in the base
+        tap(PL, sf, yy)
+        kit.screw([sf, yy, ZP + 6.8], [0, 0, -1], "M3", 12)
+    # stop carrier: 28 mm wide, foot forward (-y), slotted for X +-1.75
     leg, t = ANG50
     yl1 = ys - 0.06
-    stop = angle("tls2v3_stop_carrier", f"50 x 50 x 4 angle, 28 wide, foot sawn to 30; beam window 8 x 6; "
+    stop = bent("tls2v3_stop_carrier", f"4 mm sheet, laser cut and bent: 28 wide, leg 50, foot 30; beam window 8 x 6; "
                  f"foot slots +-{L.tr['stop_xz']:g} along X; foil 2 x M3 + large washers (+-{L.tr['stop_xz']:g} Z)",
-                 leg, t, rect(sf - 14, sf + 14, yl1 - t, yl1), ZP, rect(sf - 14, sf + 14, yl1 - 30.0, yl1))
+                 leg, t, sf - 14, sf + 14, yl1, 30.0)
     dfm.rprism_y(stop, rect(sf - 4, sf + 4, ZA - 3, ZA + 3), yl1 - t - 1, yl1 + 1, [2.0] * 4, op="cut")
+    stop.cuts.append(28.0)
     for x in (sf - 7.0, sf + 9.0):
         yy = yl1 - 22.0
         slot_z(stop, x - 1.7 - L.tr["stop_xz"], x + 1.7 + L.tr["stop_xz"], yy - 1.7, yy + 1.7, ZP - 1, ZP + t + 1)
-        PL.std_hole([x, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=6.0)
+        tap(PL, x, yy)
         kit.screw([x, yy, ZP + t], [0, 0, -1], "M3", 10, washer="washer_large_gost")
     foil = Part("tls2v3_stop_foil", kind="bought", color="#b8bcc2",
                 material="0.12 mm stainless stencil 26 x 40, 0.6 mm square stop, 2 x 6 mm holes")
@@ -599,35 +645,37 @@ def receiver(L):
         foil.thru([x, ys - 1, ZA - 15.5], [0, 1, 0], 6.0, 2.0)
         stop.std_hole([x, yl1 + 0.01, ZA - 15.5], [0, -1, 0], thread="M3", depth=t)
         kit.screw([x, ys + 0.06, ZA - 15.5], [0, -1, 0], "M3", 6, washer="washer_large_gost")
-    # sensor carrier: 28 mm of 60 x 60 x 4 angle, foot forward, slotted for focus and X
+    # sensor carrier: 28 mm wide, foot forward, slotted for focus and X
     leg, t = ANG60
     yg = L.y_pix - PIX_DEPTH
     ybf = yg + CCD_FRONT
     yu = ybf + BOARD[2] + STANDOFF
-    sc = angle("tls2v3_sensor_carrier", f"60 x 60 x 4 angle, 28 wide, foot sawn to {SC_FOOT:g}; foot slots: focus "
-               f"+-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; 4 x M2.5 standoffs", leg, t,
-               rect(sf - 14, sf + 14, yu, yu + t), ZP, rect(sf - 14, sf + 14, yu + t - SC_FOOT, yu + t))
+    sc = bent("tls2v3_sensor_carrier", f"4 mm sheet, laser cut and bent: 28 wide, leg 60, foot {SC_FOOT:g}; foot slots: focus "
+              f"+-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; 4 x M2.5 tapped through", leg, t, sf - 14, sf + 14, yu + t, SC_FOOT)
     bparts = sensor_board(sf, yg, ybf, y1)
     bd = bparts[0]
-    for dx, dz in SB.HOLES:
-        sc.cyl([sf + dx, yu + 0.01, ZA + dz], [0, -1, 0], 5.0, STANDOFF + 0.01)
-        sc.std_hole([sf + dx, ybf + BOARD[2], ZA + dz], [0, 1, 0], thread="M2.5", depth=STANDOFF + t - 0.5)
+    for i, (dx, dz) in enumerate(SB.HOLES):
+        so = Part(f"tls2v3_sensor_board_spacer_{i}", kind="bought", color="#c0c4c8", material=f"plain spacer 5 x 2.7 x {STANDOFF:g}, aluminium")
+        so.cyl([sf + dx, yu, ZA + dz], [0, -1, 0], 5.0, STANDOFF)
+        so.thru([sf + dx, yu + 1, ZA + dz], [0, -1, 0], 2.7, STANDOFF + 2)
+        bparts.append(so)
+        sc.std_hole([sf + dx, yu - 0.01, ZA + dz], [0, 1, 0], thread="M2.5", depth=t)
         r_ = 0.48 * SB.HOLE_D
         dfm.rprism_y(bd, rect(sf + dx - SB.HOLE_D / 2, sf + dx + SB.HOLE_D / 2, ZA + dz - (SB.HOLE_D + SB.HOLE_SLOT) / 2,
                               ZA + dz + (SB.HOLE_D + SB.HOLE_SLOT) / 2), ybf - 1, ybf + BOARD[2] + 1, [r_] * 4, op="cut")
-        kit.screw([sf + dx, ybf, ZA + dz], [0, 1, 0], "M2.5", 6)
+        kit.screw([sf + dx, ybf, ZA + dz], [0, 1, 0], "M2.5", 8)
     for x in (sf - 7.0, sf + 7.0):
         yy = yu + t - 15.0
         fx, fy = L.tr["sensor_x"], L.tr["sensor_focus"]
         slot_z(sc, x - 1.7 - fx, x + 1.7 + fx, yy - 1.7 - fy, yy + 1.7 + fy, ZP - 1, ZP + t + 1)
-        PL.std_hole([x, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=6.0)
+        tap(PL, x, yy)
         kit.screw([x, yy, ZP + t], [0, 0, -1], "M3", 10, washer="washer_large_gost")
     mm = mirror_mount(L, mod, kit, PL)
     Tb = tube_part(L, mod, s, kit)
     tube_holes(Tb, screws, bolts)
     Tb.thru([b + 1, *RX_GLAND], [-1, 0, 0], GLAND_M16["hole"], TW + 2)
     cp = caps(L, mod, s, kit)
-    parts += [(Tb, "mech"), (PL, "mech"), (bar, "mech"), (stop, "mech"), (sc, "mech"), (mm, "mech")]
+    parts += [(Tb, "mech"), (PL, "mech"), (PL.top, "mech"), (bar, "mech"), (stop, "mech"), (sc, "mech"), (mm, "mech")]
     parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
     parts += [(window(L, s, mod), "optics"), (foil, "optics"), (temp_sensor(L), "optics")] + [(p, "optics") for p in bparts]
     parts.append((gland("tls2v3_rx_gland", GLAND_M16, 1, RX_GLAND, CABLE_RX[1]), "optics"))
@@ -654,12 +702,12 @@ def illuminator(L):
     PL = plate_part(L, mod, s, kit, outline, slots, screws, bolts)
     # the light passes 0.3 mm below the plate top here: open the thin rib between the two lens slots (issue #167)
     rib = sorted(slots)
-    PL.box([rib[0][1] - 0.05, -3.0, SLOT], [rib[1][0] + 0.05, 3.0, ZP + 1], op="cut")
+    PL.top.box([rib[0][1] - 0.05, -3.0, SLOT - 0.5], [rib[1][0] + 0.05, 3.0, ZP + 1], op="cut")
     leg, t = ANG60
     yl0 = ya + 0.06
-    sl = angle("tls2v3_slit_carrier", f"60 x 60 x 4 angle, 41 wide, foot sawn to 30; 22 mm aperture; foot slots "
+    sl = bent("tls2v3_slit_carrier", f"4 mm sheet, laser cut and bent: 41 wide, leg 60, foot 30; 22 mm aperture; foot slots "
                f"focus +-{L.tr['source_focus']:g}; diffuser, LED spacer and heatsink bonded behind the aperture",
-               leg, t, rect(xt - 20.5, xt + 20.5, yl0, yl0 + t), ZP, rect(xt - 20.5, xt + 20.5, yl0 + t - 30.0, yl0 + t))
+               leg, t, xt - 20.5, xt + 20.5, yl0 + t, 30.0)
     sl.thru([xt, yl0 - 1, ZA], [0, 1, 0], 22.0, t + 2)
     for x in (xt - 13.0, xt + 13.0):        # slit foil screws as v2.7 (+-1.5 X/Z in 6 mm holes)
         sl.std_hole([x, yl0 - 0.01, ZA + T.FOIL_SCREW_Z], [0, 1, 0], thread="M3", depth=t)
@@ -668,7 +716,7 @@ def illuminator(L):
         yy = yl0 + t - 15.0
         fy = L.tr["source_focus"]
         slot_z(sl, x - 1.7, x + 1.7, yy - 1.7 - fy, yy + 1.7 + fy, ZP - 1, ZP + t + 1)
-        PL.std_hole([x, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=6.0)
+        tap(PL, x, yy)
         kit.screw([x, yy, ZP + t], [0, 0, -1], "M3", 10, washer="washer_large_gost")
     yb = yl0 + t
     w, tw = SPACER
@@ -691,7 +739,7 @@ def illuminator(L):
     tube_holes(Tb, screws, bolts)
     Tb.thru([a - 1, *TX_GLAND], [1, 0, 0], GLAND_M12["hole"], TW + 2)
     cp = caps(L, mod, s, kit)
-    parts = [(Tb, "mech"), (PL, "mech"), (sl, "mech"), (mm, "mech")]
+    parts = [(Tb, "mech"), (PL, "mech"), (PL.top, "mech"), (sl, "mech"), (mm, "mech")]
     parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
     parts += [(window(L, s, mod), "optics"), (df, "optics"), (led, "optics"), (sp, "mech"),
               (gland("tls2v3_tx_gland", GLAND_M12, -1, TX_GLAND, CABLE_TX[1]), "optics")]
@@ -926,7 +974,16 @@ def report(L, R, parts, opt, br, made, zb, sweep):
                 kinds[kk] = kinds.get(kk, 0) + 1
             rep["machinability"][k[5:]] = dict(total=r.get("summary", {}).get("total_issues"), by_kind=kinds)
     rep["stock"] = stock(L)
+    rep["laser"] = laser(parts)
     return rep
+
+
+def laser(parts):
+    """Work per laser-cut part for the cost list (docs/bom/v3_cost.py): sheet thickness, cut length, contours, bends, holes to
+    tap and to counterbore (issue #173)."""
+    t = lambda n: TW if "tube" in n else PT_TOP if "plate_top" in n else PT_BASE if "plate" in n else CAP_T if "cap" in n else ANG60[1]
+    return {P.name: dict(t_mm=t(P.name), cut_mm=round(sum(P.cuts)), contours=len(P.cuts), bends=P.bends, taps=P.taps, sinks=P.sinks)
+            for P, g in parts if isinstance(P, VPart) and any(k in P.name for k in ("tube", "plate", "cap", "carrier"))}
 
 
 def stock(L):
@@ -938,12 +995,12 @@ def stock(L):
         a, b, y0, y1 = ext(L, s)
         tl = y1 - y0
         rows.append((f"{mod} tube 80x80x2 x {tl:.0f}", (2 * 160 * 2 - 16) * tl * rho / 1e3))
-        rows.append((f"{mod} plate 7 x 76 x {tl:.0f}", 7 * 76 * tl * rho / 1e3))
+        rows.append((f"{mod} plate, sheets {PT_BASE:g} + {PT_TOP:g} x 76 x {tl:.0f}", PT * 76 * tl * rho / 1e3))
         rows.append((f"{mod} 2 caps 4 x 80 x 80", 2 * 4 * 80 * 80 * rho / 1e3))
-    rows.append(("angle 60x60x4, 28 + 41 mm", (2 * 60 * 4 - 16) * 69 * rho / 1e3))
+    flat = 28 * (50 + 30) + 28 * (60 + SC_FOOT) + 41 * (60 + 30)          # carrier blanks, bend allowance left out
+    rows.append(("sheet 4 mm, 3 carriers", flat * 4 * rho / 1e3))
     rows.append((f"square tube 40x40x2, {spacer_len():g} mm", (4 * 40 * 2 - 16) * spacer_len() * rho / 1e3))
     rows.append(("angle 50x50x3, 2 x 25 mm", (2 * 50 * 3 - 9) * 50 * rho / 1e3))
-    rows.append(("angle 50x50x4, 28 mm", (2 * 50 * 4 - 16) * 28 * rho / 1e3))
     rows.append(("flat bar 24 x 12 x 38", 24 * 12 * 38 * rho / 1e3))
     kg = sum(r[1] for r in rows)
     out = dict(parts=[dict(part=n, kg=round(k, 3), eur=round(k * eur, 2)) for n, k in rows],
@@ -1147,16 +1204,19 @@ def write_md(rep):
     lines += [f"| {r['part']} | {r['kg']} | {r['eur']} |" for r in s["parts"]]
     lines += ["", "## Machinability (SolidCraft inspect.machinability, 3+2)", "",
               "Tube findings are the extruded inner corners (R 0.5, not machined; `no_matching_tool`) and the window "
-              "slot (R3, Ø6 cutter through a 2 mm wall); plate and bar warnings are the Ø2 dogbones of the lens slots "
-              "(L/D 1) and the thin web between a slot and the plate edge.", "", "| part | findings |", "|---|---|"]
+              "slot (R3, Ø6 cutter through a 2 mm wall); bar warnings are the Ø2 dogbones of its lens slots, plate warnings "
+              "the thin webs between the laser-cut slots and the edge.", "", "| part | findings |", "|---|---|"]
     lines += [f"| {k} | {v['total']}: {v['by_kind']} |" for k, v in rep["machinability"].items()]
     lines += ["", "## Gaps", "",
               "- the 26 x 50 mm sensor board (`docs/electronics/sensor-board.md`) is designed but not built; the socket "
               "height is assumed until the strips are bought",
+              "- a bent leg may lean by 0.5 deg (ISO 2768-1 class m for a leg over 10 to 50 mm, unverified; ask the shop for the "
+              "same on the 60 mm legs): the ends of the 29 mm pixel line then sit 0.13 mm nearer and farther than its middle "
+              "(calculated), far less than the 6 mm that cost a quarter wave of focus at this aperture (0.5 x wavelength / NA^2, calculated)",
               "- lens strips cut to 66 mm: a cutting step at the supplier, price not quoted",
               "- bonded window and lenses: adhesive not chosen; bonding fixtures not designed",
               "- brackets are the v2.7 ModuLathe ones; the lathe thread's saddle apron needs its own post",
-              "- M5 bracket bolts engage 4.5 mm in the 7 mm plate (0.9 d, below the usual 1.5 d for aluminium; assumed enough "
+              "- M5 bracket bolts engage 4.5 mm in the 5 mm base sheet (0.9 d, below the usual 1.5 d for aluminium; assumed enough "
               "for the static load of a 0.6 kg module)",
               "- diameter error per g along X is 30 x v2.7's (see Checks): stiffen the mirror mount if vibration tests show it",
               ""]

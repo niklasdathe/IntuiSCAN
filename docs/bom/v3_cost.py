@@ -3,18 +3,25 @@
 
     python3 docs/bom/v3_cost.py        # writes docs/bom/v3-cost.md and docs/figures/bom/v3_cost.png
 
-Prices: docs/bom/v3_100pcs.csv. Machining: minutes per part below at IntuiLATHE's rates (mechanics/params/process.yaml).
+Prices: docs/bom/v3_100pcs.csv. Machining: laser time from the cut lengths in
+cad/reports/tls2v3.json, the rest in minutes per part, at IntuiLATHE's rates (mechanics/params/process.yaml).
 """
 import csv
+import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIG = os.path.join(HERE, "..", "figures", "bom", "v3_cost.png")
 RATE, OVERHEAD = 45.0, 1.18            # EUR/h small mill (read there), overhead factor (assumed there)
-# made parts of cad/reports/tls2v3.json without the ModuLathe brackets: pieces, minutes each (assumed, setups spread over 100)
-MINUTES = {"tubes: saw, window slot, gland and floor holes": (2, 5.0), "optics plates: profile, lens slots, threads": (2, 10.0),
-           "end caps: cut, holes or threads": (4, 4.0), "L2 bar": (1, 6.0), "stop, sensor and slit carriers from angle": (3, 5.0),
-           "mirror mounts from angle": (2, 4.0), "LED spacer": (1, 2.0)}
+# IntuiLATHE's rates and laser speeds (all assumed there; the speeds are for steel, aluminium with nitrogen is taken as equal)
+LASER, BRAKE, DRILL = 95.0, 65.0, 40.0          # EUR/h
+SPEED = {2: 12.0, 4: 6.0, 5: 4.5}                            # m/min by sheet thickness
+PIERCE_S, BEND_MIN = 1.0, 0.5
+HANDLE, HANDLE_TUBE, HOLE_MIN, GLUE_MIN = 0.5, 1.0, 0.25, 2.0          # min: deburr a sheet part, load a tube, tap or sink a hole, bond two sheets: assumed
+# parts that stay on the saw, drill press and small mill: pieces, minutes each (assumed, setups spread over 100)
+MINUTES = {"L2 bar": (1, 6.0), "mirror mounts from angle": (2, 4.0), "LED spacer": (1, 2.0)}
+LASER_GROUPS = (("tubes: ends, slot and holes on a tube laser", "_tube"), ("optics plates: base sheet, tapped", "_plate"), ("optics plates: slot sheet, bonded on", "_plate_top"),
+                ("end caps: tapped or counterbored", "_cap_"), ("stop, sensor and slit carriers: bent", "_carrier"))
 STEPS = (
     ("L1 rear lens: a read price for the plano-convex D75 f150", "up to 17", "EUR 25.21 is assumed; the double-convex f200 of the same size costs 7.82"),
     ("L2 from two double-convex D40 f80 lenses", "unknown", "just holds up with the old L1, not with the new one (docs/optics/cheap-lenses.md); no price read"),
@@ -24,8 +31,23 @@ STEPS = (
 ORDER = ("glass", "sensor and light", "electronics", "cables", "metal parts", "machining", "calibration")
 
 
+def laser_part(name, d):
+    """Minutes on the laser, on the press brake and by hand for one laser-cut part."""
+    cut = d["cut_mm"] / 1000.0 / SPEED[int(d["t_mm"])] + d["contours"] * PIERCE_S / 60
+    hand = (HANDLE_TUBE if "tube" in name else HANDLE) + HOLE_MIN * (d["taps"] + d["sinks"]) + (GLUE_MIN if name.endswith("_plate_top") else 0.0)
+    return cut, d["bends"] * BEND_MIN, hand
+
+
 def machining():
-    return [(k, n, m, n * m / 60 * RATE * OVERHEAD) for k, (n, m) in MINUTES.items()]
+    """Rows (parts, pieces, minutes of one piece, EUR of all). Laser work comes from the cut lengths of the CAD build."""
+    with open(os.path.join(HERE, "..", "..", "cad", "reports", "tls2v3.json")) as f:
+        work = json.load(f)["laser"]
+    out = []
+    for label, key in LASER_GROUPS:
+        R = [laser_part(n, d) for n, d in work.items() if (n.endswith(key) if key != "_cap_" else key in n)]
+        eur = sum(c * LASER + b * BRAKE + h * DRILL for c, b, h in R) / 60 * OVERHEAD
+        out.append((label, len(R), sum(map(sum, R)) / len(R), eur))
+    return out + [(k, n, m, n * m / 60 * RATE * OVERHEAD) for k, (n, m) in MINUTES.items()]
 
 
 def rows():
@@ -51,8 +73,12 @@ def main():
     L += [f"| {g} | {t[g]:.0f} |" for g in ORDER]
     L += ["", "## Bought parts", "", "| part | qty | each | EUR | price | from |", "|---|---|---|---|---|---|"]
     L += [f"| {r['part']} | {r['qty']} | {float(r['unit_eur']):.2f} | {r['eur']:.2f} | {r['kind']} | {r['source']} |" for r in R]
-    L += ["", f"## Machining (minutes assumed, EUR {RATE:g}/h, factor {OVERHEAD:g})", "", "| parts | pieces | min each | EUR |", "|---|---|---|---|"]
-    L += [f"| {k} | {n} | {m:g} | {e:.2f} |" for k, n, m, e in machining()]
+    L += ["", "## Machining", "",
+          f"Laser parts: cut length and holes from the CAD build, EUR {LASER:g}/h laser, {BRAKE:g} press brake, {DRILL:g} drill press and bench. The other parts: "
+          f"minutes assumed, EUR {RATE:g}/h. Factor {OVERHEAD:g} on all. These are IntuiLATHE's rates, assumed; no shop has quoted. "
+          "Fewer than about 100 pieces cost more each, because the shop's setup is not in here.", "",
+          "| parts | pieces | min each | EUR |", "|---|---|---|---|"]
+    L += [f"| {k} | {n} | {m:.1f} | {e:.2f} |" for k, n, m, e in machining()]
     L += ["", "## Where it can still come down", "", "Savings are estimates until a price is read or the part is designed.", "",
           "| step | saves about EUR | state |", "|---|---|---|"]
     L += [f"| {a_} | {b_} | {c_} |" for a_, b_, c_ in STEPS]
