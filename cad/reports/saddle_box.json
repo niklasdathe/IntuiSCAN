@@ -32,7 +32,7 @@
    "name": "chain",
    "size": "M16x1.5",
    "z": -70.0,
-   "cable_d": 7.5,
+   "cable_d": 6.7,
    "use": "5 V, encoder and scale, to the cable chain"
   },
   {

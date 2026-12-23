@@ -34,7 +34,8 @@ Z0 = -90.9                                  # stands on the lathe's scanner foot
 ENVELOPE = ((X0, Y1 - WID, Z0), (X0 + HGT, Y1, Z0 + LEN))
 AX = V3.BOX_X                               # x of all gland axes
 # (name, gland, side of the box, z, cable diameter, what)
-CHAIN_D, USB_D = 7.5, 5.5                   # chain cables: 14 cores as the sensor cable; USB 2.0 cable: 5.5 assumed
+CHAIN_D, USB_D = 6.7, 5.5                   # chain cables: LAPP UNITRONIC FD CP plus 10 x 0.14 (0028885, issue #175); USB 2.0 cable: 5.5 assumed
+CHAIN_CORES = {"5 V": 2, "GND": 2, "spindle A/B/Z": 3, "Z scale A/B/Z": 3}
 GLANDS = [("rx", V3.GLAND_M16, 1, V3.BOX_RX_Z, V3.CABLE_RX[1], "sensor cable"),
           ("tx", V3.GLAND_M12, 1, V3.BOX_TX_Z, V3.CABLE_TX[1], "LED cable"),
           ("chain", V3.GLAND_M16, 1, V3.BOX_CHAIN_Z, CHAIN_D, "5 V, encoder and scale, to the cable chain"),

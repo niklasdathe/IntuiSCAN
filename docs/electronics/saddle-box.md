@@ -15,7 +15,7 @@ checks it for overlaps and writes `cad/reports/saddle_box.json`; `cad/gen/cable_
 | Lid | faces machine X +, away from the post, four M4 screws |
 | Glands to the scanner | M16 at z −40 for the sensor cable, M12 at z 2 for the LED cable |
 | Glands to the cable chain | M16 at z −70 and M12 at z −19. All four glands sit on x 212 of the face away from the turret (y 30), because the boring bars pass the other face when the turret turns (issue #170). They stick out 26 and 22 mm |
-| Chain cable 1 | 14 × 0.14 mm² shielded, 7.5 mm, bend 75 mm in the chain (igus CF240.PUR.01.14): 5 V, GND, spindle A/B/Z, Z scale A/B/Z |
+| Chain cable 1 | 10 × 0.14 mm² shielded, PUR, 6.7 mm, at least 50 mm bend when moving, 75 mm in the chain (LAPP UNITRONIC FD CP plus 0028885, issue #175). All ten cores are used: 5 V and GND two each, spindle A/B/Z, Z scale or Z motor signal A/B/Z. The shield is no conductor for current |
 | Chain cable 2 | USB 2.0 cable made for chains, up to 7 mm (type not chosen, 5.5 mm assumed) |
 
 The model has no overlap with the lathe in six poses, nor with the space the

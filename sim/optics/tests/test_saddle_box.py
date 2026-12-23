@@ -28,6 +28,14 @@ def test_cables_end_at_the_glands_with_their_bend_radius():
     assert drop >= 2 * 5 * V3.CABLE_RX[1]
 
 
+def test_chain_cable_fits_its_gland_and_the_chain():
+    # Reference: LAPP UNITRONIC FD CP plus 0028885 as listed by dealers: 10 cores, 6.7 mm, 7.5 x d when moving; LAPP SKINTOP ST-M
+    # table: M16 clamps 4 to 10 mm; the lathe's chain bends at 75 mm (docs/electronics/saddle-box.md).
+    import saddle_box as S
+    assert sum(S.CHAIN_CORES.values()) == 10
+    assert 4.0 <= S.CHAIN_D <= 10.0 and 7.5 * S.CHAIN_D <= 75.0
+
+
 def test_all_glands_on_one_face_clear_each_other_and_the_corners():
     # Reference: closed form, a hexagon of width af turns in a circle of af / cos 30 deg; box 115.4 mm long and the
     # lid screws' 103.00 mm spacing: maker's drawing 1550Z106BK (issue #170).
