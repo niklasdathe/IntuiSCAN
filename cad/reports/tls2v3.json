@@ -211,8 +211,8 @@
   "consolidation_candidates": [
    {
     "affected_occurrences": [
-     441,
-     452
+     443,
+     454
     ],
     "delta_length_mm": 2.0,
     "from_sku": "socket_head_cap_screw M3x6",
@@ -228,8 +228,8 @@
     "family": "set_screw",
     "length": 3.0,
     "occurrences": [
-     523,
-     638
+     525,
+     640
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -239,10 +239,10 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     459,
-     466,
-     473,
-     480
+     461,
+     468,
+     475,
+     482
     ],
     "size": "M2.5",
     "thread": "cosmetic"
@@ -252,8 +252,8 @@
     "family": "socket_head_cap_screw",
     "length": 5.0,
     "occurrences": [
-     584,
-     595
+     586,
+     597
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -263,8 +263,8 @@
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     441,
-     452
+     443,
+     454
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -274,18 +274,18 @@
     "family": "socket_head_cap_screw",
     "length": 8.0,
     "occurrences": [
-     351,
-     358,
-     365,
-     372,
-     509,
-     516,
-     530,
-     537,
-     544,
-     551,
-     624,
-     631
+     353,
+     360,
+     367,
+     374,
+     511,
+     518,
+     532,
+     539,
+     546,
+     553,
+     626,
+     633
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -295,12 +295,12 @@
     "family": "socket_head_cap_screw",
     "length": 10.0,
     "occurrences": [
-     419,
-     430,
-     491,
-     502,
-     606,
-     617
+     421,
+     432,
+     493,
+     504,
+     608,
+     619
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -310,8 +310,8 @@
     "family": "socket_head_cap_screw",
     "length": 16.0,
     "occurrences": [
-     401,
-     408
+     403,
+     410
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -321,10 +321,10 @@
     "family": "socket_head_cap_screw",
     "length": 20.0,
     "occurrences": [
-     383,
-     394,
-     562,
-     573
+     385,
+     396,
+     564,
+     575
     ],
     "size": "M5",
     "thread": "cosmetic"
@@ -671,7 +671,7 @@
    },
    "cable_d": 7.5,
    "bend_mm": 37.5,
-   "length_mm": 185.0,
+   "length_mm": 159.0,
    "run": {
     "x": [
      170.8,
@@ -682,7 +682,7 @@
      133.8
     ],
     "z": [
-     -69.8,
+     -43.8,
      43.8
     ]
    }
@@ -704,7 +704,7 @@
    },
    "cable_d": 5.5,
    "bend_mm": 27.5,
-   "length_mm": 593.0,
+   "length_mm": 561.0,
    "run": {
     "x": [
      -200.7,
@@ -715,7 +715,7 @@
      87.8
     ],
     "z": [
-     -32.8,
+     -0.8,
      82.5
     ]
    }

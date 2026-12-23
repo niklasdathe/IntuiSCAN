@@ -109,3 +109,17 @@ def test_led_gap_matches_the_light_model():
     assert V3.LED_GAP == txm.TX_DESIGN["source"]["led_gap_mm"]
     assert V3.spacer_len() - V3.LED_STAR_T - V3.LED_DIE_H == pytest.approx(V3.LED_GAP)
     assert V3.LED_DIE_H + V3.LED_GAP > 2 * V3.CORE_D        # room for a soldered core on the star face
+
+
+def test_temperature_sensor_bus_and_place():
+    # Reference: closed form, RC rise time between 0.3 and 0.7 of the supply is ln(0.7 / 0.3) R C = 0.8473 R C. The limits
+    # 400 pF and 1000 ns are those of standard mode in NXP UM10204 (unverified against the text).
+    import tls2v3 as V3
+    out = V3.run_length(V3.cable_runs(V3.layout())["rx"][1]) / 1000.0
+    c = (out + 0.4) * 150e-12 + 20e-12                    # 0.4 m inside head and box, 150 pF/m, 20 pF of pins: assumed
+    r = 1.0 / (1 / 4700.0 + 1 / 10000.0)
+    assert c < 400e-12 and np.log(0.7 / 0.3) * r * c < 1000e-9
+    # the board stays inside the height of the plate arm and the bar it is taped to
+    L = V3.layout()
+    h = V3.TEMP_BOARD[1]
+    assert V3.ZF < V3.ZP + 11.5 - h and V3.ZP + 11.5 < V3.ZP + 12.0

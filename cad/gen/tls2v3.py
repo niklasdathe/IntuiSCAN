@@ -84,12 +84,15 @@ GLAND_M16 = dict(name="M16x1.5", d=16.0, length=34.0, thread=8.0, af=19.0, hole=
 GLAND_M12 = dict(name="M12x1.5", d=12.0, length=30.0, thread=8.0, af=15.0, hole=12.5, nut=(20.0, 5.0))    # cable 3.5-7 mm
 # Cables: igus chainflex CF240.PUR, data sheet 11/2025 (shielded 0.14 mm2 cores, PUR jacket): largest outside
 # diameter; minimum bend radius 5 x d fixed, 10 x d in a cable chain. The receiver takes 14 cores: the 8 of the sensor
-# board, 4 for the temperature sensors (#140), 2 spare grounds. The LED takes 4, two per pole.
+# board, 4 for the temperature sensor (#140), 2 spare grounds. The LED takes 4, two per pole.
 CABLE_RX = ("igus chainflex CF240.PUR.01.14, 14 x 0.14 mm2 shielded", 7.5)
 CABLE_TX = ("igus chainflex CF240.PUR.01.04, 4 x 0.14 mm2 shielded", 5.5)
 BEND_FIXED = 5.0                   # x d
 CORE_D = 1.0                       # one 0.14 mm2 core with its insulation: assumed
 BUNDLE_D = 4.0                     # the cores between the plug and the end of the jacket: assumed
+TEMP_BOARD = (25.5, 17.7, 4.6)     # TMP117 breakout, Adafruit 4821 (product page): length along y, height, thickness over all
+TEMP_Y = 82.0                      # its front end; bonded to the side of the plate arm and the L2 bar (issue #140)
+BUNDLE_T = 2.5                     # its four cores: assumed
 RX_GLAND = (130.0, 40.0)           # y, z: between the L2 bar and the sensor, clear of the rod and the image cone
 TX_GLAND = (85.0, 9.5)             # y, z: beside the LED; low, so the cable's turn stays under the lathe's lid
 # IntuiLATHE's scanner post in the head frame (its mechanics/design/concept.py and methods/machine.py). The head sits on
@@ -97,7 +100,7 @@ TX_GLAND = (85.0, 9.5)             # y, z: beside the LED; low, so the cable's t
 BRIDGE = dict(y=(70.0, 100.0), top=72.0, t=6.0, post=194.0)
 BRIDGE_END = -158.0                # the bridge has to end here (-170 in the lathe today) for the LED cable's turn
 BOX_X, BOX_Y = 212.0, 30.0         # cable entry face of the electronics box: middle x, y (issue #128)
-BOX_RX_Z, BOX_TX_Z = -66.0, -30.0  # its two glands
+BOX_RX_Z, BOX_TX_Z = -40.0, 2.0    # its two glands (cad/gen/saddle_box.py)
 LED_STAR_T = 1.6                   # 20 mm star board
 LED_DIE_H = 0.9                    # LED chip above the star: assumed, read it on the part
 LED_GAP = 5.0                      # chip to diffuser, as the light model assumes (sim/optics/transmitter.py led_gap_mm)
@@ -268,6 +271,8 @@ def cable_routes(L):
     zo = 49.0                                               # the cores cross above the image cone and under the ceiling
     out = [("tls2v3_rx_cores", "tls2v3_rx_gland", BUNDLE_D, "#c8a848", "cores 0.14 mm2, jacket end to plug (bundle envelope)",
             [((xj, y, z), None), ((xj - 7.0, y, zo), 5.0), ((xp - 9.0, y, zo), 5.0), ((xp - 9.0, yc, zc), 5.0), ((xp, yc, zc), None)]),
+           ("tls2v3_rx_temp_cores", "tls2v3_rx_gland", BUNDLE_T, "#3a9a5a", "4 cores 0.14 mm2 to the temperature sensor (bundle envelope)",
+            temp_run(L, xj, zo)),
            ("tls2v3_rx_cable", "tls2v3_rx_gland", CABLE_RX[1], "#2f6db3", CABLE_RX[0], [((xj, y, z), None)] + runs["rx"][1][1:])]
     y, z = TX_GLAND
     xj = -(XW + TUBE[0] - TW - GLAND_M12["nut"][1] - 1.5)
@@ -280,6 +285,27 @@ def cable_routes(L):
                      ((L.sf_tx - 8.5, ys - 0.5, zz), None)]))
     out.append(("tls2v3_tx_cable", "tls2v3_tx_gland", CABLE_TX[1], "#d08a2e", CABLE_TX[0], [((xj, y, z), None)] + runs["tx"][1][1:]))
     return out
+
+
+def temp_sensor(L):
+    """TMP117 breakout, thermally bonded flat to the side of the plate arm and the L2 bar, which are flush there
+    (issue #140): it reads the metal that holds L2 and carries the sensor."""
+    n, h, t = TEMP_BOARD
+    x = L.sf_rx - 12.0
+    P = Part("tls2v3_temp_sensor", kind="bought", color="#1f8a5b",
+             material="TMP117 breakout 25.5 x 17.7 (Adafruit 4821 or equal), thermally conductive tape")
+    P.box([x - t, TEMP_Y, ZP + 11.5 - h], [x, TEMP_Y + n, ZP + 11.5])
+    return P
+
+
+def temp_run(L, xj, zo):
+    """Path of its four cores: beside the board's cores over the image cone, down behind the sensor's rear plug."""
+    n, h, t = TEMP_BOARD
+    y, z = RX_GLAND
+    y -= 3.5
+    xs, xd, zs, yp = L.sf_rx - 12.0 - t / 2, L.sf_rx - 24.0, ZP + 11.5 - h / 2, TEMP_Y + n
+    return [((xj, y, z), None), ((xj - 7.0, y, zo), 5.0), ((xd, y, zo), 5.0), ((xd, y, zs), 5.0),
+            ((xs, y - 6.0, zs), 3.0), ((xs, yp, zs), None)]
 
 
 def led_y(L):
@@ -588,7 +614,7 @@ def receiver(L):
     cp = caps(L, mod, s, kit)
     parts += [(Tb, "mech"), (PL, "mech"), (bar, "mech"), (stop, "mech"), (sc, "mech"), (mm, "mech")]
     parts += [(p, "mech") for p in cp] + [(p, "fast") for p in rods(L, mod, s)]
-    parts += [(window(L, s, mod), "optics"), (foil, "optics")] + [(p, "optics") for p in bparts]
+    parts += [(window(L, s, mod), "optics"), (foil, "optics"), (temp_sensor(L), "optics")] + [(p, "optics") for p in bparts]
     parts.append((gland("tls2v3_rx_gland", GLAND_M16, 1, RX_GLAND, CABLE_RX[1]), "optics"))
     L.rx_bolts = bolts
     return parts, kit
@@ -682,7 +708,7 @@ def head(L):
 # ------------------------------------------------------------------ analysis (voxel FE, pour test)
 def module_of(name):
     return "rx" if ("_rx" in name or name in ("tls2v3_L2_bar", "tls2v3_stop_carrier", "tls2v3_sensor_carrier",
-                                              "tls2v3_stop_foil") or name.startswith("tls2v3_sensor_board")) else "tx"
+                                              "tls2v3_stop_foil", "tls2v3_temp_sensor") or name.startswith("tls2v3_sensor_board")) else "tx"
 
 
 def concept(parts):
@@ -836,7 +862,7 @@ def report(L, R, parts, opt, br, made, zb, sweep):
                              if x["volume_mm3"] >= 1.0 and not str(x.get("intent", "")).startswith("intended")
                              and not ("_rod_" in lab(x, "a") + lab(x, "b") and ("_nut_" in lab(x, "a") + lab(x, "b") or "cap_front" in lab(x, "a") + lab(x, "b")))]
     # the cores end inside their own jacket and at the plug or star pad they are soldered or crimped to
-    ends = {("_rx_cores", "_rx_cable"), ("_rx_cores", "_plug"), ("_tx_core_", "_tx_cable")}
+    ends = {("_rx_cores", "_rx_cable"), ("_rx_cores", "_plug"), ("_rx_temp_cores", "_rx_cable"), ("_tx_core_", "_tx_cable")}
     rep["solid_vs_solid"] = [x for x in rep["solid_vs_solid"]
                              if not any((p in x["a"] and q_ in x["b"]) or (p in x["b"] and q_ in x["a"]) for p, q_ in ends)]
     rep["thread_engagements"] = ss.get("thread_engagements")
@@ -1008,6 +1034,12 @@ def render_cables(L, parts):
     for P in [p for p, g in parts] + post_parts():
         cm += emit(P, P.name, mat())
     cm += cable_cmds(L, 0.0)
+    ghost = [P for P, _ in parts if "_rx_tube" in P.name or "_rx_cap" in P.name or "_rx_gasket" in P.name or P.name == "tls2v3_window_rx"]
+    inner = [P for P, _ in parts if module_of(P.name) == "rx" and P not in ghost and "_rod_" not in P.name and "_nut_" not in P.name]
+    c2 = [c for P in ghost for c in emit(P, P.name, mat(), opacity=0.08)] + [c for P in inner for c in emit(P, P.name, mat())]
+    c2 += [c for n, P, M in optics(L) if any(k in n for k in ("L1_", "L2_", "mirror_rx")) for c in emit(P, n, M)]
+    shot(c2 + cable_cmds(L, 0.0, {"tls2v3_rx_gland"}), "tls2v3_temp_sensor",
+         {"target": [115, 90, 20], "yaw": 2.6, "pitch": 0.55, "distance": 190, "fov": 0}, 1500, 1000)
     shot(cm, "tls2v3_cables", {"target": [25, 60, 0], "yaw": -0.55, "pitch": 0.42, "distance": 430, "fov": 0}, 1700, 1050)
 
 
@@ -1051,6 +1083,10 @@ def write_md(rep):
              "- cables (#126), SolidCraft routes from the plug and the LED to the electronics box, bends 5 x d (igus CF240.PUR, "
              "fixed): " + "; ".join(f"{'sensor' if m == 'rx' else 'LED'} {c['cable_d']} mm, {c['length_mm']:.0f} mm long outside the head"
                                     for m, c in rep["cables"].items()) + ". Both glands sit in the outer side walls, nothing passes the caps"]
+    n, h, t = TEMP_BOARD
+    lines.append(f"- temperature (#140): one TMP117 breakout ({n:g} x {h:g} x {t:g}) taped to the side of the optics plate and the L2 bar, "
+                 "four cores of the sensor cable (`docs/electronics/design.md` section 7)")
+    lines += ["", "![temperature sensor](../figures/cad/tls2v3_temp_sensor.png)", ""]
     f = os.path.join(CAD, "reports", "cable_lathe.json")
     if os.path.exists(f):
         with open(f) as h:

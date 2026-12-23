@@ -26,6 +26,19 @@ Issue #105. Status: **designed, not built or measured**. Every number is tagged 
 | 7 | OS, unity gain (falls with light) | PA0, for a first test |
 | 8 | OS × 4.02 with offset (rises with light) | PA0, normal use |
 
+The receiver cable has 14 cores (igus CF240.PUR.01.14). Cores 1 to 8 go to the pins above, the rest is for the
+temperature sensor (`design.md` section 7) and spare grounds. No colour code is given here, number the cores when crimping:
+
+| Core | Signal | Goes to |
+|---|---|---|
+| 1 to 8 | J1 pins 1 to 8 | Black Pill |
+| 9 | +3.3 V | TMP117 VIN, Pico 3V3 |
+| 10 | GND | TMP117 GND, Pico GND |
+| 11 | SDA | TMP117 SDA, Pico GP4 |
+| 12 | SCL | TMP117 SCL, Pico GP5 |
+| 13, 14 | GND | spare, both ends to GND, laid beside the analogue core |
+| shield | | gland of the electronics box only |
+
 Connect one of the two outputs, not both. Pin 8 rises with light, so the capture must be marked
 `"polarity": "normal"` (`docs/formats/raw-v1.md`); pin 7 is `"inverted"`, as with Rossel's board. The pin map is from
 <https://tcd1304.wordpress.com/connecting-the-ccd-and-mcu/>.

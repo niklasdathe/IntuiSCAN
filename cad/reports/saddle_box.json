@@ -1,0 +1,159 @@
+{
+ "note": "model only; sizes marked assumed in cad/gen/saddle_box.py",
+ "envelope_head_frame": [
+  [
+   196.8,
+   -35.400000000000006,
+   -90.9
+  ],
+  [
+   227.20000000000002,
+   30.0,
+   24.5
+  ]
+ ],
+ "overlaps": [],
+ "glands": [
+  {
+   "name": "rx",
+   "size": "M16x1.5",
+   "side": "scanner",
+   "z": -40.0,
+   "cable_d": 7.5,
+   "use": "sensor cable"
+  },
+  {
+   "name": "tx",
+   "size": "M12x1.5",
+   "side": "scanner",
+   "z": 2.0,
+   "cable_d": 5.5,
+   "use": "LED cable"
+  },
+  {
+   "name": "chain",
+   "size": "M16x1.5",
+   "side": "chain",
+   "z": -12.0,
+   "cable_d": 7.5,
+   "use": "5 V, encoder and scale, to the cable chain"
+  },
+  {
+   "name": "usb",
+   "size": "M12x1.5",
+   "side": "chain",
+   "z": 11.0,
+   "cable_d": 5.5,
+   "use": "USB, to the cable chain"
+  }
+ ],
+ "heat": {
+  "watts": {
+   "led_driver": 0.71,
+   "black_pill": 0.3,
+   "pico": 0.1,
+   "hub": 0.1
+  },
+  "total_w": 1.21,
+  "area_m2": 0.0261,
+  "rise_k": 4.6
+ },
+ "parts": [
+  {
+   "name": "box_body",
+   "what": "Hammond 1550Z106, die-cast aluminium, IP66 to IP68"
+  },
+  {
+   "name": "box_lid",
+   "what": "its lid with gasket, 4 x M4"
+  },
+  {
+   "name": "box_gland_rx",
+   "what": "cable gland M16x1.5 IP68: sensor cable"
+  },
+  {
+   "name": "box_gland_tx",
+   "what": "cable gland M12x1.5 IP68: LED cable"
+  },
+  {
+   "name": "box_gland_chain",
+   "what": "cable gland M16x1.5 IP68: 5 V, encoder and scale, to the cable chain"
+  },
+  {
+   "name": "box_gland_usb",
+   "what": "cable gland M12x1.5 IP68: USB, to the cable chain"
+  },
+  {
+   "name": "box_carrier",
+   "what": "carrier board, 2 layers (not designed yet)"
+  },
+  {
+   "name": "box_standoff_0",
+   "what": "M3 x 5 spacer, screw from the board side into the floor"
+  },
+  {
+   "name": "box_standoff_1",
+   "what": "M3 x 5 spacer, screw from the board side into the floor"
+  },
+  {
+   "name": "box_standoff_2",
+   "what": "M3 x 5 spacer, screw from the board side into the floor"
+  },
+  {
+   "name": "box_standoff_3",
+   "what": "M3 x 5 spacer, screw from the board side into the floor"
+  },
+  {
+   "name": "box_blackpill",
+   "what": "WeAct Black Pill STM32F401CCU6: line sensor"
+  },
+  {
+   "name": "box_blackpill_pins_0",
+   "what": "2.54 mm pin header, soldered"
+  },
+  {
+   "name": "box_blackpill_pins_1",
+   "what": "2.54 mm pin header, soldered"
+  },
+  {
+   "name": "box_pico",
+   "what": "Raspberry Pi Pico 2: spindle, Z, temperature, LED pulse"
+  },
+  {
+   "name": "box_pico_pins_0",
+   "what": "2.54 mm pin header, soldered"
+  },
+  {
+   "name": "box_pico_pins_1",
+   "what": "2.54 mm pin header, soldered"
+  },
+  {
+   "name": "box_j_sensor",
+   "what": "14-way 2.0 mm plug: sensor cable (size assumed)"
+  },
+  {
+   "name": "box_j_led",
+   "what": "4-way 2.0 mm plug: LED cable (size assumed)"
+  },
+  {
+   "name": "box_j_chain",
+   "what": "14-way 2.0 mm plug: chain cable (size assumed)"
+  },
+  {
+   "name": "box_j_usb",
+   "what": "4-way 2.0 mm plug: USB (size assumed)"
+  },
+  {
+   "name": "box_usb_hub",
+   "what": "USB hub chip: one cable for both modules (type not chosen)"
+  },
+  {
+   "name": "box_driver",
+   "what": "LED driver: op-amp and 1 ohm sense resistor"
+  },
+  {
+   "name": "box_mosfet",
+   "what": "LED driver MOSFET, TO-220, on the box floor with an insulating thermal pad"
+  }
+ ]
+}

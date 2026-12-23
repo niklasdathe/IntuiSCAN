@@ -55,8 +55,8 @@
   "scan_bridge": "ends at x -158 instead of -170, so the LED cable can turn onto it"
  },
  "cable_length_mm": {
-  "rx": 185,
-  "tx": 593
+  "rx": 159,
+  "tx": 561
  },
  "unexplained": []
 }
