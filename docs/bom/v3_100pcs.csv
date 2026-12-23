@@ -1,0 +1,21 @@
+group,part,qty,unit_eur,kind,source
+glass,Receiver L1: K9 plano-convex D75 f200 and f150,2,25.21,assumed,"no listing read (issue #23); single-piece estimate EUR 30 with VAT"
+glass,Receiver L2: K9 plano-convex D40 f80,2,21.81,read,"single piece, eBay 389269425000, USD 28.43 delivered; no price at 100 read"
+glass,Collimator: glass double-convex D75 f200,2,7.82,read,"single piece without freight, eBay 173875481691"
+glass,Fold mirrors 50 x 70 mm first surface,2,6.72,assumed,"parts list T09"
+glass,"Windows 24 x 68 x 2 float glass, diffuser",1,2.50,assumed,
+sensor and light,Line CCD TCD1304DG,1,33.00,read,"DigiKey at 100, 2026-12-23; none in stock, 26 weeks"
+sensor and light,Green LED SST-10-G on star board,1,9.47,read,"DigiKey at 10, 2026-12-23 (at 250: 7.46)"
+sensor and light,"LED heatsink 40 x 40 x 20, stop and slit foils",1,3.00,assumed,
+electronics,Sensor board with parts and plug,1,12.00,assumed,"own board, electronics/sensor_board"
+electronics,Black Pill STM32F401,1,5.04,assumed,"parts list RA02"
+electronics,Raspberry Pi Pico 2,1,4.62,read,"BerryBase, single piece"
+electronics,Carrier board with LED driver and USB hub,1,18.00,assumed,"no circuit yet (issue #160)"
+electronics,TMP117 breakout,1,10.57,read,"DigiKey, single piece"
+electronics,Die-cast box 1550Z106,1,7.42,read,"Buerklin at 100"
+electronics,"Cable glands, 3 x M16 and 3 x M12",6,1.30,assumed,
+cables,"CF240.PUR.01.14, 0.6 m to the head and 3 m in the chain",3.6,8.58,read,"RS, 50 m reel at EUR 428.90, 2026-12-23"
+cables,"LED cable 0.8 m, USB cable for the chain 3 m, plugs",1,14.00,assumed,
+metal parts,Aluminium stock of both modules,1.46,12.00,assumed,"kg from cad/reports/tls2v3.json"
+metal parts,"Screws, tie rods, gaskets, adhesives",1,9.00,assumed,"64 screws, rods, nuts and washers"
+calibration,One plain gauge pin for the user,1,4.02,read,"parts list RD15"

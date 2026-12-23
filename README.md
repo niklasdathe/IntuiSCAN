@@ -31,7 +31,7 @@ studies load it explicitly.
 | Field | X −5.75 … 52.75 mm (required −4 … 51: 92 % of 60 cheap-K9 builds with nominal spacers) |
 | Calibrated D error, set B | p50 / p95 0.78 / 1.31 µm |
 | Running datum | reference band on the chuck rim at Z −20, read before and after every scan, after ~1 h warm-up (`docs/optics/reference-ring.md`) |
-| Cost | bench €469, lathe €575 (TLS-2 v3 BOM with electronics box; the f150 element is priced like the f200, unverified) |
+| Cost | parts at 100 pieces without VAT €380 (`docs/bom/v3-cost.md`, €221 assumed); single build bench €469, lathe €575 with VAT (the f150 element is priced like the f200, unverified) |
 
 ## Previous design: TLS-1 (record)
 
