@@ -41,7 +41,27 @@ pub mod flags {
     pub const INVALID_DATUM: u32 = 1 << 4;
     /// θ coverage insufficient for the run-out fit (no encoder or < ¾ revolution).
     pub const NO_RUNOUT_FIT: u32 = 1 << 5;
+    /// The angles seen here and within [`super::ANGLE_REACH_MM`] leave a gap wider than
+    /// [`super::ANGLE_GAP_RAD`]: a hexagon or a flat can read as round (issue #153).
+    pub const COARSE_ANGLES: u32 = 1 << 6;
 }
+
+/// Widest gap (rad) between the spindle angles around a sample before it is flagged
+/// [`flags::COARSE_ANGLES`].
+///
+/// The silhouette radius of a regular hexagon with corners at R is R·cos φ, φ up to 30°
+/// from the nearest corner (closed form). Seen every 30° it can be the same each time; with
+/// no gap above 15° one angle lies within 7.5° of a corner and one within 7.5° of a flat's
+/// middle, so at least R(cos 7.5° − cos 22.5°) shows, half of the full height. A flat cut
+/// d deep into a radius R lowers the silhouette over ±acos(1 − d/R), so what can still hide
+/// between two angles is d ≤ R(1 − cos 7.5°) = 0.0086·R. The 15° are this module's choice,
+/// no standard is known to the authors.
+pub const ANGLE_GAP_RAD: f64 = core::f64::consts::PI / 12.0;
+
+/// Frames up to this far (mm) along Z count towards the angles around a sample: at one
+/// turn per 0.1 mm bin a bin alone has a dozen angles, its neighbours have others when the
+/// speed is right. A flat shorter than twice this can still be missed.
+pub const ANGLE_REACH_MM: f64 = 1.0;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Sample {
@@ -402,6 +422,9 @@ pub fn build_with(
         ));
         i = j;
     }
+    if encoder {
+        flag_coarse_angles(&keyed, opts.dz_mm, &mut samples, &mut warnings);
+    }
     let mut u95_excludes = vec![excludes::DATUM_DRIFT.into(), excludes::SURFACE.into()];
     if guideway.is_none() && samples.iter().any(|s| s.1.datum == "centerline") {
         u95_excludes.insert(0, excludes::GUIDEWAY.into());
@@ -444,6 +467,46 @@ pub fn build_with(
         shoulders,
         warnings,
     })
+}
+
+/// Sets [`flags::COARSE_ANGLES`]. `keyed` and `samples` are sorted by Z bin.
+fn flag_coarse_angles(
+    keyed: &[(i64, &FrameSample)],
+    dz_mm: f64,
+    samples: &mut [(i64, Sample)],
+    warnings: &mut Vec<String>,
+) {
+    // the small term keeps a reach of a whole number of bins whole
+    let reach = (ANGLE_REACH_MM / dz_mm + 1e-9).floor() as i64;
+    let mut worst = 0.0f64;
+    let mut count = 0;
+    for (k, s) in samples.iter_mut() {
+        let from = keyed.partition_point(|f| f.0 < *k - reach);
+        let to = keyed.partition_point(|f| f.0 <= *k + reach);
+        let mut angles: Vec<f64> = keyed[from..to].iter().map(|f| f.1.theta).collect();
+        if s.datum == "two-edge" {
+            // half the width across the part is the same from the opposite side
+            angles.extend_from_within(..);
+            for t in &mut angles[to - from..] {
+                *t += core::f64::consts::PI;
+            }
+        }
+        let gap = max_gap(&angles);
+        if gap > ANGLE_GAP_RAD + 1e-9 {
+            s.flags |= flags::COARSE_ANGLES;
+            worst = worst.max(gap);
+            count += 1;
+        }
+    }
+    if count > 0 {
+        warnings.push(format!(
+            "{count} of {} samples: the spindle angles seen leave gaps of up to {:.0} deg, so a \
+             hexagon or a flat can read as round. If the angles repeat from turn to turn, \
+             change the spindle speed by a few percent and scan again",
+            samples.len(),
+            worst.to_degrees()
+        ));
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -669,6 +732,77 @@ mod tests {
         let p = build(&third, &ProfileOptions::default(), None, Method::Fit).unwrap();
         assert_eq!(p.samples[0].form, None);
         assert!(!p.to_json().contains("form_min"));
+    }
+
+    /// Edges of a moving scan at 125 frames/s and one turn per 0.1 mm, of a hexagon
+    /// `af` across flats whose corner stands at angle `corner`.
+    fn hexagon_scan(rpm: f64, af: f64, corner: f64, both_edges: bool) -> Vec<EdgeRow> {
+        let turns = rpm / 60.0 / 125.0;
+        let radius = |t: f64| {
+            let phi = (t - corner + TAU / 12.0).rem_euclid(TAU / 6.0) - TAU / 12.0;
+            0.5 * af / (TAU / 12.0).cos() * phi.cos()
+        };
+        (0..600u64)
+            .flat_map(|i| {
+                let at = i as f64 * turns;
+                let t = at * TAU;
+                let mut v = vec![row(i, -6.0 + 0.1 * at, t, radius(t))];
+                if both_edges {
+                    v.push(row(i, -6.0 + 0.1 * at, t, -radius(t + TAU / 2.0)));
+                }
+                v
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_hexagon_never_reads_as_round_without_a_flag() {
+        // Reference: closed form. The silhouette of a convex polygon is its support
+        // function, for a hexagon R·cos φ with φ from the nearest corner. 625/60/125 = 1/12
+        // turn per frame; 15 deg off the corners every reading of a 17 mm hexagon is
+        // R·cos 15° = 9.4803 mm, Ø18.96 (issue #153).
+        let round = |s: &Sample| s.r_max - s.r_min < 0.020 && s.flags & !flags::INVALID_DATUM == 0;
+        let off = 15f64.to_radians();
+        for both in [false, true] {
+            let rows = hexagon_scan(625.0, 17.0, off, both);
+            let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+            for s in &p.samples {
+                assert!((2.0 * s.r_mean - 18.9606).abs() < 1e-3, "{s:?}");
+                assert!(s.r_max - s.r_min < 1e-9);
+                assert!(s.flags & flags::COARSE_ANGLES != 0);
+            }
+            assert!(p.warnings.iter().any(|w| w.contains("up to 30 deg")));
+        }
+        // No speed and no place of the corners lets one through.
+        for rpm in (200..=900).step_by(5) {
+            for corner in [0.0, 5.0, 10.0, 15.0, 20.0, 30.0f64] {
+                let rows = hexagon_scan(rpm as f64, 17.0, corner.to_radians(), false);
+                let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+                assert!(!p.samples.iter().any(round), "{rpm} /min, {corner} deg");
+            }
+        }
+    }
+
+    #[test]
+    fn a_speed_that_moves_the_angles_on_is_not_flagged() {
+        // Reference: three-gap theorem (Sos 1958): at 604 /min and 125 frames/s, 0.08053
+        // turns per frame, 12 frames fall 12.1 deg short of a turn, so three turns leave no
+        // gap over 15 deg. At 600 /min 25 frames make exactly 2 turns: gaps of 14.4 deg.
+        for rpm in [604.0, 600.0, 300.0, 120.0] {
+            let rows = hexagon_scan(rpm, 17.0, 0.0, false);
+            let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+            assert!(p
+                .samples
+                .iter()
+                .all(|s| s.flags & flags::COARSE_ANGLES == 0));
+            assert!(!p.warnings.iter().any(|w| w.contains("hexagon")));
+        }
+        // Without an encoder nothing is known about the angles: NO_RUNOUT_FIT says so.
+        let mut rows = hexagon_scan(625.0, 17.0, 0.0, false);
+        rows.iter_mut().for_each(|r| r.theta_rad = f64::NAN);
+        let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let f = p.samples[5].flags;
+        assert!(f & flags::NO_RUNOUT_FIT != 0 && f & flags::COARSE_ANGLES == 0);
     }
 
     #[test]
