@@ -6,7 +6,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 PYPI = {"yaml": "pyyaml", "PIL": "pillow", "mpl_toolkits": "matplotlib"}          # import name -> PyPI project name (pypi.org)
 OPTIONAL = {"pyamg",                                 # imported in a try block, sim/mech/fe.py
-            "intuilathe"}                            # the IntuiLATHE checkout named by INTUILATHE, cad/gen/cable_lathe.py
+            "intuilathe", "turret"}                         # the IntuiLATHE checkout named by INTUILATHE, cad/gen/cable_lathe.py
 
 
 def test_requirements_cover_the_imports():
