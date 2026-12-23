@@ -14,7 +14,7 @@ Issue #105. Status: **designed, not built or measured**. Every number is tagged 
 - The TCD1304DG(8Z,K) sits in two 11-way 2.54 mm turned-pin strips, 10.16 mm apart, pixel line along the 50 mm side.
 - All 32 soldered parts are on the front, so one side is assembled. The low ones sit under the CCD.
   The back is a ground plane crossed by only a few short tracks.
-- One 8-way JST GH plug at the side edge; the cable leaves through an M12 gland in the underside of the receiver tube.
+- One 8-way JST GH plug at the side edge; the cable leaves through an M16 gland in the outer side wall of the receiver (igus CF240.PUR.01.14, issue #126).
 
 | J1 pin | Signal | Black Pill pin (Rossel firmware, STM32F401CCU6) |
 |---|---|---|

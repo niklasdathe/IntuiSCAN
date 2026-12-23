@@ -70,6 +70,7 @@ class Lay:
         self.sf_rx = V(p["fold_rx_y_mm"])
         self.s_src = j["source_y"]
         self.src_ap = j["source_aperture_x_mm"]
+        self.src_az = j["source_aperture_z_mm"]        # along the spindle (issue #129)
         self.fit = V(cad["print"]["fit_clearance_mm"])
         self.wall = V(p["wall_mm"])
         self.H = V(p["tower_half_mm"])
@@ -384,10 +385,10 @@ def head(L: Lay):
     P.box([xr - 0.3, L.y_stop - 1, za - 0.3], [xr + 0.3, L.y_stop + 1, za + 0.3], op="cut")
     out.append((P.name, P, I, "optics"))
     P = Part("stencil_source", kind="bought", color="#b8bcc2",
-             material=f"0.12 mm stainless stencil, slit {L.src_ap:.2f} (radial) x 2.7 mm")
+             material=f"0.12 mm stainless stencil, slit {L.src_ap:.2f} (radial) x {L.src_az:.2f} mm")
     ys = L.y_srcA
     P.box([xt - 21.5, ys - 0.06, za - 24.5], [xt + 21.5, ys + 0.06, L.zt - 1])
-    P.box([xt - 1.35, ys - 1, za - L.src_ap / 2], [xt + 1.35, ys + 1, za + L.src_ap / 2], op="cut")
+    P.box([xt - L.src_az / 2, ys - 1, za - L.src_ap / 2], [xt + L.src_az / 2, ys + 1, za + L.src_ap / 2], op="cut")
     out.append((P.name, P, I, "optics"))
     P = Part("diffuser", kind="bought", color="#f4f4f4", opacity=0.6, material="opal diffuser 32 x 32 x 2")
     P.box([xt - 16, ys + 5.0, za - 16], [xt + 16, ys + 7.0, za + 16])

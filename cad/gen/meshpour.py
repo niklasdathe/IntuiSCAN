@@ -33,6 +33,22 @@ def read_stl(path):
     return rec["v"].astype(float)
 
 
+def write_x_cylinder(path, x0, x1, y, z, d, n=48):
+    """Closed cylinder along x as binary STL (a body that only the pour test needs)."""
+    x0, x1 = sorted((x0, x1))
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False) + 0.01
+    r = np.stack([y + d / 2 * np.cos(a), z + d / 2 * np.sin(a)], 1)
+    t = []
+    for p, q in zip(r, np.roll(r, -1, 0)):
+        A, B, C, D = [x0, *p], [x0, *q], [x1, *p], [x1, *q]
+        t += [[A, B, C], [B, D, C], [[x0, y, z], B, A], [[x1, y, z], C, D]]
+    rec = np.zeros(len(t), np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
+    rec["v"] = t
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"\0" * 80 + struct.pack("<I", len(t)) + rec.tobytes())
+
+
 def _grid(tris_list, h, pad=2):
     lo = np.min([t.reshape(-1, 3).min(0) for t in tris_list], axis=0)
     hi = np.max([t.reshape(-1, 3).max(0) for t in tris_list], axis=0)

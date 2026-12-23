@@ -113,7 +113,7 @@ def fixture(L, holes, kit):
 def slide_in(L):
     """Bodies riding on each plate against the tube's inner section and the rod corridors, from
     the tessellated STL that tls2v3.py exports (TMP/v3_stl/<mod>)."""
-    skip = ("_tube", "_cap_", "_gasket_", "_rod_", "_nut_", "window_", "_cable", "_plug")
+    skip = ("_tube", "_cap_", "_gasket_", "_rod_", "_nut_", "window_", "_gland", "_plug", "cable_stub")
     out = {}
     for s, mod in ((1, "rx"), (-1, "tx")):
         a, b, y0, y1 = V3.ext(L, s)
@@ -150,7 +150,7 @@ def run(render=True):
     holes = plate_holes(L)
     kit = T.Kit("bench")
     B, feet, H, pin = fixture(L, holes, kit)
-    on_plate = [(P, g) for P, g in parts if not any(k in P.name for k in ("_tube", "_cap_", "_gasket_", "_rod_", "_nut_", "window_"))]
+    on_plate = [(P, g) for P, g in parts if not any(k in P.name for k in ("_tube", "_cap_", "_gasket_", "_rod_", "_nut_", "window_", "_gland"))]
     W = lambda M: t1.world(M, zb)
     cmds, solids = [], []
     for P, g in on_plate:
@@ -280,7 +280,7 @@ def write_md(rep):
         "across each slot end and on the mirror foot edge (lock and witness mark). Record pin diameter and the 50 mm "
         "block with the module's serial number.",
         "7. Unscrew the plate, slide it into the tube from the rear (caps off), fix it from below with the same screws, "
-        "fit rods, gaskets, caps; plug the sensor cable through the gland.",
+        "fit rods, gaskets, caps; pass both cables through the glands in the side walls, plug in the sensor cable and join the LED cable to the star's leads with a small in-line plug (type not chosen), both from the open rear end.",
         "8. On the lathe the master ring and the running datum (chuck band) calibrate what the tube, bracket and "
         "machine add.", "",
         "## Gaps", "",

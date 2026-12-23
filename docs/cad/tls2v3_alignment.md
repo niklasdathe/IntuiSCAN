@@ -12,7 +12,7 @@ All optics of a module sit on its 7 mm optics plate; the tube, caps and window c
 ## Checks
 
 - fixture, plates, optics, pin and fasteners: **0** overlaps; beam against the fixture: **0** contacts (the pin holder has a 16 mm beam relief)
-- slide-in (tessellated bodies against the tube's inner 76 x 76 section and the four tie-rod corridors, clearance 0.3 mm): receiver **passes** (least gap 4.1 mm at tls2v3_sensor_carrier, 0.5 mm to a rod at tls2v3_rx_plate), illuminator **passes** (least gap 3.0 mm at tls2v3_col_b, 0.51 mm to a rod at tls2v3_tx_plate); the sensor cable is plugged in after the plate is in
+- slide-in (tessellated bodies against the tube's inner 76 x 76 section and the four tie-rod corridors, clearance 0.3 mm): receiver **passes** (least gap 4.1 mm at tls2v3_sensor_carrier, 0.5 mm to a rod at tls2v3_rx_plate), illuminator **passes** (least gap 3.0 mm at tls2v3_col_b, 0.5 mm to a rod at tls2v3_tx_plate); the sensor cable is plugged in after the plate is in
 - the windows are left off the fixture: a 2 mm plate of n 1.5168 in the telecentric object space moves the object plane by t(n-1)/n = 0.681 mm along the beam and leaves the magnification unchanged (closed form, paraxial), well inside the depth of field; the illuminator's beam is collimated, so the plate only shifts it sideways
 - fixture aluminium 1881 g (base and pin holder)
 
@@ -24,7 +24,7 @@ All optics of a module sit on its 7 mm optics plate; the tube, caps and window c
 4. Receiver: centre the field on the pixel line with the mirror (rotation in the Ø4.5 pull-screw holes, tip with the push set screw) and the sensor board slots (±1.5 mm); centre the stop (slots ±1.75 mm) until the pin edges do not move when the pin holder is moved ±5 mm along the beam (telecentricity check); focus the sensor (slots ±5 mm) for the steepest edge.
 5. Illuminator: focus the slit (slots ±5 mm) for the flattest open beam and the steepest edge on the reference receiver; centre it with the mirror.
 6. Lock: tighten every adjustment screw (threadlocker, medium strength), then a dot of UV-curing adhesive across each slot end and on the mirror foot edge (lock and witness mark). Record pin diameter and the 50 mm block with the module's serial number.
-7. Unscrew the plate, slide it into the tube from the rear (caps off), fix it from below with the same screws, fit rods, gaskets, caps; plug the sensor cable through the gland.
+7. Unscrew the plate, slide it into the tube from the rear (caps off), fix it from below with the same screws, fit rods, gaskets, caps; pass both cables through the glands in the side walls, plug in the sensor cable and join the LED cable to the star's leads with a small in-line plug (type not chosen), both from the open rear end.
 8. On the lathe the master ring and the running datum (chuck band) calibrate what the tube, bracket and machine add.
 
 ## Gaps

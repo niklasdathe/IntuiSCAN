@@ -65,15 +65,47 @@ def test_everything_inside_the_tube():
                 assert z0 >= V3.ZF - 1e-6 and z1 <= V3.ZT + 1e-6, P.name
 
 
-def test_receiver_cable_leaves_through_the_floor():
-    # Reference: the lathe's layout limits recorded in issue #117: gland and bend within 172 mm of the
-    # beam plane, at least 80 mm from the spindle axis (headstock box ends at 73.5 mm), at most 55 mm
-    # below the tube. Gland size: LAPP SKINTOP ST-M 12x1.5 catalogue page (30 mm long, 8 mm thread, 15 AF).
+def test_cable_bends_and_glands():
+    # Reference: igus CF240.PUR data sheet 11/2025: bend radius at least 5 x d fixed, 14 x 0.14 mm2 is 7.5 mm and 4 x 0.14
+    # is 5.5 mm; LAPP SKINTOP ST-M table: M16x1.5 clamps 4-10 mm, M12x1.5 3.5-7 mm. Closed form: the circle
+    # through three points of a rounded corner has the bend radius.
+    V3, L, parts = _v3()
+    assert (V3.CABLE_RX[1], V3.CABLE_TX[1]) == (7.5, 5.5)
+    assert 4.0 <= V3.CABLE_RX[1] <= 10.0 and 3.5 <= V3.CABLE_TX[1] <= 7.0
+    for d, pts in V3.cable_runs(L).values():
+        assert all(r >= 5.0 * d for p, r in pts[1:-1])
+        q = V3.rounded(pts, 9)
+        for i in range(len(pts) - 2):
+            a, b, c = q[1 + 9 * i + 1], q[1 + 9 * i + 4], q[1 + 9 * i + 7]
+            area2 = np.linalg.norm(np.cross(b - a, c - a))
+            R = np.linalg.norm(a - b) * np.linalg.norm(b - c) * np.linalg.norm(c - a) / (2 * area2)
+            assert R == pytest.approx(pts[i + 1][1], rel=1e-6)
+        # the bends fit between the corners: the polyline never doubles back
+        seg = np.diff(q, axis=0)
+        seg = seg[np.linalg.norm(seg, axis=1) > 1e-6]
+        cos = [x @ y / np.linalg.norm(x) / np.linalg.norm(y) for x, y in zip(seg[:-1], seg[1:])]
+        assert min(cos) > 0.9
+
+
+def test_cables_stay_inside_the_lathes_limits():
+    # Reference: IntuiLATHE mechanics/design/enclosure.py lid_line(): the lid's inner faces are z = 97.5 (the window
+    # reaches down to 91.5) and |x| + z = 253.8 on the front; issues #117 and #126: nothing behind y 171.2 on the
+    # receiver, nothing behind y 145 on the illuminator.
     V3, L, parts = _v3()
     e = V3.cable_envelope(L)
-    assert e["y"][1] <= 172.0 and e["x"][0] >= 80.0 and V3.ZB - e["z"][0] <= 55.0
-    # the locknut inside clears the rods, the plate arm and sensor carrier foot, and the rear gasket
-    r, yc = V3.GLAND_NUT[0] / 2, V3.cable_y(L.y_pix - V3.PIX_DEPTH + V3.CCD_FRONT)
-    assert V3.GLAND_X - r > V3.rod_xz(1)[0][0] + V3.ROD_D / 2
-    assert V3.GLAND_X + r < L.sf_rx - 14.0
-    assert yc + r < V3.ext(L, 1)[3] - 3.0
+    assert e["rx"]["run"]["y"][1] < 171.2 and e["tx"]["run"]["y"][1] < 145.0 and V3.ext(L, -1)[3] + 5.0 < 145.0
+    d, pts = V3.cable_runs(L)["tx"]
+    q = V3.rounded(pts, 40)
+    assert q[:, 2].max() + d / 2 < 91.5
+    front = q[q[:, 0] < 0]
+    assert (front[:, 2] - front[:, 0]).max() + d / 2 * np.sqrt(2) < 253.8
+
+
+def test_led_gap_matches_the_light_model():
+    # Reference: the light model the accuracy simulation uses (sim/optics/transmitter.py led_gap_mm): the chip stands
+    # 5 mm behind the diffuser. The CAD had them touching (issue #127).
+    from sim.optics import transmitter as txm
+    V3, L, parts = _v3()
+    assert V3.LED_GAP == txm.TX_DESIGN["source"]["led_gap_mm"]
+    assert V3.spacer_len() - V3.LED_STAR_T - V3.LED_DIE_H == pytest.approx(V3.LED_GAP)
+    assert V3.LED_DIE_H + V3.LED_GAP > 2 * V3.CORE_D        # room for a soldered core on the star face

@@ -13,7 +13,7 @@
   "tx": {
    "least_gap_to_tube_mm": 3.0,
    "at": "tls2v3_col_b",
-   "least_gap_to_rod_mm": 0.51,
+   "least_gap_to_rod_mm": 0.5,
    "rod_at": "tls2v3_tx_plate",
    "ok": true
   }
@@ -30,6 +30,7 @@
   "thin_walls": 0,
   "total_issues": 0,
   "undercuts": 0,
+  "unjudged_faces": 0,
   "warnings": 0
  },
  "plate_holes": {
