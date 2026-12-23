@@ -6,25 +6,25 @@
    "a": "Body1",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body2",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body3",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body4",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body6",
@@ -42,49 +42,49 @@
    "a": "Body9",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 2.8900000000000006
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body10",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 2.8900000000000006
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body12",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000002
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body14",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000002
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body24",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000002
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body26",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000002
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body27",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.690000000000001
+   "engagement_length_mm": 2.690000000000003
   },
   {
    "a": "Body28",
    "b": "tls2v3_rx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.690000000000001
+   "engagement_length_mm": 2.690000000000003
   },
   {
    "a": "Body16",
@@ -102,25 +102,25 @@
    "a": "Body19",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.120004676549769
+   "engagement_length_mm": 3.1200046765497413
   },
   {
    "a": "Body20",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.120004676549769
+   "engagement_length_mm": 3.1200046765497413
   },
   {
    "a": "Body21",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.120004676549769
+   "engagement_length_mm": 3.1200046765497413
   },
   {
    "a": "Body22",
    "b": "tls2v3_sensor_carrier",
    "designation": "M2.5",
-   "engagement_length_mm": 4.120004676549769
+   "engagement_length_mm": 3.1200046765497413
   },
   {
    "a": "Body29",
@@ -132,25 +132,25 @@
    "a": "Body30",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body31",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body32",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body33",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 5.0000000000000036
+   "engagement_length_mm": 3.690000000000003
   },
   {
    "a": "Body35",
@@ -168,25 +168,25 @@
    "a": "Body43",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000003
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body45",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.890000000000003
+   "engagement_length_mm": 2.890000000000004
   },
   {
    "a": "Body46",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.690000000000001
+   "engagement_length_mm": 2.690000000000003
   },
   {
    "a": "Body47",
    "b": "tls2v3_tx_plate",
    "designation": "M3",
-   "engagement_length_mm": 4.690000000000001
+   "engagement_length_mm": 2.690000000000003
   },
   {
    "a": "Body39",
@@ -208,28 +208,16 @@
   }
  ],
  "fasteners": {
-  "consolidation_candidates": [
-   {
-    "affected_occurrences": [
-     446,
-     457
-    ],
-    "delta_length_mm": 2.0,
-    "from_sku": "socket_head_cap_screw M3x6",
-    "reason": "2 fastener(s) of a rare SKU, 12 in the common one; each sits in a hole that takes the 2 mm longer screw (blind floors, less two pitches in a tapped hole, and free space checked)",
-    "safe_verified": true,
-    "to_sku": "socket_head_cap_screw M3x8"
-   }
-  ],
-  "potential_sku_reduction": 1,
+  "consolidation_candidates": [],
+  "potential_sku_reduction": 0,
   "skus": [
    {
     "count": 2,
     "family": "set_screw",
     "length": 3.0,
     "occurrences": [
-     528,
-     643
+     547,
+     662
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -237,12 +225,12 @@
    {
     "count": 4,
     "family": "socket_head_cap_screw",
-    "length": 6.0,
+    "length": 8.0,
     "occurrences": [
-     464,
-     471,
-     478,
-     485
+     483,
+     490,
+     497,
+     504
     ],
     "size": "M2.5",
     "thread": "cosmetic"
@@ -252,40 +240,40 @@
     "family": "socket_head_cap_screw",
     "length": 5.0,
     "occurrences": [
-     589,
-     600
+     608,
+     619
     ],
     "size": "M3",
     "thread": "cosmetic"
    },
    {
-    "count": 2,
+    "count": 10,
     "family": "socket_head_cap_screw",
     "length": 6.0,
     "occurrences": [
-     446,
-     457
+     375,
+     382,
+     389,
+     396,
+     465,
+     476,
+     554,
+     561,
+     568,
+     575
     ],
     "size": "M3",
     "thread": "cosmetic"
    },
    {
-    "count": 12,
+    "count": 4,
     "family": "socket_head_cap_screw",
     "length": 8.0,
     "occurrences": [
-     356,
-     363,
-     370,
-     377,
-     514,
-     521,
-     535,
-     542,
-     549,
-     556,
-     629,
-     636
+     533,
+     540,
+     648,
+     655
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -295,12 +283,12 @@
     "family": "socket_head_cap_screw",
     "length": 10.0,
     "occurrences": [
-     424,
-     435,
-     496,
-     507,
-     611,
-     622
+     443,
+     454,
+     515,
+     526,
+     630,
+     641
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -310,8 +298,8 @@
     "family": "socket_head_cap_screw",
     "length": 12.0,
     "occurrences": [
-     406,
-     413
+     425,
+     432
     ],
     "size": "M3",
     "thread": "cosmetic"
@@ -321,10 +309,10 @@
     "family": "socket_head_cap_screw",
     "length": 20.0,
     "occurrences": [
-     388,
-     399,
-     567,
-     578
+     407,
+     418,
+     586,
+     597
     ],
     "size": "M5",
     "thread": "cosmetic"
@@ -351,16 +339,18 @@
  ],
  "volumes_cm3": {
   "tls2v3_rx_tube": 110.1,
-  "tls2v3_rx_plate": 51.7,
-  "tls2v3_L2_bar": 13.0,
-  "tls2v3_stop_carrier": 8.1,
-  "tls2v3_sensor_carrier": 9.0,
+  "tls2v3_rx_plate": 37.4,
+  "tls2v3_rx_plate_top": 14.2,
+  "tls2v3_L2_bar": 12.9,
+  "tls2v3_stop_carrier": 7.8,
+  "tls2v3_sensor_carrier": 8.5,
   "tls2v3_mirror_mount_rx": 4.2,
   "tls2v3_rx_cap_front": 25.5,
   "tls2v3_rx_cap_rear": 25.0,
   "tls2v3_tx_tube": 82.3,
-  "tls2v3_tx_plate": 51.9,
-  "tls2v3_slit_carrier": 12.2,
+  "tls2v3_tx_plate": 37.4,
+  "tls2v3_tx_plate_top": 14.5,
+  "tls2v3_slit_carrier": 11.8,
   "tls2v3_mirror_mount_tx": 4.4,
   "tls2v3_tx_cap_front": 25.5,
   "tls2v3_tx_cap_rear": 25.0,
@@ -368,11 +358,12 @@
   "tls2v3_bracket_pos": 137.5,
   "tls2v3_bracket_neg": 101.3
  },
- "aluminium_g": 1860.0,
- "aluminium_g_without_brackets": 1215.0,
+ "aluminium_g": 1856.0,
+ "aluminium_g_without_brackets": 1211.0,
  "made_parts": [
   "tls2v3_rx_tube",
   "tls2v3_rx_plate",
+  "tls2v3_rx_plate_top",
   "tls2v3_L2_bar",
   "tls2v3_stop_carrier",
   "tls2v3_sensor_carrier",
@@ -381,6 +372,7 @@
   "tls2v3_rx_cap_rear",
   "tls2v3_tx_tube",
   "tls2v3_tx_plate",
+  "tls2v3_tx_plate_top",
   "tls2v3_slit_carrier",
   "tls2v3_mirror_mount_tx",
   "tls2v3_tx_cap_front",
@@ -390,14 +382,14 @@
   "tls2v3_bracket_neg"
  ],
  "hardware": {
-  "socket_head_cap_screw M3 x 8": 12,
+  "socket_head_cap_screw M3 x 6": 10,
   "washer M5": 4,
   "socket_head_cap_screw M5 x 20": 4,
   "socket_head_cap_screw M3 x 12": 2,
   "washer_large_gost M3": 10,
   "socket_head_cap_screw M3 x 10": 6,
-  "socket_head_cap_screw M3 x 6": 2,
-  "socket_head_cap_screw M2.5 x 6": 4,
+  "socket_head_cap_screw M2.5 x 8": 4,
+  "socket_head_cap_screw M3 x 8": 4,
   "set_screw M3 x 3": 2,
   "socket_head_cap_screw M3 x 5": 2,
   "M3 A2 threaded rod": 8,
@@ -413,10 +405,14 @@
    }
   },
   "tls2v3_rx_plate": {
-   "total": 19,
+   "total": 0,
+   "by_kind": {}
+  },
+  "tls2v3_rx_plate_top": {
+   "total": 9,
    "by_kind": {
-    "small_internal_radius (warning)": 12,
-    "thin_wall (warning)": 7
+    "sharp_internal_corner (error)": 8,
+    "thin_wall (warning)": 1
    }
   },
   "tls2v3_L2_bar": {
@@ -430,10 +426,8 @@
    "by_kind": {}
   },
   "tls2v3_sensor_carrier": {
-   "total": 4,
-   "by_kind": {
-    "thin_wall (warning)": 4
-   }
+   "total": 0,
+   "by_kind": {}
   },
   "tls2v3_mirror_mount_rx": {
    "total": 0,
@@ -448,10 +442,14 @@
    }
   },
   "tls2v3_tx_plate": {
-   "total": 10,
+   "total": 0,
+   "by_kind": {}
+  },
+  "tls2v3_tx_plate_top": {
+   "total": 6,
    "by_kind": {
-    "small_internal_radius (warning)": 4,
-    "thin_wall (warning)": 6
+    "sharp_internal_corner (error)": 4,
+    "thin_wall (warning)": 2
    }
   },
   "tls2v3_slit_carrier": {
@@ -471,7 +469,7 @@
     "eur": 3.67
    },
    {
-    "part": "rx plate 7 x 76 x 182",
+    "part": "rx plate, sheets 5 + 2 x 76 x 182",
     "kg": 0.261,
     "eur": 3.13
    },
@@ -486,7 +484,7 @@
     "eur": 2.77
    },
    {
-    "part": "tx plate 7 x 76 x 137",
+    "part": "tx plate, sheets 5 + 2 x 76 x 137",
     "kg": 0.196,
     "eur": 2.36
    },
@@ -496,9 +494,9 @@
     "eur": 1.66
    },
    {
-    "part": "angle 60x60x4, 28 + 41 mm",
-    "kg": 0.086,
-    "eur": 1.04
+    "part": "sheet 4 mm, 3 carriers",
+    "kg": 0.091,
+    "eur": 1.09
    },
    {
     "part": "square tube 40x40x2, 7.5 mm",
@@ -511,21 +509,122 @@
     "eur": 0.47
    },
    {
-    "part": "angle 50x50x4, 28 mm",
-    "kg": 0.029,
-    "eur": 0.35
-   },
-   {
     "part": "flat bar 24 x 12 x 38",
     "kg": 0.03,
     "eur": 0.35
    }
   ],
-  "kg_without_brackets": 1.46,
-  "eur_without_brackets": 17.5,
+  "kg_without_brackets": 1.44,
+  "eur_without_brackets": 17.2,
   "brackets_eur": 53.4,
   "note": "EUR 12/kg (assumption, not a quote) for tube, plate, angle and bar alike; brackets: the v2.7 stock (EUR 22.9 + 30.5); machining not included",
   "eur": 71.0
+ },
+ "laser": {
+  "tls2v3_rx_tube": {
+   "t_mm": 2.0,
+   "cut_mm": 938,
+   "contours": 10,
+   "bends": 0,
+   "taps": 0,
+   "sinks": 0
+  },
+  "tls2v3_rx_plate": {
+   "t_mm": 5.0,
+   "cut_mm": 613,
+   "contours": 15,
+   "bends": 0,
+   "taps": 14,
+   "sinks": 0
+  },
+  "tls2v3_rx_plate_top": {
+   "t_mm": 2.0,
+   "cut_mm": 688,
+   "contours": 11,
+   "bends": 0,
+   "taps": 0,
+   "sinks": 0
+  },
+  "tls2v3_stop_carrier": {
+   "t_mm": 4.0,
+   "cut_mm": 288,
+   "contours": 6,
+   "bends": 1,
+   "taps": 2,
+   "sinks": 0
+  },
+  "tls2v3_sensor_carrier": {
+   "t_mm": 4.0,
+   "cut_mm": 325,
+   "contours": 7,
+   "bends": 1,
+   "taps": 4,
+   "sinks": 0
+  },
+  "tls2v3_rx_cap_front": {
+   "t_mm": 4.0,
+   "cut_mm": 351,
+   "contours": 5,
+   "bends": 0,
+   "taps": 4,
+   "sinks": 0
+  },
+  "tls2v3_rx_cap_rear": {
+   "t_mm": 4.0,
+   "cut_mm": 363,
+   "contours": 5,
+   "bends": 0,
+   "taps": 0,
+   "sinks": 4
+  },
+  "tls2v3_tx_tube": {
+   "t_mm": 2.0,
+   "cut_mm": 926,
+   "contours": 10,
+   "bends": 0,
+   "taps": 0,
+   "sinks": 0
+  },
+  "tls2v3_tx_plate": {
+   "t_mm": 5.0,
+   "cut_mm": 492,
+   "contours": 11,
+   "bends": 0,
+   "taps": 10,
+   "sinks": 0
+  },
+  "tls2v3_tx_plate_top": {
+   "t_mm": 2.0,
+   "cut_mm": 547,
+   "contours": 7,
+   "bends": 0,
+   "taps": 0,
+   "sinks": 0
+  },
+  "tls2v3_slit_carrier": {
+   "t_mm": 4.0,
+   "cut_mm": 401,
+   "contours": 6,
+   "bends": 1,
+   "taps": 2,
+   "sinks": 0
+  },
+  "tls2v3_tx_cap_front": {
+   "t_mm": 4.0,
+   "cut_mm": 351,
+   "contours": 5,
+   "bends": 0,
+   "taps": 4,
+   "sinks": 0
+  },
+  "tls2v3_tx_cap_rear": {
+   "t_mm": 4.0,
+   "cut_mm": 363,
+   "contours": 5,
+   "bends": 0,
+   "taps": 0,
+   "sinks": 4
+  }
  },
  "pour_rx": {
   "0": {

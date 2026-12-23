@@ -18,6 +18,6 @@ electronics,Die-cast box 1550Z106,1,7.42,read,"Buerklin at 100"
 electronics,"Cable glands, 3 x M16 and 3 x M12",6,1.30,assumed,
 cables,"CF240.PUR.01.14, 0.6 m to the head and 3 m in the chain",3.6,8.58,read,"RS, 50 m reel at EUR 428.90, 2026-12-23"
 cables,"LED cable 0.8 m, USB cable for the chain 3 m, plugs",1,14.00,assumed,
-metal parts,Aluminium stock of both modules,1.46,12.00,assumed,"kg from cad/reports/tls2v3.json"
-metal parts,"Screws, tie rods, gaskets, adhesives",1,9.00,assumed,"64 screws, rods, nuts and washers"
+metal parts,Aluminium stock of both modules,1.44,12.00,assumed,"kg from cad/reports/tls2v3.json"
+metal parts,"Screws, tie rods, gaskets, adhesives",1,9.00,assumed,"64 screws, rods, nuts, washers and 4 spacers"
 calibration,One plain gauge pin for the user,1,4.02,read,"parts list RD15"

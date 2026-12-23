@@ -41,47 +41,49 @@ Against v2.7 the first mode rises (the 80 mm tube is a short, closed box) but th
 
 ## Mass, stock and parts
 
-- aluminium 1860 g with the two saddle brackets, **1215 g** for the two modules
-- stock (EUR 12/kg, assumed): **EUR 17.5** for the modules, EUR 71.0 with the v2.7 brackets (EUR 53.4); machining not priced
-- made parts: 17 (tls2v3_rx_tube, tls2v3_rx_plate, tls2v3_L2_bar, tls2v3_stop_carrier, tls2v3_sensor_carrier, tls2v3_mirror_mount_rx, tls2v3_rx_cap_front, tls2v3_rx_cap_rear, tls2v3_tx_tube, tls2v3_tx_plate, tls2v3_slit_carrier, tls2v3_mirror_mount_tx, tls2v3_tx_cap_front, tls2v3_tx_cap_rear, tls2v3_led_spacer, tls2v3_bracket_pos, tls2v3_bracket_neg)
-- hardware: 64 pieces: 8 x M3 A2 threaded rod, 8 x M3 thin nut, 2 x set_screw M3 x 3, 4 x socket_head_cap_screw M2.5 x 6, 6 x socket_head_cap_screw M3 x 10, 2 x socket_head_cap_screw M3 x 12, 2 x socket_head_cap_screw M3 x 5, 2 x socket_head_cap_screw M3 x 6, 12 x socket_head_cap_screw M3 x 8, 4 x socket_head_cap_screw M5 x 20, 4 x washer M5, 10 x washer_large_gost M3
+- aluminium 1856 g with the two saddle brackets, **1211 g** for the two modules
+- stock (EUR 12/kg, assumed): **EUR 17.2** for the modules, EUR 71.0 with the v2.7 brackets (EUR 53.4); machining not priced
+- made parts: 19 (tls2v3_rx_tube, tls2v3_rx_plate, tls2v3_rx_plate_top, tls2v3_L2_bar, tls2v3_stop_carrier, tls2v3_sensor_carrier, tls2v3_mirror_mount_rx, tls2v3_rx_cap_front, tls2v3_rx_cap_rear, tls2v3_tx_tube, tls2v3_tx_plate, tls2v3_tx_plate_top, tls2v3_slit_carrier, tls2v3_mirror_mount_tx, tls2v3_tx_cap_front, tls2v3_tx_cap_rear, tls2v3_led_spacer, tls2v3_bracket_pos, tls2v3_bracket_neg)
+- hardware: 64 pieces: 8 x M3 A2 threaded rod, 8 x M3 thin nut, 2 x set_screw M3 x 3, 4 x socket_head_cap_screw M2.5 x 8, 6 x socket_head_cap_screw M3 x 10, 2 x socket_head_cap_screw M3 x 12, 2 x socket_head_cap_screw M3 x 5, 10 x socket_head_cap_screw M3 x 6, 4 x socket_head_cap_screw M3 x 8, 4 x socket_head_cap_screw M5 x 20, 4 x washer M5, 10 x washer_large_gost M3
 
 | stock item | kg | EUR |
 |---|---|---|
 | rx tube 80x80x2 x 182 | 0.306 | 3.67 |
-| rx plate 7 x 76 x 182 | 0.261 | 3.13 |
+| rx plate, sheets 5 + 2 x 76 x 182 | 0.261 | 3.13 |
 | rx 2 caps 4 x 80 x 80 | 0.138 | 1.66 |
 | tx tube 80x80x2 x 137 | 0.23 | 2.77 |
-| tx plate 7 x 76 x 137 | 0.196 | 2.36 |
+| tx plate, sheets 5 + 2 x 76 x 137 | 0.196 | 2.36 |
 | tx 2 caps 4 x 80 x 80 | 0.138 | 1.66 |
-| angle 60x60x4, 28 + 41 mm | 0.086 | 1.04 |
+| sheet 4 mm, 3 carriers | 0.091 | 1.09 |
 | square tube 40x40x2, 7.5 mm | 0.006 | 0.07 |
 | angle 50x50x3, 2 x 25 mm | 0.039 | 0.47 |
-| angle 50x50x4, 28 mm | 0.029 | 0.35 |
 | flat bar 24 x 12 x 38 | 0.03 | 0.35 |
 
 ## Machinability (SolidCraft inspect.machinability, 3+2)
 
-Tube findings are the extruded inner corners (R 0.5, not machined; `no_matching_tool`) and the window slot (R3, Ø6 cutter through a 2 mm wall); plate and bar warnings are the Ø2 dogbones of the lens slots (L/D 1) and the thin web between a slot and the plate edge.
+Tube findings are the extruded inner corners (R 0.5, not machined; `no_matching_tool`) and the window slot (R3, Ø6 cutter through a 2 mm wall); bar warnings are the Ø2 dogbones of its lens slots, plate warnings the thin webs between the laser-cut slots and the edge.
 
 | part | findings |
 |---|---|
 | tls2v3_rx_tube | 12: {'small_internal_radius (warning)': 4, 'high_ld_ratio (warning)': 4, 'no_matching_tool (error)': 4} |
-| tls2v3_rx_plate | 19: {'small_internal_radius (warning)': 12, 'thin_wall (warning)': 7} |
+| tls2v3_rx_plate | 0: {} |
+| tls2v3_rx_plate_top | 9: {'sharp_internal_corner (error)': 8, 'thin_wall (warning)': 1} |
 | tls2v3_L2_bar | 12: {'small_internal_radius (warning)': 12} |
 | tls2v3_stop_carrier | 0: {} |
-| tls2v3_sensor_carrier | 4: {'thin_wall (warning)': 4} |
+| tls2v3_sensor_carrier | 0: {} |
 | tls2v3_mirror_mount_rx | 0: {} |
 | tls2v3_tx_tube | 12: {'small_internal_radius (warning)': 4, 'high_ld_ratio (warning)': 4, 'no_matching_tool (error)': 4} |
-| tls2v3_tx_plate | 10: {'small_internal_radius (warning)': 4, 'thin_wall (warning)': 6} |
+| tls2v3_tx_plate | 0: {} |
+| tls2v3_tx_plate_top | 6: {'sharp_internal_corner (error)': 4, 'thin_wall (warning)': 2} |
 | tls2v3_slit_carrier | 0: {} |
 | tls2v3_mirror_mount_tx | 0: {} |
 
 ## Gaps
 
 - the 26 x 50 mm sensor board (`docs/electronics/sensor-board.md`) is designed but not built; the socket height is assumed until the strips are bought
+- a bent leg may lean by 0.5 deg (ISO 2768-1 class m for a leg over 10 to 50 mm, unverified; ask the shop for the same on the 60 mm legs): the ends of the 29 mm pixel line then sit 0.13 mm nearer and farther than its middle (calculated), far less than the 6 mm that cost a quarter wave of focus at this aperture (0.5 x wavelength / NA^2, calculated)
 - lens strips cut to 66 mm: a cutting step at the supplier, price not quoted
 - bonded window and lenses: adhesive not chosen; bonding fixtures not designed
 - brackets are the v2.7 ModuLathe ones; the lathe thread's saddle apron needs its own post
-- M5 bracket bolts engage 4.5 mm in the 7 mm plate (0.9 d, below the usual 1.5 d for aluminium; assumed enough for the static load of a 0.6 kg module)
+- M5 bracket bolts engage 4.5 mm in the 5 mm base sheet (0.9 d, below the usual 1.5 d for aluminium; assumed enough for the static load of a 0.6 kg module)
 - diameter error per g along X is 30 x v2.7's (see Checks): stiffen the mirror mount if vibration tests show it
