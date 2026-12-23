@@ -19,7 +19,7 @@ Using it twice, or using one small lens instead of two, does not hold up.**
 | 1 L1 = 2 × double-convex f200 | 1.04 / 1.53 | −5.0 … 52.0 | 79 % | 0.04 | 305.2 | less accurate, 26 mm longer arm |
 | **2 L1 = double-convex f200 + plano f150** | **0.84 / 1.35** | **−6.25 … 53.25** | **97 %** | **0.05** | **273.6** | **holds up** |
 | 3a L2 = one plano-convex f50 | – | – | – | 2.1 | – | no usable focus |
-| 3b L2 = one double-convex f50 | 8.9 / 14.7 | −3.25 … 50.25 | 21 % | 0.66 | 269.1 | blurred |
+| 3b L2 = one double-convex f50 | 9.0 / 14.7 | −3.25 … 50.25 | 21 % | 0.66 | 269.1 | blurred |
 | 3c L2 = 2 × double-convex f80 | 0.84 / 1.41 | −6.0 … 53.0 | 96 % | 0.15 | 272.5 | holds up, just |
 | 1 + 3c | 1.03 / 1.55 | −5.5 … 52.5 | 85 % | 0.11 | 304.2 | less accurate |
 | 2 + 3c (L1 gap 20) | 1.00 / 1.58 | −6.5 … 53.5 | 100 % | 0.11 | 275.9 | less accurate |
