@@ -137,6 +137,7 @@ This uses no receiver optics, so it costs nothing that a failed result would was
 | `docs/bom/`, `stencil/` | BOM, stencil supplier limits and Gerber files |
 | `docs/electronics/design.md` | readout, LED strobe driver, sync, wiring, data rate |
 | `docs/electronics/sensor-board.md` | 26 × 50 mm TCD1304 board for the 80 × 80 receiver (KiCad files in `electronics/sensor_board/`) |
+| `docs/electronics/lathe-board.md` | 70 × 44 mm board in the lathe's cabinet: spindle, Z and 5 V for the scanner (KiCad files in `electronics/lathe_board/`) |
 | `docs/references/industrial.md` | HAIMER, Opticline, optoCONTROL 2700, LS-9000 from primary sources |
 | `cad/`, `docs/cad/` | SolidCraft sources, STEP, STL, renders, lathe integration drawing, lens mould |
 | `crates/`, `docs/runtime/` | Rust runtime and CLI `intuiscan` |
