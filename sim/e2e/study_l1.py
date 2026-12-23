@@ -16,7 +16,7 @@ import numpy as np
 
 from . import imaging as im
 from . import params as P
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import C, OUT, TAG, TEXT2, plt, save
 
 N_GLASS = {"K9": 1.5195, "PMMA": 1.4934, "epoxy": 1.55, "SLA resin": 1.52}
 
@@ -86,7 +86,7 @@ def sine_transfer(res, quick):
     ax[0].legend(fontsize=7)
     ax[1].semilogx(pers, np.array(L) * 100, "o-", ms=4, color=C[2])
     ax[1].set(title="light loss of the open beam", xlabel="ripple period p (mm)", ylabel="loss (%)")
-    save(fig, "l1_ripple_transfer.png")
+    save(fig, f"l1_ripple_transfer{TAG}.png")
     return pers, B
 
 
@@ -178,7 +178,7 @@ def technologies(res, quick, pers=None, B=None):
     ax.set(title="edge bias vs edge position for L1 technologies (one realisation each)",
            xlabel="edge position on the field (mm)", ylabel="bias − mean (µm)")
     ax.legend(fontsize=6, loc="upper right")
-    save(fig, "l1_technologies.png")
+    save(fig, f"l1_technologies{TAG}.png")
     res["technologies"] = out
     # requirement: max surface ripple amplitude per band so that the uncalibrated part
     # of the edge bias stays below 0.1 µm (one tenth of the 1.5 µm radius budget share)
@@ -207,7 +207,7 @@ def main(argv=None):
     pers, B = sine_transfer(res, a.quick)
     technologies(res, a.quick, pers, B)
     res["runtime_s"] = time.time() - t
-    (OUT / "l1.json").write_text(json.dumps(res, indent=1, default=float))
+    (OUT / f"l1{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
     print(json.dumps(res, indent=1, default=float)[:4000])
 
 

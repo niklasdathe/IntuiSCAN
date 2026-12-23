@@ -18,7 +18,7 @@ import numpy as np
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import C, OUT, TAG, TEXT2, plt, save
 from .sensor import conversion_gain_estimate
 
 TMP = Path("/tmp/e2e/sensor")
@@ -140,7 +140,7 @@ def main(argv=None):
                                              "rms_um": float(np.std(resid)),
                                              "positions_without_edge": int((~ok).sum())}
     res["prnu"] = pr
-    (OUT / "sensor.json").write_text(json.dumps(res, indent=1, default=float))
+    (OUT / f"sensor{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
     # ---------------------------------------------------------------- figure
     fig, ax = plt.subplots(1, 2, figsize=(10, 3.5))
     for i, (name, rows) in enumerate(curves.items()):
@@ -158,7 +158,7 @@ def main(argv=None):
     ax[1].set(title=f"PRNU {P.v(p, 'sensor.prnu_pct')} % rms: edge bias along the field",
               xlabel="edge position X (mm)", ylabel="bias after linear cal. (µm)")
     ax[1].legend(fontsize=7)
-    save(fig, "sensor_precision.png")
+    save(fig, f"sensor_precision{TAG}.png")
     print(json.dumps(res["budget"], indent=1, default=float))
 
 

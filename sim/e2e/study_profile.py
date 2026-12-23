@@ -18,7 +18,7 @@ from . import campaign as K
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import C, OUT, TAG, TEXT2, plt, save
 
 ROOT = Path("/tmp/e2e/profile")
 
@@ -105,8 +105,12 @@ def main(argv=None):
             d["dz"] = dz
             res["speed"][f"{vz} mm/s, {rpm:g} rpm"] = d
             print(f"  speed {vz} {rpm}: dz {dz} {d['stats']}", flush=True)
-    (OUT / "profile.json").write_text(json.dumps(res, indent=1, default=float))
-    # figures
+    (OUT / f"profile{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
+    figures(res, speeds, slot)
+    print(f"[profile] done ({time.time()-t0:.0f} s)")
+
+
+def figures(res, speeds, slot):
     fig, ax = plt.subplots(1, 4, figsize=(14, 3.4))
     for i, (name, d) in enumerate(res["parts"].items()):
         z, r, rt, fl = (np.array(d[k]) for k in ("z", "r", "r_true", "flags"))
@@ -114,13 +118,12 @@ def main(argv=None):
         ok = fl == 0
         ax[i].plot(z[ok], r[ok], "o", ms=2.5, color=C[0], label="profile-v1 r_mean (unflagged)")
         ax[i].plot(z[~ok], r[~ok], "x", ms=3, color=C[1], label="flagged")
-        ax[i].set(title=name, xlabel="z (mm)", ylabel="r (mm)")
-        st = d["stats"]
-        ax[i].text(0.02, 0.04, f"D err rms {st['D_err_rms_um']:.2f} µm (unflagged, ±0.25 mm from features excluded)",
-                   transform=ax[i].transAxes, fontsize=6, color=TEXT2)
+        ax[i].set(title=f"{name}\nD error {d['stats']['D_err_rms_um']:.2f} µm rms, 0.25 mm at edges left out",
+                  xlabel="z (mm)", ylabel="r (mm)")
+        ax[i].title.set_fontsize(8)
         if i == 0:
             ax[i].legend(fontsize=6)
-    save(fig, "profiles.png")
+    save(fig, f"profiles{TAG}.png")
     fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
     for j, rpm in enumerate((300.0, 600.0)):
         ks = [f"{v} mm/s, {rpm:g} rpm" for v in speeds]
@@ -135,8 +138,7 @@ def main(argv=None):
     ax[1].text(speeds[0], slot * 1.05e-3, "object Z slice", fontsize=6, color=TEXT2)
     ax[1].set(title="Z bin needed for ≥ ¾ rev per bin", xlabel="traverse v_z (mm/s)", ylabel="Δz (mm)")
     ax[1].legend(fontsize=7)
-    save(fig, "speed.png")
-    print(f"[profile] done ({time.time()-t0:.0f} s)")
+    save(fig, f"speed{TAG}.png")
 
 
 if __name__ == "__main__":

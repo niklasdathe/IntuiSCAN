@@ -84,9 +84,9 @@ def measure(build, machine, part, shot, path, rng, calib, method="fit", table=No
 # ---------------------------------------------------------------------------
 
 def _thick_table():
-    from .figstyle import OUT
+    from .figstyle import OUT, TAG
     try:
-        return json.loads((OUT / "thick_bias.json").read_text())
+        return json.loads((OUT / f"thick_bias{TAG}.json").read_text())
     except Exception:
         return None
 
@@ -118,10 +118,11 @@ def physics_bias(R, surface="polished", material="steel"):
 
 def standard_build(p, seed, **kw):
     """The baseline build used by the studies: real-ray-trace receiver with tolerances
-    (sim/optics, set 'cheap_k9'), thick-object and surface physics, PRNU 1 % rms
-    (kept for comparability with the published results; the runtime gap that made it
-    necessary, a fixed 5 % contamination threshold, is fixed: issue #3)."""
-    base = dict(optics_model="trace", thick_bias=physics_bias, sensor_kw=dict(prnu_rms=0.01))
+    (sim/optics, set 'cheap_k9'), thick-object and surface physics.  PRNU is the
+    value of the parameter set (3 % rms); TLS-1 keeps the 1 % of its published results, a
+    workaround for a fixed 5 % contamination threshold in the runtime (fixed: issue #3)."""
+    base = dict(optics_model="trace", thick_bias=physics_bias,
+                sensor_kw={} if "design" in p else dict(prnu_rms=0.01))
     sk = kw.pop("sensor_kw", None)
     if sk:
         base["sensor_kw"] = {**base["sensor_kw"], **sk}
