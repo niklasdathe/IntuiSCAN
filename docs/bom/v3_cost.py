@@ -25,7 +25,6 @@ LASER_GROUPS = (("tubes: ends, slot and holes on a tube laser", "_tube"), ("opti
 STEPS = (
     ("L1 rear lens: a read price for the plano-convex D75 f150", "up to 17", "EUR 25.21 is assumed; the double-convex f200 of the same size costs 7.82"),
     ("L2 from two double-convex D40 f80 lenses", "unknown", "just holds up with the old L1, not with the new one (docs/optics/cheap-lenses.md); no price read"),
-    ("One controller for line sensor and spindle signals, no USB hub", "8", "needs a converter test and new firmware"),
 )
 ORDER = ("glass", "sensor and light", "electronics", "cables", "metal parts", "machining", "calibration")
 

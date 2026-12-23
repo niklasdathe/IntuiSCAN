@@ -20,7 +20,7 @@ What the datasheet asks for (TI SNOSD82D), and how the board does it:
   or wire ends. Eleven vias join it to the ground copper around and under the chip.
 - **The thermal pad stays unsoldered** on a rigid board, because solder there strains the chip and shifts the reading.
   The footprint has no pad there.
-- **Pull-ups away from the sensor.** They sit at the Pico 2 (4.7 kΩ), not here.
+- **Pull-ups away from the sensor.** They sit on the carrier board (4.7 kΩ), not here.
 - **100 nF at the supply pin**, 2 mm away.
 
 Read once per second with 8 averages the chip draws about 16 µA (datasheet), so 0.05 mW at 3.3 V (calculated). It does not

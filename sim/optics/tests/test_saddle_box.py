@@ -16,7 +16,7 @@ def test_box_and_board_fit_the_makers_sizes():
     assert [hi[i] - lo[i] for i in (2, 1, 0)] == pytest.approx([115.4, 65.4, 30.4])
     assert S.BOARD[0] <= 107.07 and S.BOARD[1] <= 57.07
     g = S.layout()
-    front = g["board"][0] + S.BOARD[2] + S.PIN + 1.6 + 3.3           # Black Pill's USB socket is the highest part of a module
+    front = g["board"][0] + S.BOARD[2] + S.CB.MODULE_LIFT + S.CB.MODULE_T + S.CB.MODULE_TOP           # Black Pill's USB socket is the highest part of the module
     assert front <= g["top"] - S.LID_AIR
 
 

@@ -8,11 +8,12 @@ docs/figures/cad/saddle_box_*.png. Head frame of tls2v3.py; the box stands uprig
 faces away from the post. cable_lathe.py checks the same envelope inside the lathe.
 
 Sizes: Hammond 1550Z106 (outside 115.4 x 65.4 x 30.4, largest board 107.07 x 57.07, distributor and maker pages),
-WeAct Black Pill 52.81 x 20.78 (stm32-base.org), Raspberry Pi Pico 2 51 x 21. Marked "assumed": wall, inside depth,
-heights of the boards' parts, the plugs, corner bosses. The carrier board has no circuit drawing yet.
+Carrier board with its module, plugs and holes: electronics/carrier_board/design.py (issue #160). Marked "assumed": wall,
+inside depth, corner bosses.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sys
@@ -23,6 +24,10 @@ sys.path.insert(0, HERE)
 import sclib                                # noqa: E402
 import tls2v3 as V3                         # noqa: E402
 from sclib import Part, emit, mat           # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("carrier_board_design", os.path.join(HERE, "..", "..", "electronics", "carrier_board", "design.py"))
+CB = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(CB)
 
 LEN, WID, HGT = 115.4, 65.4, 30.4           # outside; along z, y, x on the lathe
 PCB_MAX = (107.07, 57.07)
@@ -40,9 +45,9 @@ GLANDS = [("rx", V3.GLAND_M16, 1, V3.BOX_RX_Z, V3.CABLE_RX[1], "sensor cable"),
           ("tx", V3.GLAND_M12, 1, V3.BOX_TX_Z, V3.CABLE_TX[1], "LED cable"),
           ("chain", V3.GLAND_M16, 1, V3.BOX_CHAIN_Z, CHAIN_D, "5 V, encoder and scale, to the cable chain"),
           ("usb", V3.GLAND_M12, 1, V3.BOX_USB_Z, USB_D, "USB, to the cable chain")]
-GAP = 5.0                                   # floor to board: the MOSFET lies under it
-BOARD = (105.0, 47.5, 1.6)                  # carrier board (z, y, x)
-PIN = 2.5                                   # plastic of the pin headers, both modules soldered on
+GAP = 5.0                                   # floor to board: pin ends of module and plugs stick out 3.2 mm
+BOARD = (CB.BOARD_W, CB.BOARD_H, CB.BOARD_T)       # carrier board (z, y, x)
+BOARD_C = (-0.95, -33.2)                    # its centre (y, z): between the corner bosses, plugs level with their glands
 LID_AIR = 1.0                               # least air to the lid
 BOSS = 11.0                                 # corner kept free for the lid screw's boss, from the outside: assumed (the maker's
 #                                             drawing has a 103.00 spacing, read as the lid screws: 6.2 from the end + 4 radius)
@@ -51,8 +56,7 @@ BOSS = 11.0                                 # corner kept free for the lid screw
 def layout():
     """Positions shared by the parts and the tests."""
     xi = X0 + FLOOR
-    yc, zc = Y1 - WID / 2, Z0 + LEN / 2
-    b0 = (xi + GAP, yc - BOARD[1] / 2, zc - BOARD[0] / 2)
+    b0 = (xi + GAP, BOARD_C[0] - BOARD[1] / 2, BOARD_C[1] - BOARD[0] / 2)
     return dict(floor=xi, top=X0 + HGT - LID, y=(Y1 - WID + WALL, Y1 - WALL), z=(Z0 + WALL, Z0 + LEN - WALL), board=b0)
 
 
@@ -77,34 +81,40 @@ def parts():
         P.cyl([AX, y + s * 0.01, z], [0, -s, 0], G["d"], G["thread"])
         P.thru([AX, y + s * G["length"], z], [0, -s, 0], d + 0.2, G["length"] + 10)
         out.append(P)
-    box("carrier", (xb, yb, zb), (xt, yb + BOARD[1], zb + BOARD[0]), "#2f6b46", "carrier board, 2 layers (not designed yet)")
-    for i, (dy, dz) in enumerate(((4, 58), (43.5, 58), (4, 101), (43.5, 101))):
+    yc, zc = BOARD_C
+    at = lambda u, v: (yc + v, zc - u)                         # board frame to the head frame
+    C = box("carrier", (xb, yb, zb), (xt, yb + BOARD[1], zb + BOARD[0]), "#2f6b46", "carrier board, 2 layers, electronics/carrier_board")
+    for i, (u, v) in enumerate(CB.HOLES):
+        y, z = at(u, v)
+        C.cyl([xb - 1, y, z], [1, 0, 0], 3.2, BOARD[2] + 2, op="cut")
         P = Part(f"box_standoff_{i}", kind="bought", color="#c0c4c8", material="M3 x 5 spacer, screw from the board side into the floor")
-        P.cyl([g["floor"], yb + dy, zb + dz], [1, 0, 0], 5.0, GAP)
+        P.cyl([g["floor"], y, z], [1, 0, 0], 5.0, GAP)
+        P.cyl([xt, y, z], [1, 0, 0], 5.5, 3.0)                  # head of the M3 screw, ISO 4762
         out.append(P)
-    # the two modules side by side at the lower end, solid part height on their fronts
-    y = yb + 1.0
-    for n, w, h, hh, col, m in (("blackpill", 20.78, 52.81, 3.3, "#1f2226", "WeAct Black Pill STM32F401CCU6: line sensor"),
-                                ("pico", 21.0, 51.0, 3.0, "#2f8a4a", "Raspberry Pi Pico 2: spindle, Z, temperature, LED pulse")):
-        P = box(n, (xt + PIN, y, zb + 1.0), (xt + PIN + 1.6, y + w, zb + 1.0 + h), col, m)
-        P.box([xt + PIN + 1.6, y + 4.0, zb + 3.0], [xt + PIN + 1.6 + hh, y + w - 4.0, zb + h - 6.0])
-        for yy in (y + 1.5, y + w - 1.5):
-            H = Part(f"box_{n}_pins_{int(yy > y + 5)}", kind="bought", color="#111111", material="2.54 mm pin header, soldered")
-            H.box([xt, yy - 1.2, zb + 2.0], [xt + PIN, yy + 1.2, zb + 2.0 + 48.3])
-            out.append(H)
-        y += w + 3.0
-    # connectors for the four cables, beside their glands
-    zc = zb + 55.5
-    for n, a, c, m in (("j_sensor", (33.0, 41.0), (0.0, 30.0), "14-way 2.0 mm plug: sensor cable"),
-                       ("j_led", (33.0, 41.0), (33.0, 42.0), "4-way 2.0 mm plug: LED cable"),
-                       ("j_chain", (6.5, 14.5), (6.0, 36.0), "14-way 2.0 mm plug: chain cable"),
-                       ("j_usb", (6.5, 14.5), (38.0, 47.0), "4-way 2.0 mm plug: USB")):
-        box(n, (xt, yb + a[0], zc + c[0]), (xt + 8.0, yb + a[1], zc + c[1]), "#e8e4d8", m + " (size assumed)")
-    box("usb_hub", (xt, yb + 17.0, zc + 12.0), (xt + 1.5, yb + 24.0, zc + 19.0), "#222222", "USB hub chip: one cable for both modules (type not chosen)")
-    box("driver", (xt, yb + 19.0, zc + 30.0), (xt + 2.0, yb + 29.0, zc + 36.0), "#222222", "LED driver: op-amp and 1 ohm sense resistor")
-    P = box("mosfet", (g["floor"], yb + 18.7, zc + 26.0), (g["floor"] + 4.5, yb + 28.7, zc + 41.0), "#33363a",
-            "LED driver MOSFET, TO-220, on the box floor with an insulating thermal pad")
-    P.name = "box_mosfet"
+
+    def on(n, u0, u1, v0, v1, lo, hi, col, m):
+        """Box on the board between u0..u1 and v0..v1, lo..hi above its face."""
+        (ya, za), (yb_, zb_) = at(u0, v0), at(u1, v1)
+        return box(n, (xt + lo, min(ya, yb_), min(za, zb_)), (xt + hi, max(ya, yb_), max(za, zb_)), col, m)
+    m, (u0, v0) = CB.MODULE, CB.MODULE_AT
+    ul, lift = u0 - m["first"], CB.MODULE_LIFT
+    on("blackpill", ul, ul + m["l"], v0 - m["w"] / 2, v0 + m["w"] / 2, lift, lift + CB.MODULE_T, "#1f2226",
+       "WeAct Black Pill STM32F401CCU6: line sensor, spindle, Z, temperature, LED pulse, USB")
+    t = lift + CB.MODULE_T
+    on("blackpill_usb", ul - 1.2, ul + 6.2, v0 - 4.5, v0 + 4.5, t, t + CB.MODULE_TOP, "#c0c4c8", "its USB-C socket, not used in the box")
+    on("blackpill_chip", u0 + 21, u0 + 28, v0 - 3.5, v0 + 3.5, t, t + 0.6, "#333333", "STM32F401CCU6")
+    for s_, n in ((1, "a"), (-1, "b")):
+        r = v0 + s_ * m["rows"] / 2
+        on(f"blackpill_pins_{n}", u0 - 1.27, u0 + 19 * 2.54 + 1.27, r - 1.2, r + 1.2, 0.0, lift, "#111111", "2.54 mm pin header, soldered")
+    for ref, n, w in (("J1", "j_sensor", "sensor cable"), ("J2", "j_led", "LED cable"), ("J3", "j_chain", "chain cable"), ("J4", "j_usb", "USB cable")):
+        u, k = CB.PLUGS[ref]
+        ln, dp = CB.PLUG_BODY(k)
+        on(n, u - 1.95, u - 1.95 + ln, CB.PLUG_V - 2.8, CB.PLUG_V - 2.8 + dp, 0.0, CB.PLUG_H, "#e8e4d8", f"JST PH, {k}-way, plugged: {w}")
+    for n, ref, sz, h, w in (("mosfet", "Q1", (6.6, 9.9), 2.4, "IRLR024N, LED current source, cooled by the board's copper"), ("driver", "U4", (6.0, 4.9), 1.75, "MCP6022, LED current source"),
+                             ("bulk", "C1", (6.6, 6.6), 5.8, "100 uF, supply"), ("inputs", "U2", (6.4, 5.0), 1.2, "74LVC14A, spindle and Z inputs"),
+                             ("clamp", "D2", (5.2, 2.6), 2.4, "SMAJ5.0A, supply clamp")):
+        u, v, _ = CB.PARTS[ref]["at"]
+        on(n, u - sz[0] / 2, u + sz[0] / 2, v - sz[1] / 2, v + sz[1] / 2, 0.0, h, "#222222", w)
     return out
 
 
@@ -112,7 +122,7 @@ def heat():
     """Calculated: losses inside the box and its rise over the air. h = 10 W/(m2 K), still air with radiation: assumed."""
     a, b, c = LEN / 1000, WID / 1000, HGT / 1000
     area = 2 * (a * b + a * c + b * c)
-    w = dict(led_driver=0.71, black_pill=0.3, pico=0.1, hub=0.1)          # driver: worst case, docs/electronics/design.md 5
+    w = dict(led_driver=round(CB.mosfet_watts() + CB.led_current() ** 2 * CB.R_SENSE, 2), black_pill=0.3)          # driver: LED at its lowest voltage; module: assumed
     return dict(watts=w, total_w=round(sum(w.values()), 2), area_m2=round(area, 4), rise_k=round(sum(w.values()) / (10.0 * area), 1))
 
 

@@ -8,6 +8,10 @@ cited), **calculated** (from sourced numbers, formula shown), **assumed**,
 
 (`wiring.svg` / `wiring.png`, drawn by `make_wiring.py`.)
 
+> **Changed on 2026-12-23 (issue #160):** on the lathe one STM32F401 does the work of both controllers, on our own board in the
+> electronics box: [carrier-board.md](carrier-board.md). The Pico 2 below is only the first bench proposal; sections 5 and 6 keep
+> its reasoning. Where they differ, carrier-board.md is right.
+
 ## 1. Decision: modules, two small MCUs, no custom PCB at first
 
 - **CCD readout: E. Rossel's open TCD1304 design** (FreeBSD licence for firmware and
@@ -124,7 +128,7 @@ host's start command; the Rossel firmware fork should add the same counter to ea
 
 ## 7. Temperature and heaters
 
-**One TMP117** on I²C address 0x48, read by the Pico once per second between two frames and sent as `temp_head_C`
+**One TMP117** on I²C address 0x48, read by the controller once per second between two frames and sent as `temp_head_C`
 (`docs/formats/aux-stream-v1.md`). TLS-1 planned three. In TLS-2 the chuck and flange datum corrects slow drift
 (`docs/optics/compact.md` section 5), so one sensor for the thermal term is enough (issue #140).
 ±0.1 °C from −20 to 50 °C, 1.7 to 5.5 V (sourced: TI SNOSD82D).
@@ -132,15 +136,15 @@ host's start command; the Rossel firmware fork should add the same counter to ea
 - **Place:** our own 14 × 9 × 0.8 mm board (`temp-board.md`, issue #162), held with thermally conductive tape on the side
   of the optics plate and the L2 bar of the receiver. It reads the metal that holds L2 and the CCD, not the air.
 - **Wires:** 3.3 V, GND, SDA and SCL are cores 9 to 12 of the receiver's 14-core cable (`sensor-board.md`).
-- **Bus check (calculated):** 100 kHz, about 0.55 m from Pico to sensor. With 150 pF/m and 20 pF of pins (assumed) the
-  bus holds about 100 pF, limit 400 pF. With 4.7 kΩ at the Pico and none on the board the edges rise in
+- **Bus check (calculated):** 100 kHz, about 0.55 m from controller to sensor. With 150 pF/m and 20 pF of pins (assumed) the
+  bus holds about 100 pF, limit 400 pF. With 4.7 kΩ on the carrier board and none on the board the edges rise in
   0.8473 · R · C = 0.41 µs, limit 1 µs (NXP UM10204, standard mode, **unverified** against the text).
 - **Second sensor:** `temp_lens_C` stays `NaN`. If the thermal test on the bench shows a gradient along the plate, a
   second board is needed with ADD0 on 3.3 V (address 0x49), wired in parallel.
 
 Optional heaters (TLS-1 idea, not in the v3 head): 12 V polyimide film per lens cell, MOSFET-switched by Pico PWM.
 
-Both modules, the LED driver and all plugs sit in a die-cast box on the scanner post: `saddle-box.md` (issue #128).
+The controller, the LED driver and all plugs sit in a die-cast box on the scanner post: `saddle-box.md` (issue #128).
 
 ## 8. Power budget (sourced / calculated / assumed)
 
