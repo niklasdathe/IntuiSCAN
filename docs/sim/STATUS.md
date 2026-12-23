@@ -16,6 +16,9 @@ Report: docs/sim/report.md.  Regenerate: `python3 -m sim.e2e.run_all --quick`.
 | 9 | Speed + Z profiles | done | out/profile.json, profiles.png, speed.png |
 | 10 | report + run_all | done | docs/sim/report.md, run_all.py |
 
-Next (not done): `run_all --full` (30 builds; Mie at D 10-100 mm; finer phase sweep);
-re-run after the runtime fixes listed in report §12 (contamination flag, field-end
-rejection, thermal compensation) with PRNU 3 %.
+| 11 | Whole campaign on TLS-2e (#147), 30 builds, PRNU 3 %, parameters 1.1.0 | done | report head and §9.1, out/*_tls2.json, *_tls2.png |
+| 12 | Transfer loss, lag, odd/even of the sensor (#141) | done | report §5.1, out/transfer.json, sensor_transfer.png |
+| 13 | Chuck band and flange through the runtime (#143) | done | report §8.1, out/reference_tls2.json, reference_band_tls2.png |
+
+Next (not done): `run_all --full` for the finer phase sweep; L1 ripple study on TLS-2e
+(`study_l1`); stray light with the 3.10 × 1.60 mm slit (`study_stray`).

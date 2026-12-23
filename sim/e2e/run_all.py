@@ -4,6 +4,9 @@ sim/e2e/out) in dependency order.
     python3 -m sim.e2e.run_all --quick     # ~1.5 h on 4 cores (5 Monte Carlo builds)
     python3 -m sim.e2e.run_all --full      # many hours (30 builds, finer sweeps)
 
+Results of the adopted design are named *_tls2; run with the TLS-1 parameter file to get the
+TLS-1 record (figstyle.TAG).
+
 Needs the Rust CLI (`cargo build --release` at the repo root) or builds the fallback
 bridge sim/e2e/rust_bridge; scratch captures go to /tmp/e2e.
 """
@@ -14,7 +17,8 @@ import importlib
 import time
 
 STEPS = ["study_imaging", "study_l1", "study_sensor", "study_calib", "study_datum",
-         "study_profile", "study_mc"]
+         "study_profile", "study_transfer", "study_reference", "study_mc",
+         "study_summary"]
 
 
 def main(argv=None):

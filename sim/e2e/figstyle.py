@@ -12,7 +12,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from .params import REPO  # noqa: E402
+from .params import PARAMS_PATH, REPO  # noqa: E402
 
 C = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]
 TEXT = "#191919"
@@ -20,6 +20,8 @@ TEXT2 = "#666666"
 GRID = "#e6e6e6"
 FIG = REPO / "docs" / "figures" / "sim"
 OUT = REPO / "sim" / "e2e" / "out"
+# results of a design other than TLS-1 get its name, so the TLS-1 record stays (issue #147)
+TAG = "" if PARAMS_PATH.stem == "tls1" else f"_{PARAMS_PATH.stem}"
 
 plt.rcParams.update({
     "figure.dpi": 110, "savefig.dpi": 110, "font.size": 9, "axes.titlesize": 10,

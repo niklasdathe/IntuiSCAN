@@ -19,7 +19,7 @@ from . import campaign as K
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import C, OUT, TAG, TEXT2, plt, save
 
 ROOT = Path("/tmp/e2e/datum")
 
@@ -149,7 +149,7 @@ def main(argv=None):
     res = {"backend": PL._backend()}
     kinematic(p, res)
     rod_mapping(p, res, a.quick)
-    (OUT / "datum.json").write_text(json.dumps(res, indent=1, default=float))
+    (OUT / f"datum{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
     fig, ax = plt.subplots(1, 3, figsize=(12.5, 3.6))
     t = np.array(res["time"]["t_s"]) / 60
     for i, (k, v) in enumerate(res["time"]["strategies"].items()):
@@ -175,7 +175,7 @@ def main(argv=None):
     ax[2].text(60, res["slice_um"] * 1.1, f"object Z slice {res['slice_um']:.0f} µm", fontsize=6, color=TEXT2)
     ax[2].set(title="half-revolution pairing: Z mismatch v_z·T_rev/2", xlabel="spindle speed (r/min)", ylabel="Δz (µm)")
     ax[2].legend(fontsize=6)
-    save(fig, "datum.png")
+    save(fig, f"datum{TAG}.png")
     print(json.dumps({k: res[k] for k in ("thermal", "shape", "slice_um")}, indent=1, default=float))
     print("rod map rms", res["rod"]["map_error_rms_um"])
 

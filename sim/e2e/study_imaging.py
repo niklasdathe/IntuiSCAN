@@ -12,7 +12,7 @@ import numpy as np
 from . import imaging as im
 from . import params as P
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import TAG, C, OUT, TEXT2, plt, save
 
 _P = P.load()
 SIG = round(P.sigma_ill(_P), 4)
@@ -72,7 +72,7 @@ def validation(res):
     ax[2].set(title="(c) partially coherent → incoherent", xlabel="x (mm)")
     ax[2].legend(fontsize=7)
     res["incoherent_max_abs_err_vs_sigma"] = inc
-    save(fig, "imaging_validation.png")
+    save(fig, f"imaging_validation{TAG}.png")
 
 
 def esf_and_convergence(res, quick):
@@ -127,7 +127,7 @@ def esf_and_convergence(res, quick):
     res["convergence_lam"] = lamc
     res["convergence_dx"] = dxc
     res["convergence_window"] = winc
-    save(fig, "imaging_esf_convergence.png")
+    save(fig, f"imaging_esf_convergence{TAG}.png")
 
 
 def defocus_and_na(res):
@@ -149,13 +149,13 @@ def defocus_and_na(res):
     ax[0].legend(fontsize=7)
     ax[1].set(title=f"ESF vs NA (σ = {SIG})", xlabel="x − x_edge (µm)", ylabel="I / I_bright")
     ax[1].legend(fontsize=7)
-    save(fig, "imaging_defocus_na.png")
+    save(fig, f"imaging_defocus_na{TAG}.png")
 
 
 def thick_object(res, quick, jobs=4):
     """Mie (exact) vs Kirchhoff thin strip: bias of the 50 % edge vs diameter, up to the
     100 mm master (issue #16)."""
-    NA = 0.003
+    NA = P.v(_P, "receiver.NA_object")
     Ds = [0.1, 0.3, 1.0, 3.0, 10.0, 20.0, 30.0, 60.0, 100.0]
     if not quick:
         Ds = sorted(Ds + [0.2, 0.5, 2.0, 6.0, 45.0, 80.0])
@@ -176,8 +176,8 @@ def thick_object(res, quick, jobs=4):
     ax[1].semilogx(Ds, out["kirchhoff_e50_minus_R_um"], "o-", color=C[0])
     ax[1].set(title="thin strip: 50 % level minus geometric edge\n(proximity of the opposite edge)",
               xlabel="diameter (mm)", ylabel="offset (µm)")
-    save(fig, "imaging_thick_object.png")
-    (OUT / "thick_bias.json").write_text(json.dumps({"D_mm": Ds, **{k: out[k] for k in
+    save(fig, f"imaging_thick_object{TAG}.png")
+    (OUT / f"thick_bias{TAG}.json").write_text(json.dumps({"D_mm": Ds, **{k: out[k] for k in
                                                      ("steel unpolarised", "Al unpolarised",
                                                       "kirchhoff_e50_minus_R_um")}}, indent=1))
 
@@ -260,7 +260,7 @@ def feed_marks(res, quick):
     ax.set(title="turned surface at the silhouette (2-D partially coherent)",
            xlabel="Ra (µm), nose radius 0.4 mm", ylabel="depth below peak envelope (µm, radius)")
     ax.legend(fontsize=7)
-    save(fig, "imaging_feed_marks.png")
+    save(fig, f"imaging_feed_marks{TAG}.png")
 
 
 def windows_contamination(res, quick):
@@ -311,7 +311,7 @@ def windows_contamination(res, quick):
     ax[1].set(title="coolant film on window (dotted: d·(n−1)·h′)", xlabel="bump position − edge (mm)",
               ylabel="edge bias (µm)")
     ax[1].legend(fontsize=6)
-    save(fig, "imaging_window_contamination.png")
+    save(fig, f"imaging_window_contamination{TAG}.png")
     # window tilt (static shift) and stray light with a naive fixed threshold
     out["window_tilt_shift_um_3mm_1mrad"] = float(im.window_tilt_shift_mm(3.0, 1e-3) * 1e3)
     slope = np.gradient(I0 / b, x)[np.argmin(np.abs(x - e0))]
@@ -335,7 +335,7 @@ def main(argv=None):
         else:
             fn(res, a.quick)
     res["runtime_s"] = time.time() - t
-    (OUT / "imaging.json").write_text(json.dumps(res, indent=1, default=float))
+    (OUT / f"imaging{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
     print(json.dumps(res, indent=1, default=float)[:3000])
 
 

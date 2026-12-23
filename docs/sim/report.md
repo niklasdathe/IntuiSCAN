@@ -1,13 +1,50 @@
-# TLS-1 end-to-end simulation — report (v0.1, 2026-12-20)
+# End-to-end simulation: report
 
 **Every number in this report is a PREDICTION of a simulation** unless it is marked
 *sourced* (datasheet / supplier) or *assumed*. Nothing here has been measured on hardware.
-Parameter set: `params/tls1.yaml` version **0.2.0** (optics workstream: σ = 3.56 source,
-L1 at its front focal distance, 90 µm field mask, optical axis X = 23.5 mm).
 
-Regenerate everything: `python3 -m sim.e2e.run_all --quick` (≈ 1.5 h on 4 cores) or
-`--full`. Tests: `python3 -m pytest sim/e2e -q` (16 tests; `-m "not slow"` skips the one
-that renders a capture and runs the Rust estimator).
+## Results for the current design, TLS-2e (2026-12-23)
+
+`params/tls2.yaml` 1.1.0, 30 simulated builds, sensor response spread (PRNU) 3 %, the actual
+Rust runtime (issue #147).
+
+![What each error source costs](../figures/sim/error_terms_tls2.png)
+
+| Target | Prediction | Met? |
+|---|---|---|
+| Diameter within 3 µm | calibration 1.3 µm and centerline 1.35 µm (both p95), together about 1.9 µm (root sum of squares, an estimate) | **yes**, on a warm machine that reads the chuck band before every scan, on polished parts |
+| One frame repeats within 0.5 µm | Ø20, one edge: 0.39 µm median, 0.53 µm worst build | **27 of 30 builds**; the others need two frames averaged |
+| Ø0.1 to Ø100 | Ø0.5–100 within 0.6 µm on build 1; Ø0.1 wire −1.3 µm with the measured edge template, −4.5 µm without | yes, with the template (`tpl`) for thin wires |
+| 125 frames/s | 0.17–0.84 ms of light needed, 8 ms available | yes |
+| Profile in one pass | shoulder, grooves, 2° taper: 0.24–0.38 µm rms away from edges | yes |
+
+What breaks the 3 µm target:
+
+- **A machine that is not warm** (12.5 µm), or **no centerline reading for an hour** (6.5 µm).
+- **Turned surfaces** read 8.6 µm small at Ra 1.6 against a micrometer (`--surface-ra` gives the offset).
+- **Dirt on the window** after the flat was taken (4.1 µm for a 100 µm speck).
+
+Not in these numbers: wavy glass in windows and mirrors (§4.6, §4.7), and everything that only
+hardware can show (§12, tests T1–T7).
+
+| | Section | Figure, `docs/figures/sim/` |
+|---|---|---|
+| 30 builds | §9.1 | `mc_tls2.png` |
+| One build in detail: sizes, depth, temperature, surfaces | §7.1 | `calib_frozen_b1_tls2.png` |
+| Sensor and light, transfer loss | §5.1 | `sensor_precision_tls2.png`, `sensor_transfer.png` |
+| Centerline over time and along Z, chuck band | §8.1 | `datum_tls2.png`, `reference_band_tls2.png` |
+| Profiles and speed | §10.1 | `profiles_tls2.png`, `speed_tls2.png` |
+| Edge physics | §4.8 | `imaging_*_tls2.png` |
+
+**The rest of the report is the TLS-1 record** (`params/tls1.yaml` 0.2.0: σ = 3.56 source,
+L1 at its front focal distance, 90 µm field mask, optical axis X = 23.5 mm), except the
+sections that name TLS-2e. Its method and approximations hold for both.
+
+Regenerate: `python3 -m sim.e2e.run_all --quick` (about 1.5 h on 4 cores; results of TLS-2e
+are named `*_tls2`). For 30 builds: `python3 -m sim.e2e.study_mc --n 30 --jobs 4` (about 30 min,
+`--resume` continues). For TLS-1 set `INTUISCAN_PARAMS=params/tls1.yaml`.
+Tests: `python3 -m pytest sim/e2e -q` (`-m "not slow"` skips the one that renders a capture
+and runs the Rust estimator).
 
 ## 1. Method
 
@@ -72,7 +109,7 @@ part geometry + machine kinematics ──► physical-optics edge image ──�
 | Turned surface as a periodic cusp (nose radius 0.4 mm) | Real surfaces add side-flow burrs and random roughness; the edge depth below the envelope is ~2.7 Ra in the model (1.35 Ra before issue #93: the marks were upside down), keep ±30 %. |
 | Window specks as Gaussian shadows in the flat | Depth/width from the wave model (`imaging_window_contamination.png`); bias numbers from the wave model. |
 | Optics map paraxial in Z, no vignetting in the flat | Flat falloff 15 % at the field ends (random per build), stray-light veil 0.2 %. |
-| PRNU 1 % rms instead of 3 % in the end-to-end runs | **Workaround for a runtime gap** (§9): at 3 % the runtime's contamination flag rejects most calibration edges. Flat-field correction removes PRNU to 0.1 µm (§5), so the choice does not change accuracy once the flag is fixed. |
+| PRNU 1 % rms instead of 3 % in the end-to-end runs (TLS-1 only; TLS-2e uses 3 %) | **Workaround for a runtime gap** (§9): at 3 % the runtime's contamination flag rejects most calibration edges. Flat-field correction removes PRNU to 0.1 µm (§5), so the choice does not change accuracy once the flag is fixed. |
 | Machine models (straightness, drift, error motion) | assumed; ranges in params; the datum study (§8) varies them. |
 
 ## 3. Validations and convergence (analytic references)
@@ -230,6 +267,21 @@ three builds:
   cylinder, certificates are exact in the simulation and declared with 0.25 µm. Only a wavy
   window was simulated, not a wavy fold mirror.
 
+### 4.8 Edge physics of TLS-2e
+
+`imaging_*_tls2.png`, `out/imaging_tls2.json`. The wider source slit (σ = 4.6, issue #129)
+makes the light less coherent, which helps:
+
+| | TLS-1 (σ 3.56) | TLS-2e (σ 4.6) |
+|---|---|---|
+| 50 % point inside the bright side | 2.46 µm | 1.74 µm |
+| edge slope at 50 % | 11.5 /mm | 12.6 /mm |
+| steel cylinder against a thin screen, Ø1 / 10 / 100 | 0.78 / 1.23 / 1.01 µm | 0.74 / 1.00 / −0.21 µm |
+| 100 µm speck after the flat | 3.8 µm | 2.7 µm |
+
+The 300 source points converge to 0.05 µm at σ 4.6 (0.001 µm at 3.56). That error is the
+same for every edge, so calibration removes it.
+
 ## 5. Sensor and photon budget (task 3)
 
 `sensor_precision.png`, `sim/e2e/out/sensor.json`.
@@ -257,6 +309,33 @@ three builds:
 * Per-frame precision is full-well limited, not light limited: σ_X ≈ 0.2 µm at 120 k e⁻
   scales as 1/√(full well). D = 2·X doubles it (0.4 µm), so the 0.5 µm repeatability
   target is met only with a full well ≳ 100 k e⁻ (to be measured, photon-transfer test).
+
+### 5.1 TLS-2e: less light than assumed, and charge transfer (issues #146, #141)
+
+`sensor_precision_tls2.png`, `out/sensor_tls2.json`.
+
+- The lenses, mirrors and windows are uncoated. Counting every surface, 48 % of the light gets
+  through the optics (80 % was assumed) and 84 % through the windows. 75 % of full well now takes
+  **0.44 ms** nominal and 0.17–1.6 ms over the range of LED, sensor and assembly: **light margin
+  4.9×** at 125 frames/s.
+- One stationary edge, 40 frames: 1.8 / 1.1 / 0.57 / 0.31 / 0.15 µm at 4 / 9 / 17 / 34 / 51 % of full
+  well. A gain stage or a 16-bit converter still brings nothing at 50 % and above.
+- PRNU 3 %: 0.07 µm rms left with the flat, 0.35 µm without.
+
+**Transfer loss, shutter lag, odd/even** (`sensor_transfer.png`, `study_transfer.py`,
+`out/transfer.json`). Datasheet TCD1304DG rev. 1.5, p. 3 (*sourced*): 95 % total transfer
+efficiency (92 % worst), at most 10 mV lag at 100 µs, odd and even pixels at most 3 % apart.
+How the loss depends on the signal is not stated, so three assumptions were run.
+
+![Transfer loss](../figures/sim/sensor_transfer.png)
+
+- Lost charge moves an edge by up to 2.4 µm on D (3.9 µm at 92 %), growing almost linearly along the
+  line. The calibration takes it up: at most 0.24 µm is left.
+- If the light falls 25 % below the calibration level, up to 1.7 µm comes back under the worst assumption
+  (a fixed charge lost at each transfer), about 0.5 µm or less under the other two. **Keep the
+  light near its calibration level.** Below 70 % the runtime finds no edges at all (issue #152).
+- The runs of §7.1, §8.1, §9.1 and §10.1 contain the typical loss (5 %, proportional), the lag and
+  the odd/even difference.
 
 ## 6. L1 surface ripple: Fourier-filter study (task 2)
 
@@ -363,6 +442,24 @@ re-appear only where the ESF changes (wire, defocus, matte vs polished).
 Repeatability per frame: §9.
 
 
+### 7.1 The same test on TLS-2e
+
+`calib_frozen_b1_tls2.png`, `out/calib_b1_tls2.json`. Build 1, set A, degree 5, all ten pins
+kept (the Ø100 master too). D error in µm, one edge, `fit`:
+
+| Condition | TLS-1 | TLS-2e |
+|---|---|---|
+| Ø0.5–80 | ≤ 0.43 | ≤ 0.54 |
+| Ø90 / Ø100 | +10.4 / +62 (outside the field) | **−0.58 / +0.12** |
+| Ø0.1 wire, `fit` / `tpl` | −6.3 / +0.7 | −4.5 / −1.3 |
+| axis at Y −0.5 / +0.5 mm | +1.9 / −1.7 | +2.1 / −1.8 |
+| axis at Y −2 / +2 mm | +7.2 / −7.0 | +7.9 / −7.5 |
+| head +1 K / +3 K, one edge | −6.3 / −19.6 | −6.0 / −18.4 |
+| head +3 K, two edges | +0.01 | +0.21 |
+| aluminium / matte steel, Ø20 | +0.2 / −3.2 | −0.1 / −2.1 |
+| turned Ra 1.6, Ø20 | −8.7 | −8.6 |
+| 100 µm speck, in the flat / after it | +0.2 / +5.1 | −0.4 / +4.1 |
+
 ## 8. Datum analysis (task 8)
 
 `datum.png`, `sim/e2e/out/datum.json`. D = 2·(X_edge − X_c); 1 µm of X_c error is
@@ -431,6 +528,26 @@ micrometer (peak envelope) reads ≈ 5.2·Ra larger on D. On non-round parts the
 invisible). **Unreliable regions** (to be flagged, profile-v1): shoulders and groove
 flanks ±0.25 mm (§10), edges within 8 px of the field ends, outside the calibrated u
 range (D > 86 mm for calibration set A), contamination, bins with < ¾ revolution.
+
+### 8.1 TLS-2e: centerline from the chuck band
+
+`datum_tls2.png`, `out/datum_tls2.json`: the drift terms are the same as for TLS-1 (head
+−6.2 µm/K on D, 12.5 µm in two hours with a frozen centerline, 1.5 µm with a datum pin every
+15 min, up to 20 µm from an unmapped carriage; mapping with the rod leaves 0.07 µm rms on D).
+
+TLS-2e does not need the pin: it reads a band on the chuck rim before and after every scan
+(`docs/optics/reference-ring.md`, issue #143). A rendered run through the actual runtime
+(`study_reference.py`, `out/reference_tls2.json`): the head warms by 3 K in two hours, the
+headstock rises, and after 70 min the chuck is taken off and put back.
+
+![Chuck band](../figures/sim/reference_band_tls2.png)
+
+- With the band, the Ø40 rod is within **0.31–0.65 µm** for the whole two hours. With the centerline
+  frozen, the error grows to 15.4 µm.
+- The old band table on the moved chuck is refused (runout 43 µm off, limit 2 µm). The new table comes from
+  the flange, without a gauge pin, and the error does not jump.
+- Not in this scene: axis tilt and chuck growth. The kinematic study with both gives
+  1.35 µm p95 on a warm machine and 12.5 µm from a cold start.
 
 ## 9. Monte Carlo (task 7)
 
@@ -511,19 +628,23 @@ performance** (`tpl`, B, Ø20, median build): 0.47 µm single frame → 0.22 µm
 
 | Config | pass \|ΔD\| ≤ 3 µm | rms | p95 \|ΔD\| | build-to-build std (t = 0) | within-build drift rms (60 min) |
 |---|---|---|---|---|---|
-| A, fit | 48 % | 3.96 µm | 6.64 µm | 0.74 µm | 6.13 µm |
-| A, tpl | 48 % | 3.96 µm | 6.67 µm | 0.73 µm | 6.13 µm |
-| B (dense), fit | 45 % | 3.97 µm | 6.64 µm | 0.67 µm | 6.14 µm |
-| B (dense), tpl | 46 % | 3.97 µm | 6.61 µm | 0.67 µm | 6.13 µm |
-| **C = B + centre tempco, fit** | **100 %** | **0.14 µm** | **0.26 µm** | 0.13 µm | 0.17 µm |
-| C, tpl | 100 % | 0.09 µm | 0.19 µm | 0.08 µm | 0.11 µm |
+| A, fit | 49 % | 3.98 µm | 6.73 µm | 0.72 µm | 6.13 µm |
+| A, tpl | 49 % | 3.98 µm | 6.77 µm | 0.71 µm | 6.12 µm |
+| B (dense), fit | 49 % | 3.99 µm | 6.69 µm | 0.66 µm | 6.13 µm |
+| B (dense), tpl | 48 % | 3.99 µm | 6.65 µm | 0.65 µm | 6.13 µm |
+| **C = B + centre tempco, fit** | **100 %** | **0.15 µm** | **0.30 µm** | 0.14 µm | 0.17 µm |
+| C, tpl | 100 % | 0.10 µm | 0.19 µm | 0.08 µm | 0.10 µm |
 
 | Single-frame repeatability | median over builds | max | pass ≤ 0.5 µm |
 |---|---|---|---|
-| D = 2·X_top, Ø20, `fit` (A) | 0.40 µm | 0.53 µm | 28 of 30 builds |
-| D = 2·X_top, Ø20, `tpl` (A) | 0.39 µm | 0.51 µm | 29 of 30 |
-| D = X_top − X_bot, Ø4.5, `fit` (A) | 0.30 µm | 0.37 µm | 30 of 30 |
-| D = X_top − X_bot, Ø4.5, `tpl` (A) | 0.29 µm | 0.35 µm | 30 of 30 |
+| D = 2·X_top, Ø20, `fit` (A) | 0.39 µm | 0.53 µm | 27 of 30 builds |
+| D = 2·X_top, Ø20, `tpl` (A) | 0.37 µm | 0.51 µm | 28 of 30 |
+| D = X_top − X_bot, Ø4.5, `fit` (A) | 0.27 µm | 0.41 µm | 30 of 30 |
+| D = X_top − X_bot, Ø4.5, `tpl` (A) | 0.27 µm | 0.35 µm | 30 of 30 |
+
+Run again on 2026-12-23 with parameters 1.1.0 (wider slit, less light, PRNU 3 % instead of 1 %). Nothing
+changed that matters: C fit was 0.14 µm rms and 0.26 µm p95, 28 of 30 builds repeated within 0.5 µm.
+The longer exposure (0.17–0.84 ms) fits the frame easily.
 
 The conclusion of TLS-1 stands: without thermal compensation the head temperature moves the
 one-edge datum by about 6 µm on D in an hour and the target is missed; the measured centre
@@ -587,19 +708,26 @@ at 1 K/h ambient drift the head moves ≈ 0.03 K during the scan → 0.2 µm on 
 one-edge D (re-zero before the scan). For profiles that must resolve 0.3 mm grooves
 use 0.25 mm/s at Δz = 0.1 mm (400 s per 100 mm) or stop-and-rotate at the features.
 
+### 10.1 TLS-2e
+
+`profiles_tls2.png`, `speed_tls2.png`, `out/profile_tls2.json`; same parts and speeds.
+D error rms / max on unflagged bins: stepped shaft 0.38 / 0.54 µm, 0.3 mm groove
+0.24 / 0.48, 1 mm groove 0.25 / 0.43, 2° taper 0.33 / 0.55. The share of unflagged bins and
+the speed limits are as above, the error at every speed is 0.21–0.27 µm rms.
+
 ## 11. Targets
 
 | Target (spec §1) | Predicted | Evidence | Uncertainty of the prediction | Remaining physical test | Status |
 |---|---|---|---|---|---|
-| Absolute D error ≤ 3 µm, bench, polished steel, calibrated range | TLS-2e: 0.14 µm rms, p95 0.26 µm, 100 % of 540 readings **with** the centre tempco (C); **48 % pass, rms 4.0 µm without** thermal compensation over 1 h (TLS-1: 0.32, 0.67, 48 %) | §9.1, mc_tls2.json (30 builds); §9, mc.json (5 builds) | 30 builds: at least 90 % of builds pass (95 %); thermal model linear, ideal temperature sensor; L1 mid-spatial error not included (+0.6 µm rms radius per 5 nm rms, §6) | T1 thermal step test of the head; T3 L1 field scan | pass only with thermal compensation or re-zero every 15 min; **shortfall without** |
-| Static repeatability ≤ 0.5 µm (single frame, stationary) | TLS-2e, `fit`: one edge Ø20 0.40 µm median, 0.53 max (28/30 builds pass); two edges Ø4.5 0.30 µm (30/30). TLS-1: 0.50 / 0.66 (3/5), 0.31 (5/5) | §9.1, §9, §5 | depends on the unmeasured full well (54 k–210 k e⁻); vibration and async error motion assumed | T2 photon-transfer measurement of the TCD1304 (EMVA 1288); vibration on the real lathe | **marginal / shortfall** for low-full-well sensors; averaging 5 frames (40 ms) → 0.31 µm |
-| Diameter range 0.1–100 mm | 0.1 mm wire +0.7 µm (`tpl`), −6 µm (`fit`); 0.5–80 mm ≤ 0.43 µm (`fit`); 90 mm −8…+10 µm; 100 mm not calibratable on build 1 | §7 | field end is build-dependent | — | TLS-1: **shortfall above ≈ 86 mm** on builds whose field ends near X 50. **TLS-2e: pass**, Ø90–98 ≤ 0.8 µm (3 builds), Ø100 master kept on 30 of 30 builds (issue #5, `study_field_end.py`) |
-| Recover an unknown stock envelope in one Z traverse, no CAD | stepped shaft, 0.3 mm groove, 2° taper: 0.5–1.3 µm rms on unflagged bins, shoulders flagged, no unflagged bin > 3 µm | §10 | Z-incoherent silhouette approximation; straightness must be mapped (else up to 20 µm) | T4 traverse on a stepped master | pass on the bench model **if X_c(z) is mapped** |
+| Absolute D error ≤ 3 µm, bench, polished steel, calibrated range | TLS-2e: 0.15 µm rms, p95 0.30 µm, 100 % of 540 readings **with** the centre tempco (C); **49 % pass, rms 4.0 µm without** thermal compensation over 1 h (TLS-1: 0.32, 0.67, 48 %) | §9.1, mc_tls2.json (30 builds); §9, mc.json (5 builds) | 30 builds: at least 90 % of builds pass (95 %); thermal model linear, ideal temperature sensor; L1 mid-spatial error not included (+0.6 µm rms radius per 5 nm rms, §6) | T1 thermal step test of the head; T3 L1 field scan | TLS-2e: pass with the chuck band before every scan (§8.1), thermal compensation or a re-zero every 15 min; **shortfall without** |
+| Static repeatability ≤ 0.5 µm (single frame, stationary) | TLS-2e, `fit`: one edge Ø20 0.39 µm median, 0.53 max (27/30 builds pass); two edges Ø4.5 0.27 µm (30/30). TLS-1: 0.50 / 0.66 (3/5), 0.31 (5/5) | §9.1, §9, §5 | depends on the unmeasured full well (54 k–210 k e⁻); vibration and async error motion assumed | T2 photon-transfer measurement of the TCD1304 (EMVA 1288); vibration on the real lathe | **marginal / shortfall** for low-full-well sensors; averaging 5 frames (40 ms) → 0.31 µm |
+| Diameter range 0.1–100 mm | 0.1 mm wire +0.7 µm (`tpl`), −6 µm (`fit`); 0.5–80 mm ≤ 0.43 µm (`fit`); 90 mm −8…+10 µm; 100 mm not calibratable on build 1 | §7 | field end is build-dependent | — | TLS-1: **shortfall above ≈ 86 mm** on builds whose field ends near X 50. **TLS-2e: pass**, 0.1 mm wire −1.3 µm (`tpl`), Ø90–98 ≤ 0.8 µm (3 builds), Ø100 master kept on 30 of 30 builds (issue #5, `study_field_end.py`) |
+| Recover an unknown stock envelope in one Z traverse, no CAD | stepped shaft, 0.3 mm groove, 2° taper: TLS-2e 0.24–0.38 µm rms, TLS-1 0.5–1.3 µm rms on unflagged bins, shoulders flagged, no unflagged bin > 3 µm | §10 | Z-incoherent silhouette approximation; straightness must be mapped (else up to 20 µm) | T4 traverse on a stepped master | pass on the bench model **if X_c(z) is mapped** |
 | Unseen depths | ±0.5 mm: ±1.7–2.5 µm one-edge; ±2 mm: ±7 µm | §7 | telecentricity of the traced build | T5 depth sweep | head-to-axis Y must stay within ±0.4 mm of the calibration |
 | Unseen temperatures | −6.4 µm/K one edge; < 1 µm at +3 K two edges | §7, §8 | thermal model of the optics workstream | T1 | needs compensation |
 | Reflective vs matte, Al vs steel, turned | Al −0.4…+0.4 µm; matte −2.9 µm; turned Ra 0.4 / 0.8 / 1.6 −2.4 / −4.6 / −8.7 µm (mean line, not envelope) | §4.3–4.4, §7 | metal constants unverified; matte = thin screen assumed | T6 matte/turned/Al samples vs CMM | systematic offsets **beyond 3 µm for matte and turned surfaces**; defined as the optical silhouette (docs/formats/edges-v1.md), offset to a micrometer reported with `--surface-ra` |
 | Contamination, windows | speck in the flat ≤ 0.6 µm; speck after the flat 4–7 µm, not flagged; film: prism d(n−1)h′ (2.4 µm per 0.1 µm bump) | §4.5, §7 | | T7 dust test | **gap**: needs in-measurement contamination check; dry only |
-| Light at ~125 Hz | exposure 0.11–1.1 ms of 8 ms; ≥ 7× margin | §5 | transmissions assumed | T2 | pass |
+| Light at ~125 Hz | TLS-2e 0.17–1.6 ms of 8 ms, 4.9× margin (§5.1); TLS-1 0.11–1.1 ms, ≥ 7× | §5 | diffuser and mirror transmission assumed | T2 | pass |
 | 12-bit, 745 codes | no measurable loss at ≥ 50 % of full well | §5 | | T2 | pass (gain stage optional) |
 
 ## 12. Gaps and bugs found
@@ -683,7 +811,8 @@ samples against a CMM or micrometer; T7 dust on the window before and after the 
   (calibration sets, scoring), `pipeline.py` (Rust CLI / bridge), `study_*.py`,
   `run_all.py`, `rust_bridge/` (fallback driver over intuiscan-core), `ref_estimator.py`
   (Python cross-check only), `tests/`.
-- Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc,mc_tls2,stray,ptc,surface,field_end}.json`.
+- Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc,stray,ptc,surface,field_end,transfer}.json`,
+  TLS-2e: `*_tls2.json`.
 - Figures: `docs/figures/sim/*.png` (all labelled "simulation (prediction)").
 - Example captures (raw-v1, 448 kB): `sim/e2e/examples/build1/` — dark/flat (8 frames
   each), `pin20` and `wire0.1` (16 frames, 120 r/min, with `truth.json`) and the frozen

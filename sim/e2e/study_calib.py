@@ -19,7 +19,7 @@ from . import campaign as K
 from . import params as P
 from . import pipeline as PL
 from . import scenes as S
-from .figstyle import C, OUT, TEXT2, plt, save
+from .figstyle import C, OUT, TAG, TEXT2, plt, save
 
 ROOT = Path("/tmp/e2e/calib")
 METHODS = ("fit", "thr", "tpl")
@@ -128,7 +128,7 @@ def main(argv=None):
     # --- estimator: sub-pixel phase response
     ph, phr = phase_sweep(b, root / "t", rng, calp, 9 if a.quick else 17)
     out["phase_sweep"] = {"phase_px": ph.tolist(), **{k: v for k, v in phr.items()}}
-    (OUT / f"calib_b{a.seed}.json").write_text(json.dumps(out, indent=1, default=float))
+    (OUT / f"calib_b{a.seed}{TAG}.json").write_text(json.dumps(out, indent=1, default=float))
     # --- figure
     fig, ax = plt.subplots(1, 3, figsize=(12, 3.6))
     Ds = sorted(float(k) for k in sizes)
@@ -157,7 +157,7 @@ def main(argv=None):
     ax[2].set(title="sub-pixel phase response (stationary edge)", xlabel="edge phase (px)",
               ylabel="X error − mean (µm)")
     ax[2].legend(fontsize=7)
-    save(fig, f"calib_frozen_b{a.seed}.png")
+    save(fig, f"calib_frozen_b{a.seed}{TAG}.png")
     print(f"[calib] done ({time.time()-t0:.0f} s)")
 
 
