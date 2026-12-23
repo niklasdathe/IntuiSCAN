@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TLS-2 v3 head: both modules in one size of plain aluminium tube, 80 x 80 x 2 (issue #101).
 
-python3 cad/gen/tls2v3.py [--no-render] [--no-fe]
+python3 cad/gen/tls2v3.py [--no-render] [--no-fe] | --fe-only
 
 Writes cad/sc/tls2v3_head.sc, cad/step/tls2v3_head.step, cad/reports/tls2v3.json,
 docs/cad/tls2v3.md and docs/figures/cad/tls2v3_*.png.
@@ -63,12 +63,13 @@ ZP = ZF + PT                       # -7.5 plate top
 CROP = 66.0                        # L1 / collimator strip height along the field
 SLOT = ZA - CROP / 2               # -9.5 lens slot floor (= cropped lens bottom)
 ANG60, ANG50 = (60.0, 4.0), (50.0, 4.0)     # equal angles (leg, thickness), EN 755-9
+MIR_FOOT, MIR_PULL, MIR_PUSH = -17.5, -9.2, -14.5    # mirror mount foot behind the mirror: rear edge, pull and push screws
 MIR_ANGLE = (50.0, 3.0)   # mirror mounts: foot top at the mirror bottom (za - 28)
 CAP_T, GASKET_T = 4.0, 1.0
 YFULL = 60.0                       # optics plate full width up to here (bracket bolts at y 40/52), then the arm
 TUBE_RO, TUBE_RI = 1.0, 0.5        # tube corner radii (EN 755-9 allows up to ~1.5 x t; Lemu value unverified)
-SLOT_W, SLOT_H = 20.0, 62.0       # window slot (y, z): field z -6.75..53.75 (params/tls2.yaml), +0.5 each side
-WIN = (24.0, 66.0, 2.0)           # window (y, z, t): 2 mm bond lands all round the slot
+SLOT_W, SLOT_H = 20.0, 63.5       # window slot (y, z): the traced light is +-31.0 high here, 0.75 each side (issue #132)
+WIN = (24.0, 68.0, 2.0)           # window (y, z, t): 2 mm bond lands all round the slot
 RELIEF_D = 2.0                     # dogbone cutter for the lens slots
 NUT_CB_D, NUT_CB_H, NUT_M = 9.0, 2.0, 1.8   # rear-cap counterbore (fits a 5.5 mm nut driver, OD about 8) and thin-nut height
 ROD_D = 3.0                        # M3 A2 threaded rod
@@ -165,7 +166,7 @@ def tube_part(L, mod, s, kit):
     a, b, y0, y1 = ext(L, s)
     P = VPart(f"tls2v3_{mod}_tube", kind="machined", color="#aab3bf", opacity=1.0,
               material="aluminium tube 80 x 80 x 2, EN AW-6060 T66 (Lemu ARK5802)",
-              notes=f"sawn to {y1 - y0:.0f} mm, ends faced; window slot 60 x 20 milled through the "
+              notes=f"sawn to {y1 - y0:.0f} mm, ends faced; window slot 63.5 x 20 milled through the "
                     "side wall; floor holes drilled from below")
     pts_o, pts_i = rect(a, b, ZB, ZB + TUBE[1]), rect(a + TW, b - TW, ZF, ZT)
     dfm.rprism_y(P, pts_o, y0, y1, [TUBE_RO] * 4)
@@ -408,10 +409,11 @@ def angle(name, notes, leg, t, pts_leg_plane, z0, foot):
 
 
 def mirror_mount(L, mod, kit, plate):
-    """45 deg mirror on a 25 mm piece of 50 x 50 x 3 angle: mirror bonded to the leg, standing on
-    the foot (foot top = mirror bottom, za - 28 = -4.5); foot cut on a slant so it clears the lens
-    slots; two pull screws in 4.5 mm holes (rotation about z, +-2.9 deg) and one push set screw
-    between them (tip)."""
+    """45 deg mirror on a 25 mm piece of 50 x 50 x 3 angle: mirror bonded to the leg (mirror bottom at the foot
+    top, za - 28 = -4.5). The foot points away from the light, behind the mirror, so no screw head stands in the
+    beam (issue #132); its corners are sawn off at the plate edge. Two pull screws in 4.5 mm holes (rotation about
+    z, +-2.9 deg) and one push set screw behind them (tip)."""
+    from shapely.geometry import Polygon, box as sbox
     F, n, d = T.mirror_frame(L, mod)
     hm, lm, tm = L.mir
     leg, t = MIR_ANGLE
@@ -420,15 +422,13 @@ def mirror_mount(L, mod, kit, plate):
         return tuple(F + d * sv + n * tv)
     h = lm / 2
     legp = [q(h, -tm - t), q(-h, -tm - t), q(-h, -tm), q(h, -tm)]
-    if mod == "rx":
-        foot = [q(h, -tm - t), q(-h, -tm - t), q(-h, 4.0), q(h, 16.0)]
-    else:
-        foot = [q(h, -tm - t), q(-h, -tm - t), q(-h, 14.0), q(h, 0.0)]
-    P = angle(f"tls2v3_mirror_mount_{mod}", "50 x 50 x 3 angle, 25 wide: foot sawn on a slant; 2 x 4.5 holes, "
-              "1 x M3 tapped for the push set screw; mirror bonded to the leg", leg, t, legp, ZP, foot)
-    sg = 1.0 if mod == "rx" else -1.0      # the wide side of the slanted foot
-    pulls = [np.r_[q(-2.0 * sg, 3.5), ZP], np.r_[q(9.0 * sg, 3.5), ZP]]
-    push = np.r_[q(9.0 * sg, 10.0), ZP]
+    x0, y0, x1, y1 = Polygon(plate.vlog[0][0]).bounds
+    foot = Polygon([q(h, -tm), q(-h, -tm), q(-h, MIR_FOOT), q(h, MIR_FOOT)]).intersection(sbox(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1))
+    P = angle(f"tls2v3_mirror_mount_{mod}", "50 x 50 x 3 angle, 25 wide, foot behind the mirror with two corners sawn off; 2 x 4.5 holes, "
+              "1 x M3 tapped for the push set screw; mirror bonded to the leg", leg, t, legp, ZP, list(foot.exterior.coords)[:-1])
+    sg = 1.0 if mod == "rx" else -1.0
+    pulls = [np.r_[q(4.0 * sg, MIR_PULL), ZP], np.r_[q(-6.0 * sg, MIR_PULL), ZP]]
+    push = np.r_[q(-1.0 * sg, MIR_PUSH), ZP]
     for p in pulls:
         P.thru(p + [0, 0, -1], [0, 0, 1], 4.5, t + 2)
         plate.std_hole(p + [0, 0, 0.01], [0, 0, -1], thread="M3", depth=5.0)
@@ -543,7 +543,7 @@ def receiver(L):
     for el in L.L1:
         x0, x1 = T.box_x(el, L.pc)
         slots.append((x0 - 0.1, x1 + 0.1, -L.w75 / 2 - 0.2, L.w75 / 2 + 0.2))
-    screws = [(84.0, 15.0), (136.0, -12.0), (sf + 3.0, 70.0), (sf, 132.0)]
+    screws = [(84.0, 15.0), (119.0, -12.5), (sf + 3.0, 70.0), (sf, 132.0)]
     bolts = [(88.0, 40.0), (88.0, 52.0)]       # v2.7 flange x 78..128, y 34..58; the post sits under x 98..128
     PL = None
     parts = []
@@ -562,8 +562,9 @@ def receiver(L):
     dfm.dogbones(bar, [(sf, (T.box_x(e, L.pc)[0] + T.box_x(e, L.pc)[1]) / 2, zl2) for e in l2], RELIEF_D)
     for yy in (ya2 + 4.0, yb2 - 4.0):
         bar.thru([sf, yy, ZP - 1], [0, 0, 1], 3.4, 14.0)
+        bar.cyl([sf, yy, ZP + 12.01], [0, 0, -1], 6.5, 3.21, op="cut")       # heads sunk below the light
         PL.std_hole([sf, yy, ZP + 0.01], [0, 0, -1], thread="M3", depth=5.0)
-        kit.screw([sf, yy, ZP + 12.0], [0, 0, -1], "M3", 16)
+        kit.screw([sf, yy, ZP + 8.8], [0, 0, -1], "M3", 12)
     # stop carrier: 28 mm of 50 x 50 x 4 angle, foot forward (-y), slotted for X +-1.75
     leg, t = ANG50
     yl1 = ys - 0.06
@@ -731,7 +732,7 @@ def run(render=True, fe=True):
     sweep = sorted([float(z) for z in V(L.q["ring_scan_z_mm"])] + [zs] + [float(z) for z in range(0, int(V(L.q["sweep_z_max_mm"])) + 1, 40)])
     parts = head(L)
     opt = optics(L)
-    B = T.beams(L)
+    B = T.beams(L, K.TX_SHIFT)
     br = brackets(L, zb)
     LT = [x for x in t1.lathe(L, plate=V(L.q["ref_plate_mm"])) if x[0] != "lathe_chuck125"]
     W = lambda M: t1.world(M, zb)
@@ -748,10 +749,6 @@ def run(render=True, fe=True):
         cmds += emit(P, P.name)
         solids.append(P.name)
         made.append(P.name)
-    beam_names = []
-    for P in B:
-        cmds += emit(P, P.name, W(mat()))
-        beam_names.append(P.name)
     lat_rest, lat_sweep = [], []
     for n, P, g in LT:
         cmds += emit(P, n)
@@ -766,8 +763,7 @@ def run(render=True, fe=True):
                 nm = f"{n}_Z{zp:+.0f}"
                 cmds += emit(P, nm, t1.shift(zb - zp))
                 lat_sweep.append(nm)
-    q = [("beam_vs_head", {"command": "inspect.interference", "params": {"bodies": beam_names, "against": solids}}),
-         ("head_vs_lathe_rest", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_rest}}),
+    q = [("head_vs_lathe_rest", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_rest}}),
          ("head_vs_lathe_sweep", {"command": "inspect.interference", "params": {"bodies": solids, "against": lat_sweep}}),
          ("clearance_sweep", {"command": "inspect.clearance", "params": {"bodies": solids, "against": lat_sweep, "clearance": 15.0}}),
          ("measure", {"command": "inspect.measure", "params": {"bodies": solids}})]
@@ -789,6 +785,8 @@ def run(render=True, fe=True):
                                          "params": {"bodies": [P.name], "machine": "3plus2", "tool_diameters_mm": T.TOOLS}}))
     iqa = len(fit)
     fit += [c for _, c in qa]
+    # the light against everything in the head: parts, fasteners and cables (issue #132)
+    beam = fit[:iqa] + [c for P in B for c in emit(P, P.name, W(mat()))] + [{"command": "inspect.interference", "params": {}}]
     # one STL per body of each module for the pour test on the real solids (#85); the SolidCraft
     # fasteners are left out (their bodies are not named; heads sit under the tubes or inside)
     mods = {"rx": [], "tx": []}
@@ -806,18 +804,20 @@ def run(render=True, fe=True):
     os.makedirs(TMP, exist_ok=True)
     sc = os.path.join(CAD, "sc", "tls2v3_head.sc")
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(3) as ex:
         fa = ex.submit(sclib.run_script, fit, os.path.join(TMP, "tls2v3_fit.json"), save=sc, results=True)
         fb = ex.submit(sclib.run_script, cmds, os.path.join(TMP, "tls2v3.json"), results=True)
-        resa, res = fa.result(), fb.result()
-    for r_ in (resa, res):
+        fc = ex.submit(sclib.run_script, beam, os.path.join(TMP, "tls2v3_beam.json"), results=True)
+        resa, res, resb = fa.result(), fb.result(), fc.result()
+    for r_ in (resa, res, resb):
         if not isinstance(r_, list):
             raise SystemExit(json.dumps(r_)[:3000])
     if os.path.exists(sc + ".bak"):
         os.remove(sc + ".bak")
     R = {k: r for (k, _), r in zip(q, res[-len(q):])}
     R.update({k: r for (k, _), r in zip(qa, resa[iqa:iqa + len(qa)])})
-    if "interferences" not in R["solid_vs_solid"]:
+    R["beam_vs_head"] = resb[-1]
+    if "interferences" not in R["solid_vs_solid"] or "interferences" not in R["beam_vs_head"]:
         raise SystemExit("fit check: no overlap result was read, so nothing was checked")
     rep = report(L, R, parts, opt, br, made, zb, sweep)
     C = concept(parts)
@@ -837,7 +837,11 @@ def run(render=True, fe=True):
         with open(old) as f:
             prev = json.load(f)
         if "fe" in prev:
-            rep["fe"] = prev["fe"]
+            # flagged in the report when a receiver part changed since that run (issue #139)
+            rep["fe"] = {k: v for k, v in prev["fe"].items() if k != "carried_over"}
+            rx = lambda q: {n: v for n, v in q.get("volumes_cm3", {}).items() if module_of(n) == "rx"}
+            if prev["fe"].get("carried_over") or rx(prev) != rx(rep):
+                rep["fe"]["carried_over"] = True
     if fe:
         r, fields = K.fe(C, L)
         rep["fe"] = r
@@ -869,8 +873,11 @@ def report(L, R, parts, opt, br, made, zb, sweep):
     rep["fasteners"] = R["fasteners"].get("summary", R["fasteners"]) if isinstance(R["fasteners"], dict) else R["fasteners"]
     bv = R["beam_vs_head"].get("interferences", [])
     OPT = ("L1_", "L2_", "col_", "window", "mirror_rx", "mirror_tx", "stop_foil", "slit_foil", "sensor_board", "diffuser", "led")
-    rep["beam_contacts_unintended"] = [dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2)) for x in bv
-                                       if x["volume_mm3"] >= 0.5 and not any(k in x["b"] + x["a"] for k in OPT)]
+    rep["beam_contacts_unintended"] = [dict(a=lab(x, "a"), b=lab(x, "b"), volume_mm3=round(x["volume_mm3"], 2)) for x in bv
+                                       if x["volume_mm3"] >= 0.5 and (lab(x, "a").startswith("beam_") != lab(x, "b").startswith("beam_"))
+                                       and not any(k in lab(x, "b") + lab(x, "a") for k in OPT)]
+    if not any(lab(x, "a").startswith("beam_") or lab(x, "b").startswith("beam_") for x in bv):
+        raise SystemExit("beam check: the light does not even meet the lenses, so nothing was checked")
     rep["head_vs_lathe_rest"] = [dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2))
                                  for x in R["head_vs_lathe_rest"].get("interferences", []) if x["volume_mm3"] >= 1.0]
     rep["head_vs_lathe_sweep"] = [dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2))
@@ -1064,7 +1071,8 @@ def write_md(rep):
              "![exploded](../figures/cad/tls2v3_rx_exploded.png)", "![plate land scan](../figures/cad/tls2v3_lathe_plate.png)", "",
              "## Checks", "",
              f"- solid vs solid overlaps (head with SolidCraft fasteners): **{len(rep['solid_vs_solid'])}**",
-             f"- unintended beam contacts: **{len(rep['beam_contacts_unintended'])}**",
+             f"- traced light (`cad/gen/beamtrace.py`, full field, {T.BEAM_MARGIN:g} mm wider on each side) against parts, screws and cables: "
+             f"**{len(rep['beam_contacts_unintended'])}** contacts besides glass, foils and sensor",
              f"- head vs ModuLathe at rest: **{len(rep['head_vs_lathe_rest'])}**, over the Z sweep "
              f"{rep['sweep_beam_plane_Z']}: **{len(rep['head_vs_lathe_sweep'])}**",
              f"- pour test at 0/30/45/60 deg (prism log, h 1 mm; standing water, mm2): rx {[v['trap_area_mm2'] for v in rep['pour_rx'].values()]}, "
@@ -1103,6 +1111,9 @@ def write_md(rep):
                      f"**{fe['modes_hz'][0]} Hz**, edge error at 1 g X/Y/Z "
                      f"{fe['load']['x']['dX_max_um']}/{fe['load']['y']['dX_max_um']}/{fe['load']['z']['dX_max_um']} um; "
                      f"diameter error at 1 g X {lx['dD_max_um']} um (v2.7: 0.011, K1: 0.023)")
+        if fe.get("carried_over"):
+            lines.append("- **the stiffness numbers above are older than the model**: a receiver part changed since the last "
+                         "stiffness run. Rerun `python3 cad/gen/tls2v3.py --fe-only`")
         lines += ["", "![compare](../figures/cad/tls2v3_compare.png)", "",
                   "Against v2.7 the first mode rises (the 80 mm tube is a short, closed box) but the receiver reads a "
                   "larger edge error per g, and its diameter error per g along X grows from 0.011 to "
@@ -1138,7 +1149,24 @@ def write_md(rep):
         f.write("\n".join(lines))
 
 
+def fe_only():
+    """Rerun the stiffness step on the current model and put it into the last report (about 10 min, 8 GB)."""
+    L = layout()
+    r, fields = K.fe(concept(head(L)), L)
+    np.savez_compressed(os.path.join(TMP, "tls2v3_fe.npz"), **fields)
+    f = os.path.join(CAD, "reports", "tls2v3.json")
+    with open(f) as h:
+        rep = json.load(h)
+    rep["fe"] = r
+    with open(f, "w") as h:
+        json.dump(rep, h, indent=1)
+    write_md(rep)
+
+
 if __name__ == "__main__":
+    if "--fe-only" in sys.argv:
+        fe_only()
+        sys.exit()
     rep = run(render="--no-render" not in sys.argv, fe="--no-fe" not in sys.argv)
     write_md(rep)
     print(json.dumps({k: v for k, v in rep.items() if k not in ("machinability", "volumes_cm3")}, indent=1)[:4000])

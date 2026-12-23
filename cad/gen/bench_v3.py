@@ -135,6 +135,8 @@ def slide_in(L):
                 dd = float(np.min(np.hypot(x - rx, z - rz))) - V3.ROD_D / 2
                 if dd < rod[0]:
                     rod = (round(dd, 2), f[:-4])
+        if worst[1] is None or rod[1] is None:
+            raise SystemExit(f"slide-in check: no body found in {d}; run tls2v3.py first (not at the same time)")
         out[mod] = dict(least_gap_to_tube_mm=worst[0], at=worst[1], least_gap_to_rod_mm=rod[0], rod_at=rod[1],
                         ok=bool(worst[0] >= SLIDE_CLEAR and rod[0] >= SLIDE_CLEAR))
     return out
@@ -146,7 +148,7 @@ def run(render=True):
     L.zb_world = zb
     parts = V3.head(L)
     opt = V3.optics(L)
-    beams = T.beams(L)
+    beams = T.beams(L, V3.K.TX_SHIFT)
     holes = plate_holes(L)
     kit = T.Kit("bench")
     B, feet, H, pin = fixture(L, holes, kit)

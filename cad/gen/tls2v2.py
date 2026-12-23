@@ -912,80 +912,21 @@ def modules(L: Lay2):
 
 
 
-def beams(L: Lay2):
-    """Thin-sheet beam envelopes plus the chief ray (red) along the folded axis."""
-    za = L.za
-    out = []
+BEAM_MARGIN = 0.5             # added to the traced light on both sides: adjustment travel and part tolerances (assumed)
+
+
+def beams(L: Lay2, tx_shift=0.0):
+    """Traced light sheets of the full field (beamtrace.py, issue #132) plus the chief ray (red). Drawn +-1.25 in Z_m;
+    the traced rays of the strip-lens study use +-0.4. tx_shift: collimator and source moved out (v3 head)."""
+    import beamtrace
+    za, ft, fr = L.za, L.sf_tx, L.sf_rx
+    out = beamtrace.sheets(L, beamtrace.traced_rays(L, tx_shift=tx_shift), 1.25, "#38c172", 0.30, BEAM_MARGIN, tx_shift)
 
     def mk(n, col="#38c172", op=0.30):
         return Part("beam_" + n, kind="beam", color=col, opacity=op, material="beam envelope")
-
-    def cut_behind(P, side):
-        F, n, d = mirror_frame(L, side)
-        prism_z(P, strip(rect(-600, 600, -600, 600), F, n, d, -300, 0.0, 300), za - 100, za + 100, op="cut")
-
-    def slab(P, axis, half):
-        big = 900
-        if axis == "y":
-            P.box([-big, half, -big], [big, big, big], op="cut")
-            P.box([-big, -big, -big], [big, -half, big], op="cut")
-        else:
-            c = P._xc
-            P.box([c + half, -big, -big], [big, big, big], op="cut")
-            P.box([-big, -big, -big], [c - half, big, big], op="cut")
-    s_c = (L.COL[0][2] + L.COL[1][0]) / 2
-    t_c = s_c - L.s_src
-
-    dmax = 2 * L.ch - 1.0          # the channel (+-31.5) is the tx field stop; field needs +-30.25
-
-    def dtx(s):
-        return min(dmax, L.src_ap + (L.CA75 - L.src_ap) * (s - L.s_src) / t_c)
-    ft, fr = L.sf_tx, L.sf_rx
-    w = 1.25                      # drawn sheet +-1.25 in Z_m; traced rays use +-0.4 (strip-lenses study)
-    p = mk("tx_arm")
-    p.cone([ft, L.y_srcA, za], [0, -1, 0], L.src_ap, dtx(ft + 20), L.y_srcA + 20)
-    cut_behind(p, "tx")
-    p._xc = ft
-    slab(p, "x", w)
-    out.append(p)
-    p = mk("tx_line")
-    p.cone([ft - 20, 0, za], [1, 0, 0], dtx(ft - 20), dmax, s_c - (ft - 20))
-    cut_behind(p, "tx")
-    slab(p, "y", w)
-    out.append(p)
-    p = mk("object")
-    p.box([s_c, -w, za - dmax / 2], [L.L1[0][0], w, za + dmax / 2])
-    out.append(p)
-    fld = L.field[1] - L.field[0]
-    s1 = (L.L1[0][2] + L.L1[1][0]) / 2
-    d1, dst, st = fld + 1.0, L.j["stop_mm"] + 0.1, L.s["stop"]
-
-    def drx(s):
-        return d1 + (dst - d1) * (s - s1) / (st - s1)
-    p = mk("rx_line")
-    p.cone([L.L1[1][2], 0, za], [1, 0, 0], drx(L.L1[1][2]), drx(fr + 25), fr + 25 - L.L1[1][2])
-    cut_behind(p, "rx")
-    slab(p, "y", w)
-    out.append(p)
-    p = mk("rx_arm")
-    p.cone([fr, -25, za], [0, 1, 0], drx(fr - 25), dst, L.y_stop + 25)
-    cut_behind(p, "rx")
-    p._xc = fr
-    slab(p, "x", w)
-    out.append(p)
-    d2 = fld * abs(L.m) + 1.0
-    l2a, l2b = L.L2[0][0] - fr, L.L2[1][2] - fr
-    p = mk("rx_l2")
-    p.cone([fr, L.y_stop, za], [0, 1, 0], dst, d2, l2a - L.y_stop)
-    p._xc = fr
-    slab(p, "x", w)
-    out.append(p)
-    p = mk("rx_image")
-    p.box([fr - 1.0, l2b, za - d2 / 2], [fr + 1.0, L.y_pix - 1.0 - 0.01, za + d2 / 2])
-    out.append(p)
     # chief ray
     r = mk("chief", "#e02020", 1.0)
-    r.cyl([ft, L.y_srcA, za], [0, -1, 0], 0.8, L.y_srcA)
+    r.cyl([ft, L.y_srcA + tx_shift, za], [0, -1, 0], 0.8, L.y_srcA + tx_shift)
     r.cyl([ft, 0, za], [1, 0, 0], 0.8, fr - ft)
     r.cyl([fr, 0, za], [0, 1, 0], 0.8, L.y_pix - 1.0)
     out.append(r)

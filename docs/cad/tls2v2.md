@@ -30,7 +30,7 @@ SolidCraft `inspect.machinability` on each tray and cover (shop cutters Ø2, Ø3
 |---|---|---|---|---|---|
 | `tls2v2_rx_tray` | 71 | 53 | 29 | 75 | 36: high_ld_ratio (warning) 19, sharp_internal_corner (error) 3, small_internal_radius (warning) 4, thin_wall (warning) 1, undercut (error) 9 |
 | `tls2v2_rx_cover` | 72 | 11 | 21 | 16 | 20: high_ld_ratio (warning) 8, sharp_internal_corner (error) 3, small_internal_radius (warning) 4, undercut (error) 5 |
-| `tls2v2_tx_tray` | 44 | 10 | 23 | 24 | 25: high_ld_ratio (warning) 13, sharp_internal_corner (error) 3, undercut (error) 9 |
+| `tls2v2_tx_tray` | 44 | 10 | 23 | 25 | 26: high_ld_ratio (warning) 13, sharp_internal_corner (error) 4, undercut (error) 9 |
 | `tls2v2_tx_cover` | 41 | 7 | 18 | 15 | 17: high_ld_ratio (warning) 6, sharp_internal_corner (error) 6, undercut (error) 5 |
 
 What the plan check still lists, part by part, and why it stays:
@@ -87,17 +87,17 @@ Optics needs (strip-lenses study): stop X/Z +-1.5, rx fold +-1 deg, tx fold +-1 
 | `tls2v2_mirror_tx` | bought | first-surface mirror 56 x 25 x 3 (bonded to its backer) | 56.0 x 19.8 x 19.8 | 4.2 |  |
 | `tls2v2_mirror_backer_tx` | printed | aluminium 6082 (machined) / PETG (prototype print) | 60.0 x 24.7 x 24.7 | 10.4 | 29 x 60 x 6 plate, pivot pad, 3 x M3 tapped; adjusted from outside with the cover on |
 | `tls2v2_slit_carrier` | printed | aluminium 6082 (machined) / PETG (prototype print) | 62.0 x 41.0 x 32.1 | 23.1 | slit foil on the front face (2 x M3 + large washers in 6 mm holes: +-1.5 X/Z), diffuser + LED star in the back pocket, heatsink on thermal tape; foot slots: focus +-5 |
-| `tls2v2_slit_foil` | bought | 0.12 mm stainless stencil, slit 2.61 (radial) x 2.7 mm, 2 x 6 mm holes | 44.0 x 38.0 x 0.1 | 0.2 |  |
+| `tls2v2_slit_foil` | bought | 0.12 mm stainless stencil, slit 3.10 (radial) x 1.60 mm, 2 x 6 mm holes | 44.0 x 38.0 x 0.1 | 0.2 |  |
 | `tls2v2_diffuser` | bought | opal diffuser 32 x 32 x 2 | 32.0 x 32.0 x 2.0 | 2.0 |  |
 | `tls2v2_led_heatsink` | bought | LED on 20 mm star + 40 x 40 x 20 heatsink (thermal tape), inside the sealed bay; leads out through the M12 gland | 40.0 x 40.0 x 21.6 | 32.5 |  |
-| `tls2v2_tx_tray` | printed | aluminium 6082 (machined) / PETG (prototype print) | 158.0 x 80.0 x 44.0 | 159.7 | illuminator tray: as the receiver tray; LED heatsink inside the sealed bay, cable gland in the end wall |
-| `tls2v2_tx_cover` | printed | aluminium 6082 (machined) / PETG (prototype print) | 158.0 x 80.0 x 42.2 | 102.4 | illuminator cover: mirror image of the tray pockets; 9 x M3 on bosses + 2 dowels |
-| `tls2v2_tx_gasket` | bought | EPDM O-ring cord 1.78 mm (AS568 0.070 in), cut to length, ends pressed onto the window gasket | 146.3 x 67.4 x 1.3 | 0.9 | 484 mm; modelled compressed in its groove |
+| `tls2v2_tx_tray` | printed | aluminium 6082 (machined) / PETG (prototype print) | 158.7 x 80.0 x 44.0 | 158.9 | illuminator tray: as the receiver tray; LED heatsink inside the sealed bay, cable gland in the end wall |
+| `tls2v2_tx_cover` | printed | aluminium 6082 (machined) / PETG (prototype print) | 158.7 x 80.0 x 42.2 | 102.9 | illuminator cover: mirror image of the tray pockets; 9 x M3 on bosses + 2 dowels |
+| `tls2v2_tx_gasket` | bought | EPDM O-ring cord 1.78 mm (AS568 0.070 in), cut to length, ends pressed onto the window gasket | 147.1 x 67.4 x 1.3 | 0.9 | 485 mm; modelled compressed in its groove |
 | `tls2v2_tx_gland` | bought | cable gland M12x1.5, IP68 (EN 62444), for the LED leads | 19.0 x 19.0 x 17.5 | 3.5 |  |
 | `tls2v2_bracket_pos` | machined | aluminium 6082, milled from one block | 139.5 x 75.0 x 70.0 | 135.5 | saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below); 30-50 mm tapered post with two windows and a diagonal (issue #76) |
 | `tls2v2_bracket_neg` | machined | aluminium 6082, milled from one block | 139.5 x 75.0 x 58.0 | 99.4 | saddle bracket with a 12 mm top flange under the tray (2 x M5 clearance, bolted from below); 20 mm post (issue #76) |
 
-Printed/machined parts: 746.9 cm3, about 427 g printed in PETG or 2017 g in aluminium (printed/machined parts only; PETG 1.27 g/cm3 x 0.45 fill (assumed), aluminium 2.70 g/cm3; estimate). Parts longer than the 256 mm bed: **0** .
+Printed/machined parts: 746.6 cm3, about 427 g printed in PETG or 2016 g in aluminium (printed/machined parts only; PETG 1.27 g/cm3 x 0.45 fill (assumed), aluminium 2.70 g/cm3; estimate). Parts longer than the 256 mm bed: **0** .
 
 Hardware: SolidCraft standard parts (`parts.insert`) in SolidCraft standard holes (`solid.hole`: tapped to the ISO 2306 drill, ISO 273 clearance); screw lengths of the cover and board screws chosen by SolidCraft (`auto_length`, 1.5 d engagement); SolidCraft finds **58** screws seated in tapped holes of their own thread, shortest engagement 4.12 mm (per size, shortest and count: {'M3': [4.19, 46], 'M2.5': [4.12, 4], 'M4': [4.77, 4], 'M5': [6.51, 4]}).
 
@@ -136,9 +136,9 @@ Each made part from plate of a standard thickness, outline plus 3 mm per side. 6
 | `tls2v2_sensor_carrier` | 82 x 44 x 35 | 0.34 | 4.1 |
 | `tls2v2_slit_carrier` | 68 x 47 x 35 | 0.3 | 3.6 |
 | `tls2v2_stop_carrier` | 50 x 46 x 15 | 0.09 | 1.1 |
-| `tls2v2_tx_cover` | 164 x 86 x 45 | 1.71 | 20.6 |
-| `tls2v2_tx_tray` | 164 x 86 x 45 | 1.71 | 20.6 |
-| total | | 15.47 | 186 |
+| `tls2v2_tx_cover` | 165 x 86 x 45 | 1.72 | 20.7 |
+| `tls2v2_tx_tray` | 165 x 86 x 45 | 1.72 | 20.7 |
+| total | | 15.49 | 186 |
 
 ## Interference
 
@@ -149,12 +149,12 @@ Poses: rest (beam plane Z 52, cross slide also at X -100 and +100) and a Z sweep
 | Check | Overlaps |
 |---|---|
 | solid vs solid (head + standard fasteners; thread engagements excluded) | **0**  |
-| beam vs non-optical parts | **0**  |
+| beam vs non-optical parts | **2** tls2v2_rx_tray / beam_rx_arm 14.2 mm3; tls2v2_rx_cover / beam_rx_arm 14.2 mm3 |
 | head vs lathe, rest | **0**  |
 | beam vs lathe, rest | **0**  |
 | head vs lathe, Z sweep | **0**  |
 
-Intended beam contacts (glass, foils, sensor): 12.
+Intended beam contacts (glass, foils, sensor): 20.
 
 Nearest lathe parts, rest pose (mm):
 
@@ -180,11 +180,11 @@ Nearest lathe parts, Z sweep (mm):
 
 Pour test of the cover tops (`cad/gen/traps.py`, 1 mm voxels; water poured from above drains over the outline edge, issue #79): `tls2v2_rx_cover` 0 mm2 held, deepest 0 mm; `tls2v2_tx_cover` 0 mm2 held, deepest 0 mm (v2.5: 2483 / 2974 mm2, up to 7 mm deep).
 
-Slant bed (issue #81): the head turns with the saddle about the spindle axis, receiver side up; 45 deg assumed (bed angle not recorded). 3 step corners on the covers that hold water at the tilt get a drain chamfer (50 deg face along the riser foot, milled in a 3+2 setup). Pour test of module + bracket, turned by the angle: `rx` 0 deg 0 mm2, 30 deg 0 mm2, 45 deg 0 mm2, 60 deg 340 mm2; `tx` 0 deg 0 mm2, 30 deg 0 mm2, 45 deg 0 mm2, 60 deg 184 mm2.
+Slant bed (issue #81): the head turns with the saddle about the spindle axis, receiver side up; 45 deg assumed (bed angle not recorded). 3 step corners on the covers that hold water at the tilt get a drain chamfer (50 deg face along the riser foot, milled in a 3+2 setup). Pour test of module + bracket, turned by the angle: `rx` 0 deg 0 mm2, 30 deg 0 mm2, 45 deg 0 mm2, 60 deg 340 mm2; `tx` 0 deg 0 mm2, 30 deg 0 mm2, 45 deg 0 mm2, 60 deg 190 mm2.
 
 ## Shortfalls
 
-- Still heavier than v2.2 (v2.2: 578 cm3, about 1.56 kg in aluminium; v2.3: 979.6 cm3; v2.4: 830.4 cm3; v2.5: 746.9 cm3, about 2.02 kg): the flange, the seal land and the merged levels add material. The stiffer rx bracket adds 17 EUR of bar stock (docs/cad/stiffness.md).
+- Still heavier than v2.2 (v2.2: 578 cm3, about 1.56 kg in aluminium; v2.3: 979.6 cm3; v2.4: 830.4 cm3; v2.5: 746.6 cm3, about 2.02 kg): the flange, the seal land and the merged levels add material. The stiffer rx bracket adds 17 EUR of bar stock (docs/cad/stiffness.md).
 - The groove land is narrowest (about 1.4 mm) where the outline cleaning cuts a corner at the bay ends.
 - Groove and cord dimensions are from a supplier table, not the standard (**unverified**); cord ends butt onto the window gasket (a junction, not a closed ring). The IP rating is not tested.
 - The LED heatsink is inside the sealed bay: its heat leaves through the air and the aluminium body. LED power is not yet set (check before sealing).
