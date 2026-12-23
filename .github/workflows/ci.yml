@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: install
-        run: pip install numpy scipy matplotlib pyyaml pytest
+        run: pip install numpy scipy matplotlib pyyaml shapely pytest
       - name: CAD scripts import with cad/requirements.txt alone
         run: |
           python -m venv /tmp/cad && /tmp/cad/bin/pip install -q -r cad/requirements.txt

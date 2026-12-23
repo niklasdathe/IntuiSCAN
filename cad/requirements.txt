@@ -7,4 +7,4 @@ shapely      # 2-D outlines: dfm.py, concepts.py, cutaway.py
 matplotlib
 pyyaml
 Pillow
-# optional: pyamg (faster preconditioner of the stiffness solver, sim/mech/fe.py)
+pyamg        # preconditioner of the stiffness solver, sim/mech/fe.py; without it the v3 receiver does not converge (#139)

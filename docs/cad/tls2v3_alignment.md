@@ -12,7 +12,7 @@ All optics of a module sit on its 7 mm optics plate; the tube, caps and window c
 ## Checks
 
 - fixture, plates, optics, pin and fasteners: **0** overlaps; beam against the fixture: **0** contacts (the pin holder has a 16 mm beam relief)
-- slide-in (tessellated bodies against the tube's inner 76 x 76 section and the four tie-rod corridors, clearance 0.3 mm): receiver **passes** (least gap 4.1 mm at tls2v3_sensor_carrier, 0.5 mm to a rod at tls2v3_rx_plate), illuminator **passes** (least gap 3.0 mm at tls2v3_col_b, 0.5 mm to a rod at tls2v3_tx_plate); the sensor cable is plugged in after the plate is in
+- slide-in (tessellated bodies against the tube's inner 76 x 76 section and the four tie-rod corridors, clearance 0.3 mm): receiver **passes** (least gap 0.8 mm at tls2v3_temp_sensor, 0.5 mm to a rod at tls2v3_rx_plate), illuminator **passes** (least gap 3.0 mm at tls2v3_col_b, 0.5 mm to a rod at tls2v3_tx_plate); the sensor cable is plugged in after the plate is in
 - the windows are left off the fixture: a 2 mm plate of n 1.5168 in the telecentric object space moves the object plane by t(n-1)/n = 0.681 mm along the beam and leaves the magnification unchanged (closed form, paraxial), well inside the depth of field; the illuminator's beam is collimated, so the plate only shifts it sideways
 - fixture aluminium 1881 g (base and pin holder)
 

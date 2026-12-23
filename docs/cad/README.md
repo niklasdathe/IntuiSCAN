@@ -31,6 +31,7 @@ A third design, the head housed in plain aluminium tube, is compared with TLS-1,
 - **Bench alignment of v3** (issue #123): `docs/cad/tls2v3_alignment.md` (`python3 cad/gen/bench_v3.py` after `tls2v3.py`, ~1 min): fixture copying the tube floor, gauge pin on the spindle axis, lock, slide-in check.
 - **Electronics box** (issue #128): `python3 cad/gen/saddle_box.py` (~10 s), described in `docs/electronics/saddle-box.md`.
 - **Cables in the lathe** (issue #126): `INTUILATHE=/path/to/intuilathe python3 cad/gen/cable_lathe.py` (~1 min, needs `gmsh`): head, glands, cable runs and electronics box against the IntuiLATHE model in six poses.
+- **Stiffness of the v3 receiver** (issue #139): `python3 cad/gen/tls2v3.py --fe-only` (~3 min with `pyamg`, 8 GB).
 - **TLS-2 v3** (issue #102): both modules in 80 × 80 × 2 tube, detailed for cost: `docs/cad/tls2v3.md` (`python3 cad/gen/tls2v3.py`, ~1 min without the FE, ~9 min with it; `tls2v3_fig.py`).
 
 Python packages: `pip install -r cad/requirements.txt` (numpy, scipy, shapely, matplotlib, pyyaml, Pillow). The lathe is read as **bounding boxes only** from the

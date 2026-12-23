@@ -846,9 +846,9 @@
   },
   "tls2v2_tx_tray": {
    "plan": {
-    "total": 25,
+    "total": 26,
     "by_kind": {
-     "sharp_internal_corner (error)": 3,
+     "sharp_internal_corner (error)": 4,
      "high_ld_ratio (warning)": 13,
      "undercut (error)": 9
     },
@@ -864,17 +864,12 @@
     "radii": [
      [
       1.75,
-      1,
-      1.7
-     ],
-     [
-      2.0,
-      1,
-      10.3
+      2,
+      11.7
      ],
      [
       2.25,
-      5,
+      4,
       9.1
      ],
      [
@@ -889,18 +884,13 @@
      ],
      [
       3.0,
-      9,
-      6.3
-     ],
-     [
-      3.25,
-      1,
-      6.3
+      10,
+      6.8
      ],
      [
       3.5,
-      2,
-      1.0
+      3,
+      5.9
      ],
      [
       3.75,
@@ -929,6 +919,16 @@
      ]
     ],
     "issues": [
+     {
+      "kind": "sharp_internal_corner",
+      "at": [
+       -88.2,
+       89.6,
+       0.0
+      ],
+      "measured": 0.0,
+      "ratio": null
+     },
      {
       "kind": "sharp_internal_corner",
       "at": [
@@ -962,72 +962,72 @@
      {
       "kind": "high_ld_ratio",
       "at": [
-       -79.7,
+       -79.6,
        78.9,
        -20.5
       ],
-      "measured": 41.0,
-      "ratio": 5.12500000000005
+      "measured": 41.00000000000001,
+      "ratio": 5.124999999999861
      },
      {
       "kind": "high_ld_ratio",
       "at": [
-       -77.2,
-       76.9,
-       -20.5
+       -76.9,
+       76.8,
+       20.5
       ],
-      "measured": 41.00000000000001,
-      "ratio": 6.307692307692123
+      "measured": 41.0,
+      "ratio": 5.857142857142825
      },
      {
       "kind": "high_ld_ratio",
       "at": [
        -63.5,
-       77.8,
+       77.9,
        -20.5
       ],
       "measured": 41.00000000000002,
-      "ratio": 9.111111111111018
+      "ratio": 9.11111111111124
      },
      {
       "kind": "high_ld_ratio",
       "at": [
-       -63.7,
-       82.6,
-       -20.5
-      ],
-      "measured": 41.0,
-      "ratio": 5.12500000000006
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       -76.0,
-       93.6,
-       -20.5
-      ],
-      "measured": 41.0,
-      "ratio": 5.125000000000017
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       -84.6,
-       93.8,
-       -20.5
-      ],
-      "measured": 41.0,
-      "ratio": 9.1111111111111
-     },
-     {
-      "kind": "high_ld_ratio",
-      "at": [
-       -85.8,
-       91.4,
+       -64.2,
+       82.9,
        20.5
       ],
-      "measured": 41.000000000000014,
-      "ratio": 10.249999999999948
+      "measured": 41.00000000000001,
+      "ratio": 5.124999999999997
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       -75.3,
+       94.4,
+       -20.5
+      ],
+      "measured": 41.00000000000001,
+      "ratio": 5.124999999999988
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       -90.4,
+       94.7,
+       -20.5
+      ],
+      "measured": 41.0,
+      "ratio": 6.833333333333255
+     },
+     {
+      "kind": "high_ld_ratio",
+      "at": [
+       -91.7,
+       91.7,
+       20.5
+      ],
+      "measured": 41.00000000000003,
+      "ratio": 11.714285714286019
      },
      {
       "kind": "high_ld_ratio",
@@ -1093,7 +1093,7 @@
       "kind": "undercut",
       "at": [
        -106.3,
-       165.1,
+       168.8,
        2.5
       ],
       "measured": null,
@@ -1182,15 +1182,16 @@
     ]
    },
    "3p2": {
-    "total": 24,
+    "total": 25,
     "by_kind": {
-     "sharp_internal_corner (error)": 7,
+     "sharp_internal_corner (error)": 8,
      "high_ld_ratio (warning)": 13,
      "undercut (error)": 4
     },
     "shadows_checked": false,
     "required_tools_mm": [
      2.0,
+     3.0,
      4.0,
      6.0,
      8.0,
@@ -1198,13 +1199,13 @@
     ],
     "radii": [
      [
-      2.0,
+      1.75,
       1,
-      10.3
+      11.7
      ],
      [
       2.25,
-      5,
+      4,
       9.1
      ],
      [
@@ -1219,18 +1220,13 @@
      ],
      [
       3.0,
-      9,
-      6.3
-     ],
-     [
-      3.25,
-      1,
-      6.3
+      10,
+      6.8
      ],
      [
       3.5,
-      2,
-      1.0
+      3,
+      5.9
      ],
      [
       3.75,
@@ -1613,7 +1609,7 @@
     ],
     "y": [
      11.58,
-     45.58
+     46.58
     ]
    }
   ],
@@ -1650,7 +1646,7 @@
      "trap_depth_max_mm": 1.0
     },
     "60": {
-     "trap_area_mm2": 184.0,
+     "trap_area_mm2": 190.0,
      "trap_depth_max_mm": 2.0
     }
    }
@@ -1688,7 +1684,7 @@
    "groove_len_mm": 751.72
   },
   "tx": {
-   "outline_mm2": 10286.13,
+   "outline_mm2": 10331.35,
    "outline_min_r": 1.0,
    "flipped_screws": [
     [
@@ -1722,7 +1718,7 @@
     ]
    ],
    "lightening_cm3": {
-    "T": 14.4,
+    "T": 16.3,
     "C": 0.0
    },
    "ports": [
@@ -1735,7 +1731,7 @@
    "groove_land_min_mm": 1.44,
    "groove_to_screw_min_mm": 2.94,
    "groove_min_r": 5.44,
-   "groove_len_mm": 483.78
+   "groove_len_mm": 485.34
   }
  },
  "thread_engagements": {
@@ -2105,8 +2101,20 @@
  "beam_contacts": [
   {
    "body": "tls2v2_L1_a",
+   "beam": "beam_rx_line",
+   "volume_mm3": 1091.8,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_L1_a",
    "beam": "beam_chief",
    "volume_mm3": 4.4,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_L1_b",
+   "beam": "beam_rx_line",
+   "volume_mm3": 1466.2,
    "intended": true
   },
   {
@@ -2117,8 +2125,20 @@
   },
   {
    "body": "tls2v2_L2_a",
+   "beam": "beam_rx_arm",
+   "volume_mm3": 372.7,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_L2_a",
    "beam": "beam_chief",
    "volume_mm3": 3.5,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_L2_b",
+   "beam": "beam_rx_arm",
+   "volume_mm3": 480.2,
    "intended": true
   },
   {
@@ -2129,8 +2149,8 @@
   },
   {
    "body": "tls2v2_window_rx",
-   "beam": "beam_object",
-   "volume_mm3": 310.0,
+   "beam": "beam_rx_line",
+   "volume_mm3": 301.7,
    "intended": true
   },
   {
@@ -2140,9 +2160,33 @@
    "intended": true
   },
   {
+   "body": "tls2v2_mirror_rx",
+   "beam": "beam_rx_line",
+   "volume_mm3": 31.9,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_mirror_rx",
+   "beam": "beam_rx_arm",
+   "volume_mm3": 31.4,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_rx_tray",
+   "beam": "beam_rx_arm",
+   "volume_mm3": 14.2,
+   "intended": false
+  },
+  {
+   "body": "tls2v2_rx_cover",
+   "beam": "beam_rx_arm",
+   "volume_mm3": 14.2,
+   "intended": false
+  },
+  {
    "body": "tls2v2_col_a",
    "beam": "beam_tx_line",
-   "volume_mm3": 1053.6,
+   "volume_mm3": 1063.9,
    "intended": true
   },
   {
@@ -2153,8 +2197,8 @@
   },
   {
    "body": "tls2v2_col_b",
-   "beam": "beam_object",
-   "volume_mm3": 1076.1,
+   "beam": "beam_tx_line",
+   "volume_mm3": 1085.0,
    "intended": true
   },
   {
@@ -2165,14 +2209,26 @@
   },
   {
    "body": "tls2v2_window_tx",
-   "beam": "beam_object",
-   "volume_mm3": 310.0,
+   "beam": "beam_tx_line",
+   "volume_mm3": 313.1,
    "intended": true
   },
   {
    "body": "tls2v2_window_tx",
    "beam": "beam_chief",
    "volume_mm3": 1.0,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_mirror_tx",
+   "beam": "beam_tx_arm",
+   "volume_mm3": 39.2,
+   "intended": true
+  },
+  {
+   "body": "tls2v2_mirror_tx",
+   "beam": "beam_tx_line",
+   "volume_mm3": 39.6,
    "intended": true
   }
  ],
@@ -2604,7 +2660,7 @@
   },
   "tls2v2_slit_foil": {
    "kind": "bought",
-   "material": "0.12 mm stainless stencil, slit 2.61 (radial) x 2.7 mm, 2 x 6 mm holes",
+   "material": "0.12 mm stainless stencil, slit 3.10 (radial) x 1.60 mm, 2 x 6 mm holes",
    "notes": "",
    "volume_cm3": 0.2,
    "size_mm": [
@@ -2639,9 +2695,9 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "illuminator tray: as the receiver tray; LED heatsink inside the sealed bay, cable gland in the end wall",
-   "volume_cm3": 159.7,
+   "volume_cm3": 158.9,
    "size_mm": [
-    158.0,
+    158.7,
     80.0,
     44.0
    ]
@@ -2650,9 +2706,9 @@
    "kind": "printed",
    "material": "aluminium 6082 (machined) / PETG (prototype print)",
    "notes": "illuminator cover: mirror image of the tray pockets; 9 x M3 on bosses + 2 dowels",
-   "volume_cm3": 102.4,
+   "volume_cm3": 102.9,
    "size_mm": [
-    158.0,
+    158.7,
     80.0,
     42.2
    ]
@@ -2660,10 +2716,10 @@
   "tls2v2_tx_gasket": {
    "kind": "bought",
    "material": "EPDM O-ring cord 1.78 mm (AS568 0.070 in), cut to length, ends pressed onto the window gasket",
-   "notes": "484 mm; modelled compressed in its groove",
+   "notes": "485 mm; modelled compressed in its groove",
    "volume_cm3": 0.9,
    "size_mm": [
-    146.3,
+    147.1,
     67.4,
     1.3
    ]
@@ -2702,10 +2758,10 @@
    ]
   }
  },
- "printed_volume_cm3": 746.9,
+ "printed_volume_cm3": 746.6,
  "mass_g_estimate": {
   "petg_print": 427,
-  "aluminium": 2017,
+  "aluminium": 2016,
   "note": "printed/machined parts only; PETG 1.27 g/cm3 x 0.45 fill (assumed), aluminium 2.70 g/cm3"
  },
  "parts_over_print_bed": [],
@@ -2864,25 +2920,25 @@
    {
     "part": "tls2v2_tx_cover",
     "stock_mm": [
-     164,
+     165,
      86,
      45
     ],
-    "kg": 1.71,
-    "eur": 20.6
+    "kg": 1.72,
+    "eur": 20.7
    },
    {
     "part": "tls2v2_tx_tray",
     "stock_mm": [
-     164,
+     165,
      86,
      45
     ],
-    "kg": 1.71,
-    "eur": 20.6
+    "kg": 1.72,
+    "eur": 20.7
    }
   ],
-  "kg": 15.47,
+  "kg": 15.49,
   "eur": 186,
   "note": "6082 plate at EUR 12/kg cut to size (assumption, not a quote); machining not included"
  }
