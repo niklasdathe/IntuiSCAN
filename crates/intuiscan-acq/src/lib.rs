@@ -1,4 +1,4 @@
-//! IntuiSCAN acquisition: the [`LineSource`] trait, the Rossel TCD1304 serial/USB
+//! IntuiSCAN acquisition: the [`LineSource`] trait, the scanner's own controller ([`scanner`]), the Rossel TCD1304 serial/USB
 //! protocol (UNTESTED on hardware), a synthetic replay source and the raw-v1 directory
 //! reader/writer.
 //!
@@ -9,6 +9,7 @@ pub mod capture_io;
 pub mod link;
 pub mod pico;
 pub mod rossel;
+pub mod scanner;
 
 use intuiscan_core::raw::{AuxRow, Capture, Meta};
 use std::fmt;

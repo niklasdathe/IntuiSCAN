@@ -1,6 +1,6 @@
 # Carrier board of the electronics box
 
-Issue #160. Status: **designed, not built or measured. The firmware does not exist yet** (issue #177). Numbers are tagged
+Issue #160. Status: **designed, not built or measured.** The firmware runs on a simulated controller only: [firmware.md](firmware.md). Numbers are tagged
 **sourced**, **calculated** or **assumed**.
 
 ![board](../figures/electronics/carrier_board_iso.png)
@@ -25,7 +25,7 @@ What had to be true, read in ST's manuals (RM0368 rev. 4 and the datasheet):
 
 **The main risk is USB.** Full 16-bit frames at 125 Hz with the spindle and Z values need 77 % of the largest bulk rate of
 full-speed USB (calculated; the limit is from the USB specification, **unverified**). Packed to 12 bits it is 58 %. If the
-firmware cannot reach that, it sends only the pixels around the edges (`design.md` section 4). A second controller behind a hub
+measured rate does not reach that, the firmware sends only the pixels around the edges (`design.md` section 4). A second controller behind a hub
 would share the same 12 Mbit/s, so it would not help.
 
 ## Plugs

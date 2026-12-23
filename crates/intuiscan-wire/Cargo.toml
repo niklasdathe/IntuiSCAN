@@ -1,0 +1,9 @@
+[package]
+name = "intuiscan-wire"
+description = "IntuiSCAN scan stream v1: packets, commands and sensor timing shared by firmware and host (no_std)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]

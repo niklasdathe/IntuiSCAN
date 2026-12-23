@@ -28,6 +28,41 @@ jobs:
       - name: core builds for wasm (host-independent)
         run: cargo check -p intuiscan-core --target wasm32-unknown-unknown
 
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: thumbv7em-none-eabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            firmware
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: fmt, clippy, build
+        working-directory: firmware
+        run: |
+          cargo fmt -- --check
+          cargo clippy --release --locked -- -D warnings
+          cargo build --release --locked
+      - name: command-line program for the tests
+        run: cargo build --release -p intuiscan-cli
+      - name: run the firmware on the simulated controller
+        run: |
+          pip install pytest pytest-xdist unicorn pyelftools
+          pytest sim/firmware -q -n 4 -rP
+          python firmware/make_bin.py intuiscan-firmware.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intuiscan-firmware
+          path: intuiscan-firmware.bin
+
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 20
