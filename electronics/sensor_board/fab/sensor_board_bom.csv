@@ -3,7 +3,7 @@
 "C2,C5-C9","100n","100n X7R 25 V 0603","Capacitor_SMD:C_0603_1608Metric","6"
 "C3","10n","10n C0G or X7R 0603","Capacitor_SMD:C_0603_1608Metric","1"
 "C10","1u","1u X7R 25 V 0603","Capacitor_SMD:C_0603_1608Metric","1"
-"D1","LM4040-3.0","TI LM4040CIM3-3.0 (SOT-23)","Package_TO_SOT_SMD:SOT-23","1"
+"D1","LM4040-3.0","TI LM4040C30IDBZR (SOT-23)","Package_TO_SOT_SMD:SOT-23","1"
 "D2","BAT54C","BAT54C (SOT-23)","Package_TO_SOT_SMD:SOT-23","1"
 "FB1","600R@100MHz","ferrite bead 600 ohm at 100 MHz, 0603","Inductor_SMD:L_0603_1608Metric","1"
 "J1","to STM32F401","JST SM08B-GHS-TB","Connector_JST:JST_GH_SM08B-GHS-TB_1x08-1MP_P1.25mm_Horizontal","1"

@@ -10,8 +10,8 @@ Issue #160. Status: **designed, not built or measured.** The firmware runs on a 
 ## One controller instead of two
 
 The first plan had a Black Pill (STM32F401) for the line sensor, a Pico 2 for spindle and Z, and a USB hub chip to join them.
-One Black Pill can do all of it, so the Pico 2 and the hub are gone. In parts at 100 pieces that saves EUR 11.5:
-EUR 22.62 before, EUR 11.09 now (EUR 3.09 read, 8.00 assumed). The Black Pill is counted separately in both cases.
+One Black Pill can do all of it, so the Pico 2 and the hub are gone. In parts at 100 pieces that saves EUR 11.2:
+EUR 22.62 before, EUR 11.40 now (EUR 3.40 read, 8.00 assumed). The Black Pill is counted separately in both cases.
 
 What had to be true, read in ST's manuals (RM0368 rev. 4 and the datasheet):
 
@@ -27,6 +27,26 @@ What had to be true, read in ST's manuals (RM0368 rev. 4 and the datasheet):
 full-speed USB (calculated; the limit is from the USB specification, **unverified**). Packed to 12 bits it is 58 %. If the
 measured rate does not reach that, the firmware sends only the pixels around the edges (`design.md` section 4). A second controller behind a hub
 would share the same 12 Mbit/s, so it would not help.
+
+## USB cable in the chain
+
+Cables sold as "USB for cable chains" cost EUR 55 to 80 for 3 m. The scanner uses a chain-rated data cable with twisted pairs instead:
+LAPP UNITRONIC FD CP (TP) plus 2 × 2 × 0.25 mm² (0030919). Cable 9.92 and a USB-A plug with screw terminals 3.59, **EUR 13.51** (prices read, plug as a single piece).
+
+| | value | needed | kind |
+|---|---|---|---|
+| Life in a chain | 10 million bends at 7.5 × d = 50 mm | the lathe's chain bends at 75 mm | sourced (LAPP) |
+| One-way delay, 3 m | 18.7 ns | below 26 ns | calculated; limit sourced (USB-IF cable ECN) |
+| Impedance | 104 Ω | 90 Ω ± 15 %, so at most 103.5 | calculated from LAPP's 60 pF/m and 0.65 µH/m; limit **unverified** |
+| Overshoot of an edge from that | 7 % | no figure found | calculated |
+
+The impedance is just outside the limit, so this is not a USB cable by the book. At the 12 Mbit/s of this board that should not matter; it
+would at 480 Mbit/s. **Test before ordering 100 m:** 3 m of it at full data rate for an hour, counting lost frames.
+
+Wiring: white D−, brown D+ (pair 1); green VBUS, yellow ground (pair 2). Crimp contacts on J4, screw terminals at the computer. The plug has no
+shield terminal: clamp the braid to the cabinet's metal plate where the cable enters.
+
+If it fails the test, the fallback is a ready-made chain cable, 3 m at EUR 67 without VAT (partsdata.de CU-CHAIN-030).
 
 ## Plugs
 
@@ -87,8 +107,11 @@ The 74LVC14A inverts all six encoder signals. For A and B that changes nothing b
 ## Prices read
 
 AISLER part catalogue, 2026-12-23, per piece at 100 pieces (plugs and small semiconductors: lowest listed price):
-MCP6022T-I/SN 1.25, SN74LVC14APWR 0.34, B14B-PH-K-S 0.32, IRLR024NTRPBF 0.30, EEEHA1A101AP 0.22, LM4040C30FTA 0.20,
-USBLC6-2SC6 0.17, SMAJ5.0A 0.10, B10B 0.08, B4B 0.05, B2B 0.04, BSS138 0.03. Together EUR 3.09.
+MCP6022T-I/SN 1.25, SN74LVC14APWR 0.34, B14B-PH-K-S 0.32, IRLR024NTRPBF 0.30, EEEHA1A101AP 0.22, LM4040C30IDBZR 0.51 (DigiKey),
+USBLC6-2SC6 0.17, SMAJ5.0A 0.10, B10B 0.08, B4B 0.05, B2B 0.04, BSS138 0.03. Together EUR 3.40.
+
+The reference is TI's part, not the cheaper LM4040C30FTA of Diodes Inc. (EUR 0.20). Editions of the Diodes data sheet disagree on which
+SOT-23 pin has to stay open (pin 1 or pin 3), so its pinout is not confirmed for our layout (issue #179). TI prints 1 cathode, 2 anode, 3 open.
 
 ## Before ordering
 

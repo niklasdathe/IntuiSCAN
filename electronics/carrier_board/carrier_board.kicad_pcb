@@ -5594,7 +5594,7 @@
 				)
 			)
 		)
-		(property "Part" "Diodes LM4040C30FTA"
+		(property "Part" "TI LM4040C30IDBZR (SOT-23)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)

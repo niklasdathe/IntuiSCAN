@@ -14876,7 +14876,7 @@
 				)
 			)
 		)
-		(property "Part" "Diodes LM4040C30FTA"
+		(property "Part" "TI LM4040C30IDBZR (SOT-23)"
 			(at 187.96 170.18 0)
 			(hide yes)
 			(effects
