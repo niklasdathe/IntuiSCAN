@@ -120,7 +120,23 @@ gives every frame another angle (e.g. 604 rpm at 125 frames/s):
 The extremes contain the noise of single frames and the error motion of the lathe's spindle:
 the part is measured where it was turned, not on a roundness tester.
 
-`flags` mark unreliable regions (shoulder transition, edge leaves field,
-contamination, invalid datum). *Invalid datum* (16) is set on every one-edge sample when
+**Angles that repeat.** At some spindle speeds every turn shows the same few angles. At
+625 rpm and 125 frames/s they are 30° apart, and a 17 mm hexagon can then read Ø18.96 from
+each of them, like a round bar, while its corners stand at Ø19.63 (issue #153). So the angles
+of all frames within ±1 mm of a sample are put together, and the sample gets the flag *coarse
+angles* (64) when they leave a gap wider than 15°. With smaller gaps at least half of a
+hexagon's height always shows (closed form, `profile::ANGLE_GAP_RAD`). A warning tells the
+widest gap; the cure is another speed, 3 % away is enough.
+
+![how much of a hexagon shows at each spindle speed](../figures/profile/same_angles.png)
+
+*Calculated with `sim/e2e/study_angles.py`, not measured.* Speeds to avoid at 125 frames/s: 375, 417,
+441, 469, 500, 535–536, 576–577, 624–626, 681–683, 748–752, 789, 831–836 and 882–883 rpm.
+What still can hide without the flag: a flat less than 0.9 % of the radius deep (0.09 mm on
+Ø20), and anything shorter than about 2 mm along the part. Files without a spindle angle never carry this flag, they have
+*no run-out fit* (32).
+
+`flags` mark unreliable regions (shoulder transition 1, an edge of the sample was flagged 2, too few
+frames 4, contamination 8, invalid datum 16, no run-out fit 32, coarse angles 64). *Invalid datum* (16) is set on every one-edge sample when
 edges-v1 carries `datum_invalid`. Automatic machine corrections must not use samples with
 any flag set, and stay disabled during prototype validation.
