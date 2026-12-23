@@ -102,6 +102,7 @@ BRIDGE = dict(y=(70.0, 100.0), top=72.0, t=6.0, post=194.0)
 BRIDGE_END = -158.0                # the bridge has to end here (-170 in the lathe today) for the LED cable's turn
 BOX_X, BOX_Y = 212.0, 30.0         # cable entry face of the electronics box: middle x, y (issue #128)
 BOX_RX_Z, BOX_TX_Z = -40.0, 2.0    # its two glands (cad/gen/saddle_box.py)
+BOX_CHAIN_Z, BOX_USB_Z = -70.0, -19.0   # the two outgoing ones on the same face: the boring bars pass the other (issue #170)
 LED_STAR_T = 1.6                   # 20 mm star board
 LED_DIE_H = 0.9                    # LED chip above the star: assumed, read it on the part
 LED_GAP = 5.0                      # chip to diffuser, as the light model assumes (sim/optics/transmitter.py led_gap_mm)
@@ -1104,10 +1105,8 @@ def write_md(rep):
             c = json.load(h)
         lines += ["", "![in the lathe](../figures/cad/tls2v3_lathe_cables.png)", "",
                   f"- glands, cables, both modules and the electronics box in IntuiLATHE's model, {len(c['overlaps'])} poses "
-                  f"(`cad/gen/cable_lathe.py`): **{len(c['unexplained'])}** overlaps besides the changes the lathe needs: "
-                  + "; ".join(f"`{k}`: {v}" for k, v in c["lathe_changes_needed"].items()),
-                  "- the head stands on the lathe as it is built (receiver at machine X +, beside the scanner post). The lathe model "
-                  "still draws its mirror image"]
+                  f"(`cad/gen/cable_lathe.py`), two of them with the turret turning: **{len(c['unexplained'])}** overlaps",
+                  "- the head stands on the lathe as it is built (receiver at machine X +, beside the scanner post), and so does IntuiLATHE's model"]
     if fe:
         lx = fe["load"]["x"]
         lines.append(f"- receiver FE (voxel, h 2 mm, saddle bracket of v2.7, joints bonded: assumption): f1 "

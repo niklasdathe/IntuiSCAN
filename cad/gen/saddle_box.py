@@ -9,7 +9,7 @@ faces away from the post. cable_lathe.py checks the same envelope inside the lat
 
 Sizes: Hammond 1550Z106 (outside 115.4 x 65.4 x 30.4, largest board 107.07 x 57.07, distributor and maker pages),
 WeAct Black Pill 52.81 x 20.78 (stm32-base.org), Raspberry Pi Pico 2 51 x 21. Marked "assumed": wall, inside depth,
-heights of the boards' parts, the plugs. The carrier board has no circuit drawing yet.
+heights of the boards' parts, the plugs, corner bosses. The carrier board has no circuit drawing yet.
 """
 from __future__ import annotations
 
@@ -26,10 +26,10 @@ from sclib import Part, emit, mat           # noqa: E402
 
 LEN, WID, HGT = 115.4, 65.4, 30.4           # outside; along z, y, x on the lathe
 PCB_MAX = (107.07, 57.07)
-WALL = 3.8                                  # assumed from outside and largest board
+WALL = 3.59                                 # (115.4 - 108.22) / 2, inside length read on the maker's drawing 1550Z106BK
 FLOOR, LID = 3.6, 5.0                       # floor thickness: assumed; lid height: maker page
 X0 = V3.BRIDGE["post"] + 2.8                # back of the box: 2.8 mm of air or pad to the post
-Y1 = V3.BOX_Y                               # face with the two scanner glands
+Y1 = V3.BOX_Y                               # face with all four glands, away from the turret
 Z0 = -90.9                                  # stands on the lathe's scanner foot
 ENVELOPE = ((X0, Y1 - WID, Z0), (X0 + HGT, Y1, Z0 + LEN))
 AX = V3.BOX_X                               # x of all gland axes
@@ -37,12 +37,14 @@ AX = V3.BOX_X                               # x of all gland axes
 CHAIN_D, USB_D = 7.5, 5.5                   # chain cables: 14 cores as the sensor cable; USB 2.0 cable: 5.5 assumed
 GLANDS = [("rx", V3.GLAND_M16, 1, V3.BOX_RX_Z, V3.CABLE_RX[1], "sensor cable"),
           ("tx", V3.GLAND_M12, 1, V3.BOX_TX_Z, V3.CABLE_TX[1], "LED cable"),
-          ("chain", V3.GLAND_M16, -1, -12.0, CHAIN_D, "5 V, encoder and scale, to the cable chain"),
-          ("usb", V3.GLAND_M12, -1, 11.0, USB_D, "USB, to the cable chain")]
+          ("chain", V3.GLAND_M16, 1, V3.BOX_CHAIN_Z, CHAIN_D, "5 V, encoder and scale, to the cable chain"),
+          ("usb", V3.GLAND_M12, 1, V3.BOX_USB_Z, USB_D, "USB, to the cable chain")]
 GAP = 5.0                                   # floor to board: the MOSFET lies under it
 BOARD = (105.0, 47.5, 1.6)                  # carrier board (z, y, x)
 PIN = 2.5                                   # plastic of the pin headers, both modules soldered on
 LID_AIR = 1.0                               # least air to the lid
+BOSS = 11.0                                 # corner kept free for the lid screw's boss, from the outside: assumed (the maker's
+#                                             drawing has a 103.00 spacing, read as the lid screws: 6.2 from the end + 4 radius)
 
 
 def layout():
@@ -127,7 +129,7 @@ def main(render=True):
         os.remove(sc + ".bak")
     rep = dict(note="model only; sizes marked assumed in cad/gen/saddle_box.py", envelope_head_frame=ENVELOPE,
                overlaps=[dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2)) for x in r[len(cm)]["interferences"] if x["volume_mm3"] >= 0.5],
-               glands=[dict(name=n, size=G["name"], side="scanner" if s > 0 else "chain", z=z, cable_d=d, use=w) for n, G, s, z, d, w in GLANDS],
+               glands=[dict(name=n, size=G["name"], z=z, cable_d=d, use=w) for n, G, _, z, d, w in GLANDS],
                heat=heat(), parts=[dict(name=P.name, what=P.material) for P in ps])
     with open(os.path.join(V3.CAD, "reports", "saddle_box.json"), "w") as f:
         json.dump(rep, f, indent=1)

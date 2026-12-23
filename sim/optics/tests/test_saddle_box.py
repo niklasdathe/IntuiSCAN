@@ -26,8 +26,17 @@ def test_cables_end_at_the_glands_with_their_bend_radius():
     V3 = S.V3
     drop = V3.RX_GLAND[1] - V3.BOX_RX_Z
     assert drop >= 2 * 5 * V3.CABLE_RX[1]
-    z = sorted((g[3], g[1]["af"] / 0.8660254 / 2) for g in S.GLANDS if g[2] < 0)
-    assert z[1][0] - z[0][0] >= z[0][1] + z[1][1]                    # the two front glands can both be turned
+
+
+def test_all_glands_on_one_face_clear_each_other_and_the_corners():
+    # Reference: closed form, a hexagon of width af turns in a circle of af / cos 30 deg; box 115.4 mm long and the
+    # lid screws' 103.00 mm spacing: maker's drawing 1550Z106BK (issue #170).
+    import saddle_box as S
+    assert {g[2] for g in S.GLANDS} == {1}
+    z = sorted((g[3], g[1]["af"] / 0.8660254 / 2, g[1]["d"] / 2) for g in S.GLANDS)
+    for a, b in zip(z[:-1], z[1:]):
+        assert b[0] - a[0] >= a[1] + b[1] + 1.0
+    assert z[0][0] - z[0][2] >= S.Z0 + S.BOSS and z[-1][0] + z[-1][2] <= S.Z0 + S.LEN - S.BOSS
 
 
 def test_heat_closed_form():
