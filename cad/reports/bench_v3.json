@@ -4,7 +4,7 @@
  "beam_vs_bench": [],
  "slide_in": {
   "rx": {
-   "least_gap_to_tube_mm": 0.8,
+   "least_gap_to_tube_mm": 3.0,
    "at": "tls2v3_temp_sensor",
    "least_gap_to_rod_mm": 0.5,
    "rod_at": "tls2v3_rx_plate",

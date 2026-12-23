@@ -1,0 +1,3 @@
+"Refs","Value","Part","Footprint","Qty"
+"C1","100n","100n X7R 25 V 0603","Capacitor_SMD:C_0603_1608Metric","1"
+"U1","TMP117","TI TMP117AIDRVR","temp_board:TMP117_DRV","1"

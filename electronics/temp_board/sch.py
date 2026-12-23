@@ -1,0 +1,176 @@
+"""Schematic, symbols, footprints and project files of the temperature board from design.py.
+
+python3 sch.py <kicad symbols dir>        (reader, writer and box models are shared with ../sensor_board)
+"""
+import json
+import os
+import sys
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(1, os.path.join(HERE, "..", "sensor_board"))
+import design as D                         # noqa: E402  this folder's
+import sx                                  # noqa: E402
+from sx import Q                           # noqa: E402
+
+NAME = "temp_board"
+NS = uuid.UUID("5a8f0a3e-6f0c-4c55-9b52-0117048d0162")
+G = 2.54
+
+
+def shared():
+    """../sensor_board/sch.py for its symbol reader and box models; that folder has its own `design`."""
+    import importlib.util
+    d, mine = os.path.join(HERE, "..", "sensor_board"), sys.modules.pop("design")
+    sys.path.insert(0, d)
+    try:
+        spec = importlib.util.spec_from_file_location("sensor_board_sch", os.path.join(d, "sch.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+    finally:
+        sys.path.remove(d)
+        sys.modules["design"] = mine
+    return m
+
+
+def uid(*k):
+    return Q(uuid.uuid5(NS, "/".join(map(str, k))))
+
+
+def font(size=1.27, *just):
+    return ["effects", ["font", ["size", str(size), str(size)]], *([["justify", *just]] if just else [])]
+
+
+def prop(k, v, x=0.0, y=0.0, hide=False, *just):
+    return ["property", Q(k), Q(v), ["at", f"{x:g}", f"{y:g}", "0"], *([["hide", "yes"]] if hide else []), font(1.27, *just)]
+
+
+def chip_symbol():
+    where = {"6": (-10.16, 2.54, 0), "1": (-10.16, 0, 0), "3": (-10.16, -2.54, 0), "5": (0, 7.62, 270), "2": (0, -7.62, 90), "4": (10.16, 0, 180)}
+    typ = {"1": "input", "2": "power_in", "3": "open_collector", "4": "input", "5": "power_in", "6": "bidirectional"}
+    pins = [["pin", typ[n], "line", ["at", f"{x:g}", f"{y:g}", str(a)], ["length", "2.54"], ["name", Q(D.PIN_NAMES[n]), font()], ["number", Q(n), font()]]
+            for n, (x, y, a) in where.items()]
+    return ["symbol", Q("TMP117"), ["pin_names", ["offset", "1.016"]], ["exclude_from_sim", "no"], ["in_bom", "yes"], ["on_board", "yes"],
+            prop("Reference", "U", 6.0, 6.35), prop("Value", "TMP117", 8.0, -6.35), prop("Footprint", "temp_board:TMP117_DRV", hide=True),
+            prop("Datasheet", "https://www.ti.com/lit/gpn/tmp117", hide=True), prop("Description", "Digital temperature sensor, 0.1 K, I2C", hide=True),
+            ["symbol", Q("TMP117_0_1"), ["rectangle", ["start", "-7.62", "5.08"], ["end", "7.62", "-5.08"], ["stroke", ["width", "0.254"], ["type", "default"]],
+                                         ["fill", ["type", "background"]]]],
+            ["symbol", Q("TMP117_1_1"), *pins]]
+
+
+def footprint(name, pads, body, court, smd_attr, model=None):
+    """pads: {number: (x, y, w, h)}, y up; body and court: half sizes."""
+    rect = lambda lay, hx, hy, w: ["fp_rect", ["start", f"{-hx:g}", f"{-hy:g}"], ["end", f"{hx:g}", f"{hy:g}"], ["stroke", ["width", str(w)], ["type", "solid"]],
+                                   ["fill", "no"], ["layer", Q(lay)], ["uuid", uid(name, lay)]]
+    t = lambda k, v: ["property", Q(k), Q(v), ["at", "0", "0", "0"], ["layer", Q("F.Fab")], ["hide", "yes"], ["uuid", uid(name, k)], font(0.6)]
+    f = ["footprint", Q(name), ["version", "20241229"], ["generator", Q("intuiscan")], ["layer", Q("F.Cu")], t("Reference", "REF**"), t("Value", name),
+         ["attr", *smd_attr], rect("F.Fab", *body, 0.1), rect("F.CrtYd", *court, 0.05)]
+    for n, (x, y, w, h) in pads.items():
+        f.append(["pad", Q(n), "smd", "roundrect", ["at", f"{x:g}", f"{-y:g}"], ["size", f"{w:g}", f"{h:g}"],
+                  ["layers", Q("F.Cu"), Q("F.Mask"), *([] if "exclude_from_pos_files" in smd_attr else [Q("F.Paste")])], ["roundrect_rratio", "0.15"], ["uuid", uid(name, n)]])
+    if model:
+        v = lambda k, x: [k, ["xyz", x, x, x]]
+        f.append(["model", Q("${KIPRJMOD}/temp_board.3dshapes/" + model), v("offset", "0"), v("scale", "1"), v("rotate", "0")])
+    return f
+
+
+# reference: (x, y) in grid steps on the sheet
+SHEET = {"J1": (16, 20), "U1": (36, 20), "C1": (52, 20)}
+
+
+def build(symdir):
+    S = shared()
+    libs = {"temp_board:TMP117": chip_symbol()}
+    libs["temp_board:TMP117"][1] = Q("temp_board:TMP117")
+    for k in ("Connector_Generic:Conn_01x04", "Device:C", "power:GND", "power:PWR_FLAG"):
+        libs[k] = S.lib_symbol(symdir, k)
+    ids = {"Conn_01x04": "Connector_Generic:Conn_01x04", "C": "Device:C", "TMP117": "temp_board:TMP117"}
+    root, n_pwr = uid("root"), [0]
+    doc = ["kicad_sch", ["version", "20250114"], ["generator", Q("intuiscan")], ["generator_version", Q("9.0")], ["uuid", root], ["paper", Q("A5")],
+           ["title_block", ["title", Q("IntuiSCAN temperature board, 14 x 9 mm")], ["date", Q("2026-12-23")], ["rev", Q("0.1")],
+            ["company", Q("Design only: not built or measured")], ["comment", "1", Q("Generated by electronics/temp_board (design.py); IntuiSCAN issue 162")]],
+           ["lib_symbols", *libs.values()]]
+
+    def place(lib, ref, val, x, y, fp="", part="", power=False):
+        pins = [n for u in S.units(libs[lib]).values() for n, *_ in u]
+        dx, dy = (0, 0) if power else (3.2 if ref == "C1" else -2.5 if ref == "J1" else 4.0, -1.5 if ref == "C1" else -9.0 if ref == "U1" else -6.0)
+        s = ["symbol", ["lib_id", Q(lib)], ["at", f"{x:g}", f"{y:g}", "0"], ["unit", "1"], ["exclude_from_sim", "no"],
+             ["in_bom", "no" if power or ref == "J1" else "yes"], ["on_board", "yes"], ["dnp", "no"], ["uuid", uid("sym", ref)],
+             prop("Reference", ref, x + dx, y + dy, power, "left"), prop("Value", val, x + dx, y + dy + 2.2, power, "left"), prop("Footprint", fp, x, y, True)]
+        if part:
+            s.append(prop("Part", part, x, y, True))
+        s += [["pin", Q(n), ["uuid", uid("pin", ref, n)]] for n in pins]
+        s.append(["instances", ["project", Q(NAME), ["path", Q("/" + root), ["reference", Q(ref)], ["unit", "1"]]]])
+        doc.append(s)
+
+    def power(lib, x, y):
+        n_pwr[0] += 1
+        place(lib, ("#FLG" if "FLAG" in lib else "#PWR") + f"{n_pwr[0]:03d}", lib.split(":")[1], x, y, power=True)
+
+    def wire(a, b):
+        doc.append(["wire", ["pts", ["xy", f"{a[0]:g}", f"{a[1]:g}"], ["xy", f"{b[0]:g}", f"{b[1]:g}"]], ["stroke", ["width", "0.15"], ["type", "default"]], ["uuid", uid("w", *a, *b)]])
+
+    def label(net, x, y, ang):
+        doc.append(["label", Q(net), ["at", f"{x:g}", f"{y:g}", str(ang)], font(1.27, "right" if ang == 180 else "left", "bottom"), ["uuid", uid("l", net, x, y)]])
+    turn = {0: (1, 0), 90: (0, -1), 180: (-1, 0), 270: (0, 1)}
+    for ref, (sym, val, fp, part) in D.PARTS.items():
+        lib = ids[sym]
+        X, Y = (round(k * G, 4) for k in SHEET[ref])
+        place(lib, ref, val, X, Y, fp, part)
+        for n, px, py, pa in [p for u in S.units(libs[lib]).values() for p in u]:
+            x, y, out = round(X + px, 4), round(Y - py, 4), (pa + 180) % 360
+            if n in D.NO_CONNECT.get(ref, []):
+                doc.append(["no_connect", ["at", f"{x:g}", f"{y:g}"], ["uuid", uid("nc", ref, n)]])
+                continue
+            e = (round(x + turn[out][0] * G, 4), round(y + turn[out][1] * G, 4))
+            wire((x, y), e)
+            net = D.NETS[ref][n]
+            if net == "GND":
+                if out in (0, 180):                  # sideways past the neighbour's label, then down
+                    s1 = (round(e[0] + 2 * turn[out][0] * G, 4), e[1])
+                    wire(e, s1)
+                    e2 = (s1[0], round(e[1] + 2 * G, 4))
+                    wire(s1, e2)
+                else:
+                    e2 = e
+                power("power:GND", *e2)
+            else:
+                label(net, *e, out)
+    for i, net in enumerate(("+3V3", "GND")):
+        x, y = (round(k * G, 4) for k in (62 + 5 * i, 19))
+        power("power:PWR_FLAG", x, y)
+        wire((x, y), (x, round(y + G, 4)))
+        power("power:GND", x, round(y + G, 4)) if net == "GND" else label(net, x, round(y + G, 4), 270)
+    doc.append(["text", Q("The pull-ups (4.7 k) sit at the Pico 2, away from the sensor. Address 0x48. The chip's thermal pad stays unsoldered."),
+                ["exclude_from_sim", "no"], ["at", "25", "82", "0"], font(1.6, "left", "bottom"), ["uuid", uid("note")]])
+    doc.append(["sheet_instances", ["path", Q("/"), ["page", Q("1")]]])
+
+    def w(f, x):
+        os.makedirs(os.path.dirname(os.path.join(HERE, f)) or ".", exist_ok=True)
+        with open(os.path.join(HERE, f), "w", encoding="utf8") as h:
+            h.write(sx.dump(x) + "\n")
+    w(NAME + ".kicad_sch", doc)
+    w(NAME + ".kicad_sym", ["kicad_symbol_lib", ["version", "20241209"], ["generator", Q("intuiscan")], chip_symbol()])
+    w(NAME + ".pretty/TMP117_DRV.kicad_mod", footprint("TMP117_DRV", D.CHIP_PADS, (1.0, 1.0), (1.45, 1.25), ("smd",), "TMP117.wrl"))
+    w(NAME + ".pretty/Wires_4.kicad_mod", footprint("Wires_4", D.WIRE_PADS, (1.2, 3.65), (1.4, 3.85), ("smd", "exclude_from_pos_files", "exclude_from_bom")))
+    os.makedirs(os.path.join(HERE, NAME + ".3dshapes"), exist_ok=True)
+    for k, bx in {"TMP117": [(-1, 1, -1, 1, 0, 0.8, (0.08, 0.08, 0.09), 0), (-0.8, -0.6, 0.6, 0.8, 0.8, 0.81, (0.8, 0.8, 0.8), 0)],
+                  "C0603": [(-0.45, 0.45, -0.4, 0.4, 0, 0.9, (0.6, 0.5, 0.35), 0), (-0.8, -0.45, -0.4, 0.4, 0, 0.9, (0.8, 0.8, 0.8), 0),
+                            (0.45, 0.8, -0.4, 0.4, 0, 0.9, (0.8, 0.8, 0.8), 0)]}.items():
+        with open(os.path.join(HERE, NAME + ".3dshapes", k + ".wrl"), "w") as h:
+            h.write(S.wrl(bx))
+    for kind, uri in (("sym", ".kicad_sym"), ("fp", ".pretty")):
+        w(kind + "-lib-table", [kind + "_lib_table", ["version", "7"], ["lib", ["name", Q(NAME)], ["type", Q("KiCad")], ["uri", Q("${KIPRJMOD}/" + NAME + uri)],
+                                                                        ["options", Q("")], ["descr", Q("")]]])
+    cls = dict(name="Default", clearance=0.15, track_width=0.25, via_diameter=0.6, via_drill=0.3, microvia_diameter=0.3, microvia_drill=0.1,
+               diff_pair_gap=0.25, diff_pair_width=0.2, diff_pair_via_gap=0.25, priority=2147483647)
+    pro = dict(board=dict(design_settings=dict(rules=dict(min_clearance=0.15, min_track_width=0.15, min_via_diameter=0.6, min_through_hole_diameter=0.3,
+                                                          min_copper_edge_clearance=0.3, min_hole_to_hole=0.25, min_via_annular_width=0.13))),
+               net_settings=dict(meta=dict(version=4), classes=[cls], netclass_patterns=[]), meta=dict(filename=NAME + ".kicad_pro", version=3),
+               schematic=dict(), sheets=[[str(root), "Root"]])
+    with open(os.path.join(HERE, NAME + ".kicad_pro"), "w") as h:
+        json.dump(pro, h, indent=1)
+
+
+if __name__ == "__main__":
+    build(sys.argv[1])

@@ -1,0 +1,103 @@
+(footprint "TMP117_DRV"
+	(version 20241229)
+	(generator "intuiscan")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e2923069-dd43-534c-a0a3-07cdceca6e47")
+		(effects
+			(font
+				(size 0.6 0.6)
+			)
+		)
+	)
+	(property "Value" "TMP117_DRV"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "fdbaf5bf-e74c-5da4-b9f0-71aeae5be784")
+		(effects
+			(font
+				(size 0.6 0.6)
+			)
+		)
+	)
+	(attr smd)
+	(fp_rect
+		(start -1 -1)
+		(end 1 1)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "cc193344-7476-551c-8f84-99837c1580cc")
+	)
+	(fp_rect
+		(start -1.45 -1.25)
+		(end 1.45 1.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "202d8768-6c9e-5480-922f-ce375f7a055b")
+	)
+	(pad "1" smd roundrect
+		(at -0.95 -0.65)
+		(size 0.5 0.35)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
+		(uuid "e92d50b2-ce2f-5cc0-bfea-4b6cd2b593cc")
+	)
+	(pad "2" smd roundrect
+		(at -0.95 -0)
+		(size 0.5 0.35)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
+		(uuid "d1e60ba3-356b-5d70-8b23-c5702c059bcc")
+	)
+	(pad "3" smd roundrect
+		(at -0.95 0.65)
+		(size 0.5 0.35)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
+		(uuid "0363c080-c477-5276-8321-2a0ca740dd7c")
+	)
+	(pad "4" smd roundrect
+		(at 0.95 0.65)
+		(size 0.5 0.35)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
+		(uuid "cd5157f3-0e0d-529e-8de6-af478449dab4")
+	)
+	(pad "5" smd roundrect
+		(at 0.95 -0)
+		(size 0.5 0.35)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
+		(uuid "c3096694-b630-59ec-8ab1-ab485adbe854")
+	)
+	(pad "6" smd roundrect
+		(at 0.95 -0.65)
+		(size 0.5 0.35)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
+		(uuid "c044a3c8-5079-5cb4-9b0c-df3031856777")
+	)
+	(model "${KIPRJMOD}/temp_board.3dshapes/TMP117.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)
