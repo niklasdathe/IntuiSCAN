@@ -17,6 +17,8 @@ Sources (2026-12-23):
   [REF]  TI LM4040 datasheet SLOS456: 3.0 V shunt reference, 0.5 %, 82 uA to 15 mA; DBZ package: 1 cathode, 2 anode, 3 open
   [FET]  Infineon IRLR024N datasheet: threshold 1 to 2 V, 480 pF, 0.08 ohm at 5 V, 50 K/W on 1 inch2 of copper
   [JST]  JST PH series: 2 A with AWG 24, 6.0 mm header, 8.0 mm with the plug on
+  [TP]   LAPP UNITRONIC FD CP (TP) plus product information: 60 pF/m, 0.65 uH/m, 7.5 x d moving, 4 x d fixed, 10 million bends
+  [ECN]  USB cable ECN of the USB-IF: one-way delay below 26 ns whatever the length (section 7.1.16)
   [USB]  USB 2.0 specification table 5-9: 19 bulk packets of 64 bytes per 1 ms frame (unverified, from memory)
 """
 from __future__ import annotations
@@ -178,6 +180,19 @@ FRAME_HZ, PIXELS = 125.0, 3694
 def usb_load(bits=16, aux=72):
     """Share of the largest bulk rate at full speed: 19 packets of 64 bytes per 1 ms frame [USB]."""
     return FRAME_HZ * (PIXELS * bits / 8 + aux) / (19 * 64 * 1000)
+
+
+# USB cable in the chain (issue #178): a chain-rated data cable with two twisted pairs, D-/D+ on one, VBUS and ground on the other.
+# LAPP does not sell it as a USB cable; its impedance is calculated here from the maker's capacitance and inductance [TP].
+USB_CABLE = dict(name="LAPP UNITRONIC FD CP (TP) plus 2 x 2 x 0.25 (0030919)", d=6.6, c=60e-12, l=0.65e-6, length=3.0, bend_moving=7.5, bend_fixed=4.0)
+USB_CORES = {"white": "USB_DM", "brown": "USB_DP", "green": "VBUS", "yellow": "GND"}          # DIN 47100: pair 1 white/brown, pair 2 green/yellow
+USB_Z0 = 90.0
+
+
+def usb_line(k=USB_CABLE):
+    """(impedance in ohm, one-way delay in s, overshoot of the first edge) of a loss-free line driven from a matched 90 ohm source."""
+    z = math.sqrt(k["l"] / k["c"])
+    return z, k["length"] * math.sqrt(k["l"] * k["c"]), 2 * z / (z + USB_Z0) - 1
 
 
 def counts_per_frame(rpm=6000.0, cpr=2400, v_z=1.0, res=1e-6):

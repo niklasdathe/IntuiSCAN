@@ -39,7 +39,7 @@
    "name": "usb",
    "size": "M12x1.5",
    "z": -19.0,
-   "cable_d": 5.5,
+   "cable_d": 6.6,
    "use": "USB, to the cable chain"
   }
  ],
