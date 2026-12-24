@@ -400,7 +400,7 @@ d = 62 mm) a dominant unverified term; it must be measured (§10, test T3).
 | 0.17 mm | 0.63 µm | 0.25 µm |
 | 0.064 mm | 0.05 µm | 0.08 µm |
 
-The lens is half as far away, so slow ripple does half the harm. The light spot on it is also half as wide (0.46 instead of
+The lens is half as far away, so slow ripple does half the harm. The light spot on it is also smaller (0.51 instead of
 0.89 mm), so it averages less, and ripple below 1 mm does more. Requirement for a bias of 0.1 µm: below 28 µm period filtered; 28 µm–0.5 mm
 ≤ 2.9 nm (was 4); 0.5–5 mm ≤ 0.5 nm (same); above 5 mm ≤ 2.2 nm (was 1.7).
 
