@@ -99,6 +99,10 @@ Read from the package drawing on page 13 of Toshiba's datasheet (rev. 1.5, 2026-
 The pin group is drawn centred on the package but not dimensioned. The ±0.8 mm of the first pixel is ±1.6 mm at
 the object, nearly all of the 1.75 mm of spare field at each end, so the board holes are slots that can take it out.
 
+## Before it goes into the head
+
+Bring-up test with limits: [../bench/sensor-board.md](../bench/sensor-board.md) (issue #135). Not carried out yet.
+
 ## Before ordering
 
 1. Socket height (2.8 mm) and tail length (1.6 mm behind the board) are **assumed** for standard turned-pin strips.

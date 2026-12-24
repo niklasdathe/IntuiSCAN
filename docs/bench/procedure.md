@@ -56,6 +56,8 @@ uncertainty budget.
 
 ## 4. Sensor test (T2, photon transfer)
 
+A new sensor board first passes its own test: [sensor-board.md](sensor-board.md).
+
 Nothing in the beam, LED current fixed, only the exposure changes. Flat captures of 40
 frames at about 5, 10, 20, 30, 45, 60, 75, 85, 90, 95, 100, 110 and 130 % of saturation,
 and a dark capture of 100 frames at the shortest and the longest exposure. **The series
