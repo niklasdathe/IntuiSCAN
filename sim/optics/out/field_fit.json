@@ -1,0 +1,108 @@
+{
+ "label": "prediction of the ray-trace model",
+ "lenses": "2 L1 double-convex f200 + plano f150",
+ "n": 240,
+ "as_drawn_ok": 0.970833333,
+ "centred_ok": 0.979166667,
+ "centred_ok_least": 1.0,
+ "narrowest_mm": 54.56425533,
+ "largest_sensor_way_mm": 0.514798534,
+ "sensor_slot_mm": 1.5,
+ "still_short": [
+  {
+   "seed": 10,
+   "as_drawn": [
+    -3.980609393,
+    50.960955847
+   ],
+   "centred": [
+    -3.980609393,
+    50.960955847
+   ],
+   "sensor_way_mm": 0.0,
+   "gap2": 16.0,
+   "dD_centred_um": 1.131997625,
+   "trimmed": [
+    -4.177213267,
+    51.160992995
+   ],
+   "dD_trimmed_um": 1.130839907
+  },
+  {
+   "seed": 35,
+   "as_drawn": [
+    -3.722088535,
+    51.017815365
+   ],
+   "centred": [
+    -3.869080137,
+    50.871265089
+   ],
+   "sensor_way_mm": -0.077405489,
+   "gap2": 16.0,
+   "dD_centred_um": 0.765395946,
+   "trimmed": [
+    -4.069303804,
+    51.071136235
+   ],
+   "dD_trimmed_um": 0.793459146
+  },
+  {
+   "seed": 79,
+   "as_drawn": [
+    -3.695803895,
+    51.270183826
+   ],
+   "centred": [
+    -3.980290984,
+    50.984397293
+   ],
+   "sensor_way_mm": -0.147178994,
+   "gap2": 16.0,
+   "dD_centred_um": 0.995419475,
+   "trimmed": [
+    -4.179192186,
+    51.182571939
+   ],
+   "dD_trimmed_um": 1.005077114
+  },
+  {
+   "seed": 90,
+   "as_drawn": [
+    -3.694557995,
+    51.26484204
+   ],
+   "centred": [
+    -3.97735937,
+    50.981963535
+   ],
+   "sensor_way_mm": -0.147485635,
+   "gap2": 16.0,
+   "dD_centred_um": 1.032025333,
+   "trimmed": [
+    -4.176536057,
+    51.180394085
+   ],
+   "dD_trimmed_um": 1.15959057
+  },
+  {
+   "seed": 139,
+   "as_drawn": [
+    -3.7802881,
+    50.78396723
+   ],
+   "centred": [
+    -3.7802881,
+    50.78396723
+   ],
+   "sensor_way_mm": 0.0,
+   "gap2": 15.0,
+   "dD_centred_um": 0.603568933,
+   "trimmed": [
+    -4.172701975,
+    51.178295455
+   ],
+   "dD_trimmed_um": 0.704321077
+  }
+ ]
+}

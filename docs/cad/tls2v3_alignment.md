@@ -21,11 +21,11 @@ All optics of a module sit on its 7 mm optics plate; the tube, caps and window c
 1. Bond the L1 (or collimator) and L2 strips into their slots; let the adhesive cure in the fixture.
 2. Screw the plate to the fixture from below (M3 x 16, M5 x 20). The partner position holds a reference module plate that was aligned before (on the line: one kept reference illuminator and one reference receiver).
 3. Put the Ø10 pin in the holder. Run the acquisition live (intuiscan runtime) with the LED on.
-4. Receiver: centre the field on the pixel line with the mirror (rotation in the Ø4.5 pull-screw holes, tip with the push set screw) and the sensor board slots (±1.5 mm); centre the stop (slots ±1.75 mm) until the pin edges do not move when the pin holder is moved ±5 mm along the beam (telecentricity check); focus the sensor (slots ±5 mm) for the steepest edge.
+4. Receiver: centre the field on the pixel line with the mirror (rotation in the Ø4.5 pull-screw holes, tip with the push set screw) and the sensor board slots (±1.5 mm); centre the stop (slots ±1.75 mm) until the pin edges do not move when the pin holder is moved ±5 mm along the beam (telecentricity check); focus the sensor (slots ±5 mm) for the steepest edge. Accept the module when it sees at least -3.5 … 50.5 mm; all 240 simulated builds do once centred (docs/optics/cheap-lenses.md).
 5. Illuminator: focus the slit (slots ±5 mm) for the flattest open beam and the steepest edge on the reference receiver; centre it with the mirror.
 6. Lock: tighten every adjustment screw (threadlocker, medium strength), then a dot of UV-curing adhesive across each slot end and on the mirror foot edge (lock and witness mark). Record pin diameter and the 50 mm block with the module's serial number.
 7. Unscrew the plate, slide it into the tube from the rear (caps off), fix it from below with the same screws, fit rods, gaskets, caps; pass both cables through the glands in the side walls, plug in the sensor cable and join the LED cable to the star's leads with a small in-line plug (type not chosen), both from the open rear end.
-8. On the lathe the master ring and the running datum (chuck band) calibrate what the tube, bracket and machine add.
+8. On the lathe the master ring and the running datum (ring on the spindle flange) calibrate what the tube, bracket and machine add.
 
 ## Gaps
 

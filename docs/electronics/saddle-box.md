@@ -14,7 +14,7 @@ checks it for overlaps and writes `cad/reports/saddle_box.json`; `cad/gen/cable_
 | Place | upright on the scanner foot, back 2.8 mm from the post. Head frame: x 196.8 to 227.2, y −35.4 to 30, z −90.9 to 24.5. Machine X = x, Y = z, Z = beam plane − y |
 | Lid | faces machine X +, away from the post, four M4 screws |
 | Glands to the scanner | M16 at z −40 for the sensor cable, M12 at z 2 for the LED cable |
-| Glands to the cable chain | M16 at z −70 and M12 at z −19. All four glands sit on x 212 of the face away from the turret (y 30), because the boring bars pass the other face when the turret turns (issue #170). They stick out 26 and 22 mm |
+| Glands to the cable chain | M16 at z −70 and M12 at z −19. All four glands sit on x 212 of the face away from the turret (y 44.2), because the boring bars pass the other face when the turret turns (issue #170). They stick out 26 and 22 mm |
 | Chain cable 1 | 10 × 0.14 mm² shielded, PUR, 6.7 mm, at least 50 mm bend when moving, 75 mm in the chain (LAPP UNITRONIC FD CP plus 0028885, issue #175). All ten cores are used: 5 V and GND two each, spindle A/B/Z, Z scale or Z motor signal A/B/Z. The shield is no conductor for current |
 | At the cabinet end | [lathe-board.md](lathe-board.md): makes these six signals and the fused 5 V from the Z drive, the spindle encoder and a 5.2 V supply (issue #183) |
 | Chain cable 2 | USB, 2 twisted pairs of 0.25 mm² shielded, PUR, 6.6 mm (LAPP UNITRONIC FD CP (TP) plus 0030919, issue #178), at least 50 mm bend when moving, 27 mm fixed. See [carrier-board.md](carrier-board.md) |
@@ -42,7 +42,7 @@ spacing on the maker's drawing, boss size assumed: check it on the part before d
 | Overlaps between the parts | 0 | calculated (SolidCraft) |
 | Heat in the box | 1.07 W at most: LED driver 0.77, module 0.3 | calculated and assumed |
 | Box over air temperature | 4.1 K, with 10 W/(m² K) | calculated, coefficient assumed |
-| Cable from sensor board to Black Pill | about 0.4 m: 0.16 m outside, the rest in head and box | calculated |
+| Cable from sensor board to Black Pill | about 0.4 m: 0.15 m outside, the rest in head and box | calculated |
 | Load on clock and analogue lines | about 60 pF at 150 pF/m | calculated, value per metre assumed |
 | Voltage lost on 3 m of chain cable | 0.25 V at 0.6 A with two cores per pole | calculated, 0.14 Ω/m per core assumed |
 

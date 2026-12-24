@@ -57,9 +57,12 @@ USAGE:
   intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                    [--dark DIR] [--flat DIR] [--max-edges N]
                    [--rezero DATUM-DIR [--rezero-center MM]]
+                   [--ref ref.json --flange DIR [--flange-after DIR] [--ref-out ref.json]]
+                                                       centerline from the ring on the spindle
+                                                       flange, read for one turn before (and
+                                                       after) the scan
                    [--ref ref.json --band DIR [--band-after DIR] [--ref-out ref.json]]
-                                                       centerline from the chuck band, read for
-                                                       one turn before (and after) the scan
+                                                       the same from the chuck band
   intuiscan reference flange <DIR> --calib calib.json --out ref.json [--pin DIR [--pin-center MM]]
                                                        record the plate on the spindle flange,
                                                        once, against a gauge pin
@@ -706,7 +709,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
             off
         }
     };
-    // Centerline from the chuck band, angle by angle (issue #143).
+    // Centerline from the spindle flange or the chuck band, angle by angle (issues #143, #150).
     let axis = match a.get("ref") {
         None => None,
         Some(p) => {
@@ -719,10 +722,15 @@ fn cmd_replay(a: &Args) -> Res<()> {
                 info.source = combine_sources([info.source.as_deref(), s.as_deref()]);
                 reference::read(&f, c, method).map_err(|e| format!("{d}: {e}"))
             };
-            let before = read(a.need("band").map_err(|_| "--ref needs --band")?)?;
-            let after = a.get("band-after").map(read).transpose()?;
+            let (on, name) = match (a.get("flange"), a.get("band")) {
+                (Some(_), None) => (reference::Surface::Flange, "flange"),
+                (None, Some(_)) => (reference::Surface::Band, "band"),
+                _ => return Err("--ref needs either --flange or --band".into()),
+            };
+            let before = read(a.need(name)?)?;
+            let after = a.get(&format!("{name}-after")).map(read).transpose()?;
             info.source = combine_sources([info.source.as_deref(), r.source.as_deref()]);
-            let ax = r.axis(&before, after.as_ref())?;
+            let ax = r.axis(on, &before, after.as_ref())?;
             info.datum_z_mm = Some(ax.z_mm);
             info.datum_drift_um = ax.drift_mm.map(|d| d * 1e3);
             if !ax.problems.is_empty() {
@@ -733,7 +741,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
                 warns.push("frames without a spindle angle use the mean centerline".into());
             }
             eprintln!(
-                "replay: centerline from the band: {:+.2} um{}",
+                "replay: centerline from the {name}: {:+.2} um{}",
                 ax.x_c.mean_mm * 1e3,
                 info.datum_drift_um
                     .map_or(String::new(), |d| format!(", {d:+.2} um during the scan"))
@@ -741,12 +749,12 @@ fn cmd_replay(a: &Args) -> Res<()> {
             if let Some(p) = a.get("ref-out") {
                 // A reading that failed a check must not become the new normal.
                 if ax.problems.is_empty() {
-                    let t = r.band.as_ref().expect("axis() needs the band table");
-                    let last = after.as_ref().unwrap_or(&before);
-                    r.last_x_c_mm = Some(last.x.mean_mm - t.r.mean_mm);
+                    r.last_x_c_mm = Some(ax.last_mm);
                     std::fs::write(p, r.to_json()).map_err(|e| format!("{p}: {e}"))?;
                 } else {
-                    warns.push(format!("{p} not written: the band reading failed a check"));
+                    warns.push(format!(
+                        "{p} not written: the {name} reading failed a check"
+                    ));
                 }
             }
             Some(ax)

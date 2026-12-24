@@ -5,6 +5,23 @@ Status 2026-12-21: kinematic simulation (`sim/e2e/study_chuck_datum.py`, results
 The scan sequence of §4 is in the runtime since 2026-12-22 (issue #143):
 `docs/formats/reference-v1.md`.
 
+**On the Intui lathe (2026-12-24, issues #150, #144).** The lathe is designed now, and it settles
+which reference is used. The spindle flange itself is the ring: one piece with the shaft, Ø96, Z −12 … −4 counted from
+the back of the chuck, read with the beam at Z −8 (IntuiLATHE `mechanics/params/spindle.yaml`, no overlap in its
+collision check). So:
+
+- **The flange is read before every scan** (`replay --ref --flange`). It lies behind the chuck, whose rim stands
+  2 mm further out, and it keeps its table when the chuck is changed. Coolant can still run onto it, so the checks for dirt stay
+  (2 µm jump or runout, 1 in 10 frames off the curve). Spinning the chuck up before the reading should throw drops off; not tried.
+- **The chuck band is optional**, for a check of the seating and of the warm-up. It cannot be covered.
+- It costs little: worst |D error| p95 1.30 µm with the flange against 1.24 µm with the band after 4 h of warm-up, 3.0 against
+  2.3 µm after 1 h (`run_two(300, dz_flange=57)`, prediction). So the machine should be warm, as before.
+- **The separate 22 mm reference plate of §3b is not built.** There is no extra joint, overhang or runout to check.
+- The three M8 studs of the chuck bulge the ring by 2.4 µm beside each hole (IntuiLATHE issue 114, calculated). The table
+  is made with the nuts tight and holds that; nuts tightened 30 % differently change it by 0.7 µm.
+
+§1 to §3b below are the way there, for a chuck and spindle that have no such flange.
+
 Owner's concept: a reference surface sits directly on the spindle, behind the chuck where
 chips and tools never touch it, so it never changes. The head scans it every time, its
 profile is known for every encoder step, and every measurement is referred to it.
@@ -172,7 +189,8 @@ a Ø40 rod within 0.31 … 0.65 µm; with the centerline frozen at the calibrati
 - The axis tilt and spindle-nose warm-up ranges are assumptions; the bench test should
   measure them with a rod and a thermometer at the spindle nose.
 - The band is on the chuck, so chips and coolant can reach it; the 2 µm jump check is the
-  only guard (a cover is impossible on a rotating chuck).
+  only guard (a cover is impossible on a rotating chuck). On the Intui lathe the flange behind the chuck is read instead
+  (see the top); how clean it stays has to be tried.
 - `R_flange(θ)` is recorded against a mean axis position, so it also holds the error motion
   that the spindle repeats every turn. What the runtime removes from the part angle by angle is
   the *change* since the table was made, not the repeatable error motion itself, as §1 says. Separating

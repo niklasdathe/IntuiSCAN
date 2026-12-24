@@ -72,6 +72,7 @@ intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
 intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                  [--dark DIR] [--flat DIR] [--max-edges N]
                  [--rezero DIR [--rezero-center MM]]
+                 [--ref ref.json --flange DIR [--flange-after DIR] [--ref-out ref.json]]
                  [--ref ref.json --band DIR [--band-after DIR] [--ref-out ref.json]]
 intuiscan reference flange <dir> [--pin DIR] --calib calib.json --out ref.json
 intuiscan reference band|check <dir> --flange DIR --ref ref.json --calib calib.json
@@ -117,6 +118,9 @@ intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
   `X_c(theta) = X_band(theta) - R_band(theta)`. `reference` records the tables, checks how
   the chuck sits and whether the machine is warm: `docs/formats/reference-v1.md`. Rendered
   two-hour warm-up run: D error 0.65 um instead of 15.4 um (`docs/sim/report.md` §8.1).
+* Spindle flange (issue #150): `replay --ref --flange` does the same with the ring behind the chuck,
+  `X_c(theta) = X_flange(theta) - R_flange(theta)`. It needs no band table and no new table after a chuck
+  change. This is the usual way on the Intui lathe; the band is there to check seating and warm-up.
 * Swept pins (issue #103): `calibrate --sweep DIR[,DIR...]` takes captures of certified pins
   that are moved across the field, both edges in view, to positions nobody has to know, and
   fits a map with one knot per millimetre instead of a polynomial (`sweep`, key `field` in
