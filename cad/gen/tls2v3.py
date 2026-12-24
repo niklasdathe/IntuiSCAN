@@ -115,7 +115,9 @@ TX_GLAND = (85.0, 9.5)             # y, z: beside the LED; low, so the cable's t
 # it as built here, not mirrored: x = machine X, y = beam plane - machine Z, z = machine Y (issue #126).
 BRIDGE = dict(y=(70.0, 100.0), top=72.0, t=6.0, post=194.0)
 BRIDGE_END = -158.0                # the bridge has to end here (-170 in the lathe today) for the LED cable's turn
-BOX_X, BOX_Y = 212.0, 30.0         # cable entry face of the electronics box: middle x, y (issue #128)
+BOX_X, BOX_Y = 212.0, 44.2         # cable entry face of the electronics box: middle x, y (issue #128); 14.2 mm further from the turret since the
+#                                    lathe carries the head 109 instead of 125 mm in front of the tools (IntuiLATHE issue 91)
+TX_TURN_Y = 95.0                   # where the LED cable turns down to the box, so that its last bend fits
 BOX_RX_Z, BOX_TX_Z = -40.0, 2.0    # its two glands (cad/gen/saddle_box.py)
 BOX_CHAIN_Z, BOX_USB_Z = -70.0, -19.0   # the two outgoing ones on the same face: the boring bars pass the other (issue #170)
 LED_STAR_T = 1.6                   # 20 mm star board
@@ -255,7 +257,7 @@ def cable_runs(L):
     x2 = x1 + (top - z)                                 # the 45 deg line reaches the bridge height here
     assert (top - z) * math.sqrt(2) >= t1_ + t2_, "no room between the two bends of the LED cable"
     tx = [((x0, y, z), None), ((x1, y, z), rt), ((x2, y, top), rt), ((150.0, y, top), 60.0),
-          ((BOX_X, y, top + 9.0), rt), ((BOX_X, y, BOX_TX_Z), rt),
+          ((BOX_X, TX_TURN_Y, top + 9.0), rt), ((BOX_X, TX_TURN_Y, BOX_TX_Z), rt),
           ((BOX_X, BOX_Y + GLAND_M12["length"] - GLAND_M12["thread"], BOX_TX_Z), None)]
     return {"rx": (dr, rx), "tx": (dt, tx)}
 

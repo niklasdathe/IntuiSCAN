@@ -22,7 +22,7 @@ the radius of two reference surfaces over the spindle angle.
 |---|---|
 | `calibration`, `method` | the tables are readings of one frozen calibration with one edge method; the runtime refuses them with any other |
 | `flange`, `band` | table `R(θ) = mean + Σ cos_mm[k−1]·cos kθ + sin_mm[k−1]·sin kθ` (mm, k = 1…15 at most), the Z it was read at, frames used and RMS of what the series leaves over. `band` is absent until it is recorded |
-| `last_x_c_mm` | mean axis position at the last accepted band reading, for the 2 µm jump check |
+| `last_x_c_mm` | mean axis position at the last accepted reading of band or flange, for the 2 µm jump check |
 | `last_step_mm` | mean band radius minus mean flange radius at the last check, for the warm-up check |
 | `source` | `sim` when any capture in it was simulated |
 
@@ -42,16 +42,19 @@ The two cannot be told apart without a reversal test. The band table is made fro
 intuiscan reference flange flange/ [--pin pin/] --calib calib.json --out ref.json
 # after every chuck change: the band from the flange
 intuiscan reference band band/ --flange flange/ --ref ref.json --calib calib.json --out ref.json
+# every scan on the Intui lathe: flange, part, flange. No band needed (issue #150)
+intuiscan replay part/ --calib calib.json --ref ref.json --flange before/ --flange-after after/ \
+                 --ref-out ref.json --out edges.csv
 # seating and warm-up, any time; --minutes = time since the last check
 intuiscan reference check band/ --flange flange/ --ref ref.json --calib calib.json --minutes 10
-# every scan: band, part, band
+# or from the band: band, part, band
 intuiscan replay part/ --calib calib.json --ref ref.json --band before/ --band-after after/ \
                  --ref-out ref.json --out edges.csv
 ```
 
 | Check | Limit | Result |
 |---|---|---|
-| runout of the band against its table | 2 µm | datum invalid: dirt, or the chuck moved |
+| runout of the band or flange read for a scan against its table | 2 µm | datum invalid: dirt, or the chuck moved |
 | mean axis against the last accepted reading | 2 µm | datum invalid: dirt, bumped head, not warm yet |
 | more than 1 in 10 frames off the curve | – | datum invalid: dirt |
 | axis before against after the scan | 1 µm | datum invalid: drift during the scan |

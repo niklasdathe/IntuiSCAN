@@ -239,7 +239,7 @@ pub struct Reference {
     pub flange: Table,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub band: Option<Table>,
-    /// Mean axis position at the last accepted band reading (mm).
+    /// Mean axis position at the last accepted reading of band or flange (mm).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_x_c_mm: Option<f64>,
     /// Mean band radius minus mean flange radius as seen at the last check (mm).
@@ -272,6 +272,16 @@ impl Check {
     }
 }
 
+/// The surface a scan takes the axis from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Surface {
+    /// The rim of the chuck: nearest to the part, open to chips, new table after every
+    /// chuck change.
+    Band,
+    /// The ring on the spindle behind the chuck: sheltered by it, keeps its table.
+    Flange,
+}
+
 /// The axis over the spindle angle for one scan.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Axis {
@@ -279,6 +289,8 @@ pub struct Axis {
     pub z_mm: f64,
     /// Mean after minus mean before the scan (mm), when both were read.
     pub drift_mm: Option<f64>,
+    /// Mean of the newest reading (mm), for `last_x_c_mm`.
+    pub last_mm: f64,
     /// Why the datum must not be trusted; empty when all checks passed.
     pub problems: Vec<String>,
 }
@@ -373,26 +385,43 @@ impl Reference {
         })
     }
 
-    /// The axis for a scan from the band read before it and, better, also after it.
-    pub fn axis(&self, before: &Reading, after: Option<&Reading>) -> Result<Axis, String> {
-        let t = self
-            .band
-            .as_ref()
-            .ok_or("no band table: run `reference band` first")?;
+    /// Table of one of the two surfaces.
+    fn surface(&self, s: Surface) -> Result<&Table, String> {
+        match s {
+            Surface::Flange => Ok(&self.flange),
+            Surface::Band => self
+                .band
+                .as_ref()
+                .ok_or("no band table: run `reference band` first".into()),
+        }
+    }
+
+    /// The axis for a scan from one surface read before it and, better, also after it.
+    pub fn axis(
+        &self,
+        on: Surface,
+        before: &Reading,
+        after: Option<&Reading>,
+    ) -> Result<Axis, String> {
+        let t = self.surface(on)?;
+        let (name, moved) = match on {
+            Surface::Band => ("band", "dirt, or the chuck moved"),
+            Surface::Flange => ("flange", "dirt, or its nuts were tightened differently"),
+        };
         let mut problems = Vec::new();
         let mut one = |r: &Reading, when: &str| -> Result<Series, String> {
-            same_z(&format!("the band {when} the scan"), r, t)?;
+            same_z(&format!("the {name} {when} the scan"), r, t)?;
             let x = r.x.minus(&t.r);
             let d = x.max_runout();
             if d > RUNOUT_LIMIT_MM {
                 problems.push(format!(
-                    "band {when} the scan: runout differs from its table by {:.1} um (dirt, or the chuck moved)",
+                    "{name} {when} the scan: runout differs from its table by {:.1} um ({moved})",
                     d * 1e3
                 ));
             }
             if r.outliers * 10 > r.n {
                 problems.push(format!(
-                    "band {when} the scan: {} of {} frames off the curve (dirt)",
+                    "{name} {when} the scan: {} of {} frames off the curve (dirt)",
                     r.outliers,
                     r.n + r.outliers
                 ));
@@ -416,7 +445,9 @@ impl Reference {
                 problems.push(format!("axis moved by {:+.1} um during the scan", d * 1e3));
             }
         }
+        let last_mm = b.as_ref().unwrap_or(&a).mean_mm;
         Ok(Axis {
+            last_mm,
             x_c: b.map_or(a.clone(), |b| a.average(&b)),
             z_mm: t.z_mm,
             drift_mm,
@@ -522,6 +553,7 @@ mod tests {
         r2.last_x_c_mm = None;
         let ax = r2
             .axis(
+                Surface::Band,
                 &reading(2.0, |t| band(t) - 0.0070),
                 Some(&reading(2.0, |t| band(t) - 0.0066)),
             )
@@ -538,15 +570,28 @@ mod tests {
     fn limits_of_the_scan_sequence() {
         let r = reference();
         let at = |e: f64| reading(2.0, move |t| band(t) + 0.0123 + e);
-        assert!(r.axis(&at(0.0019), None).unwrap().problems.is_empty());
-        assert_eq!(r.axis(&at(0.0021), None).unwrap().problems.len(), 1);
         assert!(r
-            .axis(&at(0.0), Some(&at(0.0009)))
+            .axis(Surface::Band, &at(0.0019), None)
             .unwrap()
             .problems
             .is_empty());
         assert_eq!(
-            r.axis(&at(0.0), Some(&at(0.0011))).unwrap().problems.len(),
+            r.axis(Surface::Band, &at(0.0021), None)
+                .unwrap()
+                .problems
+                .len(),
+            1
+        );
+        assert!(r
+            .axis(Surface::Band, &at(0.0), Some(&at(0.0009)))
+            .unwrap()
+            .problems
+            .is_empty());
+        assert_eq!(
+            r.axis(Surface::Band, &at(0.0), Some(&at(0.0011)))
+                .unwrap()
+                .problems
+                .len(),
             1
         );
         let fl = reading(-62.0, flange);
@@ -565,7 +610,26 @@ mod tests {
         assert_eq!(c.warm(20.0), Some(true));
         assert_eq!(c.warm(1.0), None);
         // the wrong surface under the beam
-        assert!(r.axis(&reading(-62.0, flange), None).is_err());
+        assert!(r
+            .axis(Surface::Band, &reading(-62.0, flange), None)
+            .is_err());
+    }
+
+    // Reference: closed form, X_c = X_flange − R_flange(θ), needs no band table; limits as above.
+    // On the Intui lathe the ring sits behind the chuck, so it is read before every scan (issue #150).
+    #[test]
+    fn the_flange_alone_carries_the_axis() {
+        let mut r = reference();
+        r.band = None;
+        let at = |e: f64| reading(-62.0, move |t| flange(t) + 0.0123 + e);
+        let ax = r
+            .axis(Surface::Flange, &at(0.0004), Some(&at(0.0008)))
+            .unwrap();
+        assert!((ax.at(2.0) - 0.0129).abs() < 1e-9 && ax.problems.is_empty());
+        assert_eq!(ax.z_mm, -62.0);
+        let ax = r.axis(Surface::Flange, &at(0.0021), None).unwrap();
+        assert_eq!(ax.problems.len(), 1);
+        assert!(r.axis(Surface::Band, &at(0.0), None).is_err());
     }
 
     // Reference: closed form; a chip that lifts the edge by 30 µm over 4 of 125 frames must
@@ -577,7 +641,7 @@ mod tests {
             band(t) + 0.0123 + if (2.0..2.2).contains(&t) { 0.030 } else { 0.0 }
         });
         assert_eq!(chip.outliers, 4);
-        let ax = r.axis(&chip, None).unwrap();
+        let ax = r.axis(Surface::Band, &chip, None).unwrap();
         assert!((ax.x_c.mean_mm - 0.0123).abs() < 1e-7);
         assert!(ax.problems.is_empty());
         // half a turn is not a revolution

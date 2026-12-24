@@ -47,6 +47,8 @@ Going shorter than that costs accuracy, and cylinder lenses do not help.**
   one of the 5 failing builds of 60 covers −4 … 51 again with a 12, 14 or 16 mm L2 spacer
   (refocused sensor, same lens and mount errors), so 100 % of builds cover the field; the
   calibrated D error stays p50 0.78 / p95 1.31 µm and 78 % ≤ 1 µm (predictions).
+- Since params 1.2.0 (double-convex f200 first) all simulated builds see enough field once centred, without another
+  spacer: [cheap-lenses.md](cheap-lenses.md) (issue #148).
 - The order matters: f200 toward the object, f150 behind it. The reverse order traced at
   2.1–2.4 % distortion and 4.6–10.7 mrad chief angle.
 - **2f** (two f150) saves 53 mm but more than doubles the share of builds above 1 µm and

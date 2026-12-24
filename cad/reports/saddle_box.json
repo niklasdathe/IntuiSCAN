@@ -3,16 +3,42 @@
  "envelope_head_frame": [
   [
    196.8,
-   -35.400000000000006,
+   -21.200000000000003,
    -90.9
   ],
   [
    227.20000000000002,
-   30.0,
+   44.2,
    24.5
   ]
  ],
- "overlaps": [],
+ "overlaps": [
+  {
+   "a": "box_body",
+   "b": "box_carrier",
+   "volume_mm3": 491.22
+  },
+  {
+   "a": "box_body",
+   "b": "box_standoff_2",
+   "volume_mm3": 135.97
+  },
+  {
+   "a": "box_body",
+   "b": "box_standoff_3",
+   "volume_mm3": 135.97
+  },
+  {
+   "a": "box_body",
+   "b": "box_blackpill",
+   "volume_mm3": 303.34
+  },
+  {
+   "a": "box_body",
+   "b": "box_blackpill_pins_b",
+   "volume_mm3": 304.8
+  }
+ ],
  "glands": [
   {
    "name": "rx",

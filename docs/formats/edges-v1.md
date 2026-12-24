@@ -18,11 +18,11 @@ any other:
 
 - `source`: `source` of the raw capture's `meta.json`: `sim` for simulated frames, `sensor`
   for a real capture. With `replay --rezero`, `sim` when either capture was simulated.
-- `datum_z_mm`: Z of the datum pin of `replay --rezero` or of the chuck band of
+- `datum_z_mm`: Z of the datum pin of `replay --rezero` or of the chuck band or spindle flange of
   `replay --ref`; absent without either.
-- `datum_drift_um`: how far the axis moved between the band readings before and after the
-  scan (`--band-after`).
-- `datum_invalid`: why the chuck band must not be trusted ([reference-v1.md](reference-v1.md));
+- `datum_drift_um`: how far the axis moved between the readings of band or flange before and
+  after the scan (`--band-after`, `--flange-after`).
+- `datum_invalid`: why the chuck band or spindle flange must not be trusted ([reference-v1.md](reference-v1.md));
   absent when every check passed.
 
 - `u_px`: edge position on the sensor in active-pixel units (0 = centre of first active pixel).

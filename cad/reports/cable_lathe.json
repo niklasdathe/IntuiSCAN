@@ -1,18 +1,20 @@
 {
- "note": "overlaps (mm3) of the scanner's envelopes with IntuiLATHE's design in each pose; model against model. SolidCraft, and meshes for the space the turning turret sweeps (swing, swing_master)",
+ "note": "overlaps (mm3) of the scanner's envelopes with IntuiLATHE's design in each pose; model against model, meshes, from 4 mm3 on; swing and swing_master: the space the turning turret sweeps",
  "overlaps": {
   "cut": [],
   "bore": [],
   "scan": [],
+  "scan_end": [],
   "master": [],
   "tailstock": [],
+  "tailstock_near": [],
   "chuck": [],
   "swing": [],
   "swing_master": []
  },
  "cable_length_mm": {
-  "rx": 159,
-  "tx": 561
+  "rx": 145,
+  "tx": 557
  },
  "unexplained": []
 }

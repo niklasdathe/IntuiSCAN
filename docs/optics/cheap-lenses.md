@@ -37,6 +37,25 @@ The 10 % is chosen here; no standard sets it. All builds of options 0, 1, 2 and 
 - **Slit:** option 2 needs 2.20 × 0.67 mm plus 0.45 mm centring allowance on each side, which is
   3.10 × 1.57 mm. The slit of 3.10 × 1.60 mm stays.
 
+## Does every scanner see the whole field? (issue #148)
+
+Yes, enough of it, once its sensor is centred as the alignment procedure asks. The 3 % above are 7 of 240 builds with the
+sensor where the drawing puts it. All of them have a strong L1 and a weak L2 pair, each 3 to 5 % off, so the picture is up to
+0.4 mm too large for the sensor (`python3 -m sim.optics.studies.field_fit`, same builds, prediction):
+
+| 240 builds | sensor as drawn | sensor centred (at most 0.51 of the 1.5 mm slot) |
+|---|---|---|
+| see −4 … 51 mm | 97.1 % | 97.9 % (235) |
+| see −3.5 … 50.5 mm | – | **100 %** |
+
+![Field of every build](../figures/optics/field_fit.png)
+
+The narrowest one sees 54.56 mm, −3.78 … 50.78 when centred. That still holds the edge of a D100 part with 0.78 mm to spare
+and both edges of a D7 pin. So a module is accepted from **−3.5 … 50.5 mm**, checked in step 4 of
+`docs/cad/tls2v3_alignment.md`, and no shim is needed. Its error on D stays at 0.6 to 1.1 µm. Should a batch of lenses
+be further off, an L2 gap of 15 or 16 instead of 17 mm brings back −4 … 51 (all five cases, error 0.7 to 1.2 µm); the focal
+lengths are measured before the slots are cut anyway (issue #165).
+
 ## Lens positions (distance from the spindle axis along the light path, mm)
 
 | Surface | today | option 2 | option 3c |

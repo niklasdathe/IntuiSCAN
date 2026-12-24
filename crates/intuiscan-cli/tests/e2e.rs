@@ -724,6 +724,16 @@ fn the_chuck_band_carries_the_axis_through_drift_and_a_chuck_change() {
     assert!((info.datum_drift_um.unwrap() - 0.6).abs() < 0.3);
     assert!(info.datum_invalid.is_none(), "{info:?}");
     assert!((info.datum_z_mm.unwrap() - 2.0).abs() < 1e-6);
+    // the same from the ring behind the chuck alone (issue #150)
+    let f2 = ring(root, "f2", -62.0, 0.0121, 409, flange);
+    let f3 = ring(root, "f3", -62.0, 0.0125, 410, flange);
+    ok(&[&with[..], &["--flange", &f2, "--flange-after", &f3]].concat());
+    let (x, info) = mean(e);
+    assert!((x - 7.0).abs() < 0.3e-3, "{x}");
+    assert!(info.datum_invalid.is_none(), "{info:?}");
+    assert!((info.datum_z_mm.unwrap() + 62.0).abs() < 1e-6);
+    let (both, out) = run(&[&with[..], &["--flange", &f2, "--band", &b2]].concat());
+    assert!(!both && out.contains("either --flange or --band"), "{out}");
     // the chuck was changed: the old table does not fit, and the scan says so
     let b4 = ring(root, "b4", 2.0, 0.0125, 407, new);
     let out = ok(&[&with[..], &["--band", &b4]].concat());

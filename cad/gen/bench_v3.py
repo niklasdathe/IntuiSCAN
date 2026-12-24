@@ -275,7 +275,8 @@ def write_md(rep):
         f"4. Receiver: centre the field on the pixel line with the mirror (rotation in the Ø4.5 pull-screw holes, "
         f"tip with the push set screw) and the sensor board slots (±{tr['sensor_x']:g} mm); centre the stop "
         f"(slots ±{tr['stop_xz']:g} mm) until the pin edges do not move when the pin holder is moved ±5 mm along the "
-        f"beam (telecentricity check); focus the sensor (slots ±{tr['sensor_focus']:g} mm) for the steepest edge.",
+        f"beam (telecentricity check); focus the sensor (slots ±{tr['sensor_focus']:g} mm) for the steepest edge. "
+        "Accept the module when it sees at least -3.5 … 50.5 mm; all 240 simulated builds do once centred (docs/optics/cheap-lenses.md).",
         f"5. Illuminator: focus the slit (slots ±{tr['source_focus']:g} mm) for the flattest open beam and the "
         "steepest edge on the reference receiver; centre it with the mirror.",
         "6. Lock: tighten every adjustment screw (threadlocker, medium strength), then a dot of UV-curing adhesive "
@@ -283,7 +284,7 @@ def write_md(rep):
         "block with the module's serial number.",
         "7. Unscrew the plate, slide it into the tube from the rear (caps off), fix it from below with the same screws, "
         "fit rods, gaskets, caps; pass both cables through the glands in the side walls, plug in the sensor cable and join the LED cable to the star's leads with a small in-line plug (type not chosen), both from the open rear end.",
-        "8. On the lathe the master ring and the running datum (chuck band) calibrate what the tube, bracket and "
+        "8. On the lathe the master ring and the running datum (ring on the spindle flange) calibrate what the tube, bracket and "
         "machine add.", "",
         "## Gaps", "",
         "- torque values and adhesive not chosen (assumed: M3 in aluminium, medium threadlocker, UV acrylic)",

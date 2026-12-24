@@ -6,8 +6,8 @@
 Needs a checkout of github.com/niklasdathe/IntuiLATHE and its Python packages (gmsh, manifold3d). Builds the lathe
 in each of its poses, takes out the lathe's own copy of the head, puts the outside cable runs of cad/gen/tls2v3.py (as cylinders of the largest cable
 diameter along the rounded path), the glands, both module envelopes and the box envelope into it, and
-asks SolidCraft for overlaps. The space that the turning turret
-sweeps (IntuiLATHE design/fit.py) is compared as meshes. Writes cad/reports/cable_lathe.json and docs/figures/cad/tls2v3_lathe_cables.png.
+compares them as meshes (manifold3d, as IntuiLATHE's design/fit.py; SolidCraft's own check took over ten minutes),
+also with the space that the turning turret sweeps. Writes cad/reports/cable_lathe.json and docs/figures/cad/tls2v3_lathe_cables.png.
 
 Frame: the head stands on the lathe as it is built, arms back beside the headstock:
 machine X = x, machine Y = z, machine Z = beam plane - y. That is a rotation (determinant +1). The way of the
@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -93,37 +92,30 @@ def bodies(E, L):
     return out
 
 
-def script(pose, z0, E, S, mine):
-    """Commands of one pose. Built one after the other: the lathe's scene keeps module state."""
-    from sclib import mat
-    zb = z0 - E.M.BEAM_D
+def check(E, mine, pose, z0):
+    """Overlaps of our bodies with the lathe in one pose: {(ours, lathe part): mm3}, meshes against meshes. From 4 mm3 on, as in
+    IntuiLATHE's own check: bodies that only touch show slivers."""
+    from design import fit as F
+    from turret.meshfit import meshes, overlaps
     parts = [p for p in E.scene(pose) if not of_head(p[0])]
-    place = mat(np.eye(3), (0, 0, zb))
-    ours = [(n, P, place, "scanner_new") for n, P in mine]
-    cmds = S.scene_cmds(parts + ours, 0) + [{"command": "inspect.interference", "params": {
-        "bodies": [p[0] for p in ours], "against": [p[0] for p in parts], "budget_s": 600}}]
-    return pose, cmds, {p[0] for p in ours}
-
-
-def check(job):
-    """Overlaps of our bodies with the lathe in one pose: {(ours, lathe part): mm3}."""
-    pose, cmds, names = job
-    f = os.path.join(V3.TMP, f"cable_lathe_{pose}.json")
-    r = V3.sclib.run_script(cmds, f, results=True)
-    r = r[-1] if isinstance(r, list) else r["results"][-1]
-    if "interferences" not in r or r.get("budget_exceeded") or r.get("truncated"):
-        raise SystemExit(f"{pose}: overlap check did not finish")
-    out = {}
-    for x in r["interferences"]:
-        a, b = (x["a"], x["b"]) if x["a"] in names else (x["b"], x["a"])
-        k = (a.split(".")[0], b)
-        out[k] = out.get(k, 0.0) + x["volume_mm3"]
-    return {k: round(v, 1) for k, v in out.items() if v >= 1.0}
+    ours = [(n, P, np.array([[1.0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, z0 - E.M.BEAM_D]]), "scanner_new") for n, P in mine]
+    solid = meshes(parts + ours, F.CHORD)
+    names, out = {p[0] for p in ours}, {}
+    lathe = {n: (solid[n] if A is None else solid[n].transform(np.asarray(A)[:3])) for n, _, A, _ in parts}
+    box = {n: np.array(q.bounding_box()) for n, q in lathe.items()}
+    for n, P, A, _ in ours:
+        q = solid[n].transform(A)
+        c = np.array(q.bounding_box())
+        near = [(m, None, None, "lathe") for m in lathe if (c[:3] < box[m][3:]).all() and (box[m][:3] < c[3:]).all()]
+        for a, b, v in overlaps([(n, None, None, "ours"), *near], {n: q} | {m[0]: lathe[m[0]] for m in near}, same=False):
+            k = (n.split(".")[0], b if a in names else a)
+            out[k] = round(out.get(k, 0.0) + v, 1)
+    return out
 
 
 def poses(E):
-    M = E.M                                           # tool plane of each pose, as enclosure.scene
-    return {"cut": 124.0, "bore": 124.0, "scan": 114.0 + M.BEAM_D, "master": -8.0 + M.BEAM_D, "tailstock": M.TS_TOOL, "chuck": 86.0}
+    """Tool plane of each pose, as enclosure.scene places it."""
+    return {k: E.M.plane(k) for k in ("cut", "bore", "scan", "scan_end", "master", "tailstock", "tailstock_near", "chuck")}
 
 
 def sweep(E, mine):
@@ -154,12 +146,10 @@ def main(render=True):
     mine = bodies(E, L)
     os.makedirs(V3.TMP, exist_ok=True)
     P = poses(E)
-    jobs = [script(k, z, E, S, mine) for k, z in P.items()]
-    with ThreadPoolExecutor(3) as ex:
-        res = dict(zip(P, ex.map(check, jobs)))
+    res = {k: check(E, mine, k, z) for k, z in P.items()}
     res |= sweep(E, mine)
-    rep = dict(note="overlaps (mm3) of the scanner's envelopes with IntuiLATHE's design in each pose; model against model. "
-               "SolidCraft, and meshes for the space the turning turret sweeps (swing, swing_master)",
+    rep = dict(note="overlaps (mm3) of the scanner's envelopes with IntuiLATHE's design in each pose; model against model, meshes, "
+               "from 4 mm3 on; swing and swing_master: the space the turning turret sweeps",
                overlaps={k: [dict(ours=a, lathe=b, mm3=v) for (a, b), v in sorted(r.items())] for k, r in res.items()},
                cable_length_mm={m: round(V3.run_length(p)) for m, (d, p) in V3.cable_runs(L).items()})
     rep["unexplained"] = [dict(pose=k, **x) for k, r in rep["overlaps"].items() for x in r]
