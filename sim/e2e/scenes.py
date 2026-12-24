@@ -182,6 +182,7 @@ class Part:
     D: float = 10.0                    # nominal diameter (mm)
     ecc_mm: float = 0.0                # eccentric clamping (centre offset)
     ecc_phase: float = 0.0
+    ecc_slope: float = 0.0             # tilted clamping: eccentricity change per mm of z
     lobes: int = 0                     # non-round: r = R + a cos(n psi)
     lobe_amp_mm: float = 0.0
     taper_half_rad: float = 0.0        # D(z) = D + 2 z tan(a) (z<0 toward chuck)
@@ -219,9 +220,9 @@ class Part:
             h = R
         return h
 
-    def centre_offset(self, theta):
+    def centre_offset(self, theta, z=0.0):
         """Vertical offset of the part centre from the spindle axis (eccentric clamping)."""
-        return self.ecc_mm * np.sin(theta + self.ecc_phase)
+        return (self.ecc_mm - self.ecc_slope * z) * np.sin(theta + self.ecc_phase)
 
     def has_z_structure(self):
         return bool(self.steps or self.groove or (self.surface == "turned" and self.feed_mm))
@@ -545,7 +546,7 @@ def capture(build: Build, machine: Machine, part: Part, shot: Shot, path, rng,
             th = shot.theta0 + w * (t - shot.t0_s)
             z = shot.z0 + machine.vz * (t - shot.t0_s)
             xc = float(machine.Xc(z, t, th, rng)) - build.bracket_um_per_K * 1e-3 * shot.dT
-            c = xc + float(part.centre_offset(th))
+            c = xc + float(part.centre_offset(th, z))
             if table is not None:
                 x2, S2 = table.slot(z, slot)
                 xtop = c + float(part.support(th, z, +1))  # nominal (envelope)

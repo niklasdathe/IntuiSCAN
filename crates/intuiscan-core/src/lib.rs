@@ -7,6 +7,7 @@
 //! * [`calib`] — u → X map and centerline from certified artifacts (calib-v1)
 //! * [`profile`] — Z binning, θ aggregation, runout, shoulder detection (profile-v1)
 //! * [`edges_io`] — edges-v1 CSV
+//! * [`join`] — one profile from two scans of a part turned around (issue #191)
 //! * [`harmonic`] — first-harmonic (eccentricity) fit
 //! * [`sweep`] — fine field map from pins moved across the field (issue #103)
 //! * [`reference`] — chuck band and flange plate as running datum (reference-v1, issue #143)
@@ -18,6 +19,7 @@ pub mod calib;
 pub mod edge;
 pub mod edges_io;
 pub mod harmonic;
+pub mod join;
 pub mod math;
 pub mod pipeline;
 pub mod preprocess;

@@ -1,0 +1,160 @@
+{
+ "slide mapped": {
+  "straightness_um_per_300mm": 0.0,
+  "join": {
+   "offset_mm": -170.661504,
+   "found_by": "shape",
+   "seam_z": -85.45,
+   "shared": {
+    "from": -151.0,
+    "to": -19.96150399999999
+   },
+   "hidden": [],
+   "missing_mm": 0.0,
+   "length_mm": 171.161504,
+   "diameter_difference": {
+    "mean_um": -0.040978893923790644,
+    "max_um": -0.5600865275958711,
+    "slope_um_per_100mm": -0.011624149401017969,
+    "n": 1295
+   },
+   "clamping": [
+    {
+     "runout_jaws_um": 14.20089813998372,
+     "runout_free_um": 14.13245716974225,
+     "tilt_um_per_100mm": 0.02283470899744065
+    },
+    {
+     "runout_jaws_um": 79.33116799781226,
+     "runout_free_um": 49.40861502664915,
+     "tilt_um_per_100mm": 9.932318347501438
+    }
+   ]
+  },
+  "offset_error_um": 1.4960000000030504,
+  "D_err_rms_um": 0.12562590236725624,
+  "D_err_max_um": 0.40176871291741634,
+  "unflagged_frac": 0.9929947460595446,
+  "unflagged_near_edges_max_um": 0.16311310777439303,
+  "shoulders": [
+   {
+    "z": -171.011504,
+    "r_before": 4.7227515,
+    "r_after": 8.004642333333333
+   },
+   {
+    "z": -121.11150400000001,
+    "r_before": 7.999895038718345,
+    "r_after": 8.14632775005478
+   },
+   {
+    "z": -121.011504,
+    "r_before": 8.14632775005478,
+    "r_after": 9.764537493980278
+   },
+   {
+    "z": -120.91150400000001,
+    "r_before": 9.764537493980278,
+    "r_after": 9.99996249912555
+   },
+   {
+    "z": -40.05,
+    "r_before": 10.000086801643791,
+    "r_after": 8.500321432304036
+   },
+   {
+    "z": -39.95,
+    "r_before": 8.500321432304036,
+    "r_after": 7.000006581251058
+   },
+   {
+    "z": 0.05,
+    "r_before": 6.997623,
+    "r_after": 3.660405
+   }
+  ],
+  "warnings": [
+   "first scan: made from simulated data: not a measurement",
+   "first scan: u95_um leaves out the straightness of the Z slide: too small away from the datum",
+   "second scan: made from simulated data: not a measurement",
+   "second scan: u95_um leaves out the straightness of the Z slide: too small away from the datum"
+  ]
+ },
+ "slide not mapped, 10 \u00b5m/300 mm": {
+  "straightness_um_per_300mm": 10.0,
+  "join": {
+   "offset_mm": -170.65934400000003,
+   "found_by": "shape",
+   "seam_z": -85.45,
+   "shared": {
+    "from": -151.0,
+    "to": -19.959344000000016
+   },
+   "hidden": [],
+   "missing_mm": 0.0,
+   "length_mm": 171.15934400000003,
+   "diameter_difference": {
+    "mean_um": -0.024204406058017307,
+    "max_um": -3.8216697270403444,
+    "slope_um_per_100mm": -6.334848728640725,
+    "n": 1298
+   },
+   "clamping": [
+    {
+     "runout_jaws_um": 14.184405094502232,
+     "runout_free_um": 14.141931647167128,
+     "tilt_um_per_100mm": 0.014779656105007899
+    },
+    {
+     "runout_jaws_um": 79.32813905296025,
+     "runout_free_um": 49.41757912249947,
+     "tilt_um_per_100mm": 9.92210391558735
+    }
+   ]
+  },
+  "offset_error_um": 3.655999999978121,
+  "D_err_rms_um": 4.911885178298137,
+  "D_err_max_um": 7.422547539196245,
+  "unflagged_frac": 0.9929947460595446,
+  "unflagged_near_edges_max_um": 7.135029895838585,
+  "shoulders": [
+   {
+    "z": -171.00934400000003,
+    "r_before": 2.9619980000000004,
+    "r_after": 7.997222666666667
+   },
+   {
+    "z": -121.00934400000003,
+    "r_before": 8.001937675002816,
+    "r_after": 9.76642340678017
+   },
+   {
+    "z": -120.90934400000003,
+    "r_before": 9.76642340678017,
+    "r_after": 10.002047765994986
+   },
+   {
+    "z": -40.05,
+    "r_before": 10.002456569773226,
+    "r_after": 8.502731536554913
+   },
+   {
+    "z": -39.95,
+    "r_before": 8.502731536554913,
+    "r_after": 7.002393459552374
+   },
+   {
+    "z": 0.05,
+    "r_before": 7.0026765,
+    "r_after": 3.2447275
+   }
+  ],
+  "warnings": [
+   "the diameters of the two scans differ by up to 4.2 um (mean -0.0), more than their uncertainty of 1.1 um explains: slide straightness, a moved centerline, or a part marked by the jaws",
+   "first scan: made from simulated data: not a measurement",
+   "first scan: u95_um leaves out the straightness of the Z slide: too small away from the datum",
+   "second scan: made from simulated data: not a measurement",
+   "second scan: u95_um leaves out the straightness of the Z slide: too small away from the datum"
+  ]
+ }
+}

@@ -15,6 +15,7 @@ crates/
     edge        coarse localisation, 50 % threshold, erf-ESF fit, template fit, two-edge model
     calib       u_px -> X map + centerline, certified artifacts, calib-v1.json
     profile     Z bins, theta aggregation, runout harmonic, shoulders -> profile-v1.json
+    join        one profile from two scans of a part turned around in between
     reference   chuck band and spindle flange: R(theta) tables, axis X_c(theta), checks
     harmonic    x(theta) = c + R + e cos(theta - phi) fit
     edges_io    edges-v1.csv
@@ -183,6 +184,29 @@ name. Flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
 samples with any flag set (flags: 1 transition, 2 edge flags, 4 low count, 8 contamination,
 16 invalid datum, 32 no runout fit). Automatic machine correction stays disabled during
 prototype validation.
+
+## Two scans of a long part
+
+The scanner reaches 151 mm from the jaws and the jaws hide some 20 mm. Scan a longer part, turn
+it around, scan it again, both times past the free end, and join the two profiles:
+
+```
+intuiscan join first.json second.json --out profile.json [--length MM] [--face1 Z] [--face2 Z]
+```
+
+* Shoulders, grooves and cones that both scans saw place the second scan. A plain shaft has
+  none and needs `--length`, the distance between its end faces (a calliper will do). Give the
+  length anyway when a part repeats itself; if the shapes fit in several places the join
+  refuses to guess.
+* `--face1`, `--face2`: Z of the free end face in a scan that stopped before it.
+* Leave the jaws out of the scans.
+* It reports how much the diameters differ and how the part ran in each clamping. **Equal
+  diameters do not prove them right**: a slide error that is symmetric about the middle of the
+  shared stretch is the same in both scans, and so is a wrong centerline.
+
+![simulated 171 mm shaft from two scans](../figures/sim/join_tls2.png)
+
+*Simulated (`sim/e2e/study_join.py`), not measured.*
 
 ## Data rate (calculated)
 

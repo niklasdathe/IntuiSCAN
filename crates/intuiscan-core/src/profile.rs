@@ -21,6 +21,7 @@ use crate::calib::Calibration;
 use crate::edge::{flags as ef, Method};
 use crate::edges_io::{EdgeRow, EdgesInfo};
 use crate::harmonic::{fit_first_harmonic, max_gap};
+use crate::join::Join;
 use crate::raw::{combine_sources, SOURCE_SIM};
 use serde::{Deserialize, Serialize};
 
@@ -212,6 +213,9 @@ pub struct Profile {
     pub u95_excludes: Vec<String>,
     pub samples: Vec<Sample>,
     pub shoulders: Vec<Shoulder>,
+    /// Seam, hidden ends and checks of a profile joined from two scans (issue #191).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join: Option<Join>,
     #[serde(default)]
     pub warnings: Vec<String>,
 }
@@ -465,6 +469,7 @@ pub fn build_with(
         u95_excludes,
         samples: samples.into_iter().map(|s| s.1).collect(),
         shoulders,
+        join: None,
         warnings,
     })
 }
