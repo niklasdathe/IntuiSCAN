@@ -831,3 +831,54 @@ fn edges_stay_when_the_light_fades() {
     }
     let _ = std::fs::remove_dir_all(&w.root);
 }
+
+// Reference: closed form. A 30 mm part, radius 5 up to 12.05 mm (between two samples) from its
+// front face and 8 behind, seen 22 mm deep from either end, free face at z = 0: z1 + z2 = -30.
+#[test]
+fn join_two_scans_from_the_command_line() {
+    let d = tmp("join");
+    let file = |name: &str, r: &dyn Fn(f64) -> f64| {
+        let samples: Vec<String> = (0..=220)
+            .map(|k| {
+                let z = -(k as f64) / 10.0;
+                let r = r(-z);
+                format!(
+                    r#"{{"z":{z},"r_mean":{r},"r_min":{r},"r_max":{r},"runout":0.0,"n":12,"u95_um":1.0,"flags":0,"datum":"centerline"}}"#
+                )
+            })
+            .collect();
+        let p = d.join(name);
+        std::fs::write(
+            &p,
+            format!(
+                r#"{{"format":"intuiscan-profile-v1","units":"mm","axes":"","calibration":"c","method":"fit","dz":0.1,"samples":[{}],"shoulders":[]}}"#,
+                samples.join(",")
+            ),
+        )
+        .unwrap();
+        p
+    };
+    let part = |s: f64| if s < 12.05 { 5.0 } else { 8.0 };
+    let (a, b) = (file("a.json", &part), file("b.json", &|s| part(30.0 - s)));
+    let out = d.join("joined.json");
+    let run = |files: &[&PathBuf]| {
+        Command::new(env!("CARGO_BIN_EXE_intuiscan"))
+            .arg("join")
+            .args(files)
+            .arg("--out")
+            .arg(&out)
+            .output()
+            .unwrap()
+    };
+    let o = run(&[&a, &b]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let p = Profile::parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    let j = p.join.unwrap();
+    assert!((j.offset_mm + 30.0).abs() < 0.1, "{}", j.offset_mm);
+    assert!((j.length_mm - 30.0).abs() < 0.1, "{}", j.length_mm);
+    assert!(String::from_utf8_lossy(&o.stdout).contains("placed by shape"));
+    assert!(!run(&[&a]).status.success());
+    // the same scan twice is no part turned around
+    assert!(!run(&[&a, &a]).status.success());
+    let _ = std::fs::remove_dir_all(&d);
+}

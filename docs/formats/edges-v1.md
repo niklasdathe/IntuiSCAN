@@ -64,6 +64,7 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
 | `u95_excludes` | array | known error sources that `u95_um` does **not** contain (below); absent in files before issue #83, which contain none of them |
 | `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad); with enough angles also the section's form: `form_min`, `form_max` (mm), `u_ecc_um`, `sigma_um`, `theta_gap` (below) |
 | `shoulders` | array | `z`, `r_before`, `r_after` (mm) |
+| `join` | object or absent | only in a profile made by `intuiscan join` from two scans of a part turned around (below) |
 | `warnings` | array of strings | |
 
 `u95_um` is the expanded (k = 2) uncertainty estimate of `2·r_mean` (diameter) for
@@ -135,6 +136,22 @@ widest gap; the cure is another speed, 3 % away is enough.
 What still can hide without the flag: a flat less than 0.9 % of the radius deep (0.09 mm on
 Ø20), and anything shorter than about 2 mm along the part. Files without a spindle angle never carry this flag, they have
 *no run-out fit* (32).
+
+**Joined profiles** (`join`, issue #191). Z is that of the first scan. Samples below `seam_z` come
+from the second scan, turned (z = `offset_mm` − z₂), the others from the first; nothing is
+averaged. So the bins of the two parts can be shifted against each other by a part of `dz`,
+and `runout` belongs to the clamping the sample was scanned in. Samples of the second scan have no
+`ecc_phase`, `guideway` is absent (each scan had its own datum; `u95_um` contains it).
+
+| Key | Meaning |
+|---|---|
+| `offset_mm`, `found_by` | z₁ + z₂ of one point, found by `shape` or `length` |
+| `seam_z` | where the scans change over |
+| `shared` | `from`, `to`: what both scans saw |
+| `hidden`, `missing_mm` | stretches no scan saw, where known; their length, also when the end is not known |
+| `length_mm` | between the end faces: as given, else from the outermost samples (about 0.2 mm too long at `dz` 0.1) |
+| `diameter_difference` | second minus first scan on the diameter: `mean_um`, `max_um` (largest, with sign), `slope_um_per_100mm`, `n`; or null |
+| `clamping` | first and second: `runout_jaws_um`, `runout_free_um`, `tilt_um_per_100mm`; null without spindle angles |
 
 `flags` mark unreliable regions (shoulder transition 1, an edge of the sample was flagged 2, too few
 frames 4, contamination 8, invalid datum 16, no run-out fit 32, coarse angles 64). *Invalid datum* (16) is set on every one-edge sample when

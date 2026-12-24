@@ -15,6 +15,7 @@
 //! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
 //!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
 //!                  [--surface-ra UM]
+//! intuiscan join <first.json> <second.json> --out profile.json [--length MM] [--face1 Z] [--face2 Z]
 //! intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
 //! ```
 //!
@@ -25,9 +26,10 @@ use intuiscan_acq::capture_io::{read_capture, write_capture};
 use intuiscan_core::calib::{calibrate, ArtifactSet, CalCapture, Calibration};
 use intuiscan_core::edge::{DetectOptions, Method, Template};
 use intuiscan_core::edges_io;
+use intuiscan_core::join::{join, JoinOptions};
 use intuiscan_core::pipeline::{median_light, process_capture, to_rows_datum, FrameEdges};
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel, MIN_LIGHT};
-use intuiscan_core::profile::{self, ProfileOptions};
+use intuiscan_core::profile::{self, Profile, ProfileOptions};
 use intuiscan_core::ptc;
 use intuiscan_core::raw::{aux_flags, combine_sources, Capture};
 use intuiscan_core::reference::{self, Reference};
@@ -82,6 +84,11 @@ USAGE:
                    [--guideway UM/MM [--datum-z MM]]   straightness of the Z slide, e.g. 10/300
                    [--surface-ra UM]                   Ra of a turned surface: report the
                                                        offset to a micrometer reading
+  intuiscan join <first.json> <second.json> --out profile.json [--length MM]
+                   [--face1 Z] [--face2 Z]             one profile from two scans of a part
+                                                       that was turned around; a plain shaft
+                                                       needs its length, and a scan that ended
+                                                       before the free end the Z of that face
   intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
                    photon transfer: conversion gain, read noise and full well of the
                    sensor from flats at 5 or more exposures, up to past saturation
@@ -1047,6 +1054,49 @@ fn cmd_profile(a: &Args) -> Res<()> {
     Ok(())
 }
 
+fn cmd_join(a: &Args) -> Res<()> {
+    let [f1, f2] = a.pos.as_slice() else {
+        return Err("join: two profile.json files required".into());
+    };
+    let out = a.need("out")?;
+    let read = |p: &str| {
+        let s = std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
+        Profile::parse(&s).map_err(|e| format!("{p}: {e}"))
+    };
+    let o = JoinOptions {
+        length_mm: a.num("length")?,
+        face_mm: [a.num("face1")?, a.num("face2")?],
+        ..Default::default()
+    };
+    let p = join(&read(f1)?, &read(f2)?, &o)?;
+    std::fs::write(out, p.to_json()).map_err(|e| format!("{out}: {e}"))?;
+    let j = p.join.as_ref().expect("a joined profile says how");
+    println!(
+        "joined       {:.2} mm long, {:.2} mm seen twice, seam at z {:.2} (placed by {})",
+        j.length_mm,
+        j.shared.to - j.shared.from,
+        j.seam_z,
+        j.found_by
+    );
+    if let Some(d) = &j.diameter_difference {
+        println!(
+            "diameters    second scan {:+.2} um on average, {:+.2} um at most, {:+.2} um per 100 mm",
+            d.mean_um, d.max_um, d.slope_um_per_100mm
+        );
+    }
+    for (c, which) in j.clamping.iter().zip(["first", "second"]) {
+        if let Some(c) = c {
+            println!(
+                "{which:<12} clamping: runout {:.1} um at the jaws, {:.1} um at the free end, tilt {:.1} um per 100 mm",
+                c.runout_jaws_um, c.runout_free_um, c.tilt_um_per_100mm
+            );
+        }
+    }
+    warns_print("join", &p.warnings);
+    eprintln!("join: {} samples -> {out}", p.samples.len());
+    Ok(())
+}
+
 fn cmd_ptc(a: &Args) -> Res<()> {
     let out = a.need("out")?;
     let load_all = |dirs: &mut dyn Iterator<Item = &str>, kind: &str| -> Res<Vec<Capture>> {
@@ -1102,6 +1152,7 @@ fn run() -> Res<()> {
         "replay" => cmd_replay(&a),
         "calibrate" => cmd_calibrate(&a),
         "profile" => cmd_profile(&a),
+        "join" => cmd_join(&a),
         "reference" => cmd_reference(&a),
         "ptc" => cmd_ptc(&a),
         other => Err(format!("unknown command {other:?}\n{USAGE}")),

@@ -34,6 +34,7 @@ hardware can show (§12, tests T1–T7).
 | Sensor and light, transfer loss | §5.1 | `sensor_precision_tls2.png`, `sensor_transfer.png` |
 | Centerline over time and along Z, chuck band | §8.1 | `datum_tls2.png`, `reference_band_tls2.png` |
 | Profiles and speed | §10.1 | `profiles_tls2.png`, `speed_tls2.png` |
+| Two scans of a long shaft, joined | §10.2 | `join_tls2.png` |
 | Edge physics | §4.8 | `imaging_*_tls2.png` |
 
 **The rest of the report is the TLS-1 record** (`params/tls1.yaml` 0.2.0: σ = 3.56 source,
@@ -759,6 +760,25 @@ use 0.25 mm/s at Δz = 0.1 mm (400 s per 100 mm) or stop-and-rotate at the featu
 D error rms / max on unflagged bins: stepped shaft 0.38 / 0.54 µm, 0.3 mm groove
 0.24 / 0.48, 1 mm groove 0.25 / 0.43, 2° taper 0.33 / 0.55. The share of unflagged bins and
 the speed limits are as above, the error at every speed is 0.21–0.27 µm rms.
+
+### 10.2 Two scans of a long shaft (issue #191)
+
+`join_tls2.png`, `out/join_tls2.json`, `python3 -m sim.e2e.study_join` (2 min). A 171 mm shaft
+(Ø14, Ø20, Ø16, shoulders at 40 and 121 mm) is scanned to 151 mm from the jaws, turned around,
+clamped 25 µm off centre with a tilt of 0.1 µm/mm, scanned again and joined by `intuiscan join`.
+TLS-2e build 1, 1 mm/s, 604 rpm.
+
+| Slide | Offset error | D error rms / max, unflagged | Second minus first scan: mean / max |
+|---|---|---|---|
+| mapped (perfectly, *assumed*) | 1.5 µm | 0.13 / 0.40 µm | −0.04 / −0.56 µm |
+| 10 µm/300 mm, not mapped | 3.7 µm | **4.9 / 7.4 µm** | −0.02 / −3.8 µm |
+
+With a mapped slide the joined profile is as good as a single scan (§10.1: 0.24–0.38 µm rms) and
+within the 3 µm target. Without the map it is not, and the mean difference of the two scans does
+not show it: the slide error that is symmetric about the middle of the shared stretch is in both
+scans. The slope and the largest difference show the rest. One build, one shaft; the tilt and
+the eccentricity are recovered (9.9 µm per 100 mm, 49 µm run-out at the free end, which includes
+the spindle's own error).
 
 ## 11. Targets
 
