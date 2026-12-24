@@ -42,7 +42,7 @@ spacing on the maker's drawing, boss size assumed: check it on the part before d
 | Overlaps between the parts | 0 | calculated (SolidCraft) |
 | Heat in the box | 1.07 W at most: LED driver 0.77, module 0.3 | calculated and assumed |
 | Box over air temperature | 4.1 K, with 10 W/(m² K) | calculated, coefficient assumed |
-| Cable from sensor board to Black Pill | about 0.4 m: 0.16 m outside, the rest in head and box | calculated |
+| Cable from sensor board to Black Pill | about 0.4 m: 0.15 m outside, the rest in head and box | calculated |
 | Load on clock and analogue lines | about 60 pF at 150 pF/m | calculated, value per metre assumed |
 | Voltage lost on 3 m of chain cable | 0.25 V at 0.6 A with two cores per pole | calculated, 0.14 Ω/m per core assumed |
 

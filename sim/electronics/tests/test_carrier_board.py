@@ -140,7 +140,8 @@ def test_board_fits_the_box():
     import json
     import saddle_box as S
     assert D.BOARD_W <= 107.07 and D.BOARD_H <= 57.07
-    z0 = S.layout()["board"][2]
+    (_, y0, z0), (ya, yb) = S.layout()["board"], S.layout()["y"]
+    assert ya < y0 and y0 + D.BOARD_H < yb       # moves with the box
     assert z0 >= S.Z0 + S.BOSS and z0 + D.BOARD_W <= S.Z0 + S.LEN - S.BOSS
     with open(os.path.join(ROOT, "cad", "reports", "saddle_box.json")) as f:
         assert json.load(f)["overlaps"] == []
