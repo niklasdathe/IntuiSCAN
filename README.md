@@ -47,8 +47,8 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
   show both edges and give the centerline directly; larger parts are measured on one edge.
 - **Glass lenses** (N-BK7 or cheap K9 singlets). Acrylic or epoxy lenses move focal length by
   about +293 ppm/K, which is 36 µm of diameter per kelvin in this layout, and their surface
-  ripple in the 0.5–5 mm band biases edges by 12–32 µm. So cast, printed and Fresnel receiver
-  lenses are rejected (`docs/optics/design.md` §9, `docs/sim/report.md` §6).
+  ripple in the 0.5–5 mm band biases edges by 15–33 µm. So cast, printed and Fresnel receiver
+  lenses are rejected (`docs/optics/design.md` §9, `docs/sim/report.md` §6.1).
 - Stencil apertures for source, stop and field mask on one 100 × 100 mm JLCPCB foil
   (`stencil/out/`).
 - TCD1304DG on Esben Rossel's open STM32F401 driver. The same STM32F401 latches spindle angle and Z at

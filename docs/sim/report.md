@@ -201,39 +201,42 @@ estimator's local-plateau normalisation removes it).
 
 `stray.png`, `sim/e2e/study_stray.py`, `sim/e2e/out/stray.json`. Predictions.
 
+Run again on 2026-12-24 with the 3.10 × 1.60 mm slit and the current lenses (parameters 1.2.0). Compared with the first run
+(2.7 mm slit, 1.0.0) the error before calibration is a fifth larger, and what is left after it is the same or smaller.
+
 **Ghosts are harmless once calibrated.** Every pair of reflecting surfaces of the receiver
 (window, four lenses, sensor cover glass, chip, field-mask foil) was followed with paraxial
 ray matrices, added to the edge image and to the flat, and read with the erf fit.
 
 | Lenses and window / foil | ghost light, open beam | D error before → after a degree-7 calibration | shaft against 5 mm pin |
 |---|---|---|---|
-| uncoated / bare steel | 21 % | 11.3 → 0.47 µm | 1.4 µm |
-| uncoated / blackened | 9.7 % | 11.3 → 0.48 µm | 0.34 µm |
-| 0.5 % per surface / bare steel | 4.9 % | 10.9 → 0.40 µm | 0.17 µm |
-| 0.5 % per surface / blackened | 3.6 % | 10.9 → 0.40 µm | 0.04 µm |
+| uncoated / bare steel | 21 % | 13.9 → 0.46 µm | 0.10 µm |
+| uncoated / blackened | 10 % | 13.9 → 0.13 µm | 0.03 µm |
+| 0.5 % per surface / bare steel | 4.9 % | 13.6 → 0.10 µm | 0.01 µm |
+| 0.5 % per surface / blackened | 3.6 % | 13.6 → 0.10 µm | < 0.01 µm |
 
 (Largest value at 28 edge positions.) Almost all of the shift comes from light that bounces between the chip and its cover glass
 and lands beside the edge, because the beam meets the chip up to a few mrad off normal; it is
 fixed and smooth over the field, so the calibration takes it. The last column is what a
-calibration on pins leaves on a shaft: **blacken the field-mask foil.** At the optical axis
-(X = 23.5 mm, Ø47) the flat faces of L1 and L2 send a sharp inverted copy back onto the edge;
-the table's grid does not hit that point, and a coarser run that did found 0.06 µm (shaft
-against pin) and 32 % ghost light with bare steel. Assumed: chip reflectance 0.35, foil 0.6
+calibration on pins leaves on a shaft. **Blacken the field-mask foil:** it halves the ghost light. At the
+optical axis (X = 23.5 mm, Ø47) the flat lens faces send a sharp inverted copy back onto the edge;
+the table's grid does not hit that point. A finer run within ±1 mm of it found 34 % ghost light with bare steel, 17 %
+with blackened foil, and no difference between shaft and pin (below 0.001 µm). Assumed: chip reflectance 0.35, foil 0.6
 bare and 0.05 black, cover glass 0.7 mm, 1.0 mm above the chip.
 
 **Wavy glass is not harmless.** A slope h′ of the window thickness shifts the edge by
 d (n − 1) h′ with d = 62 mm (the wave model agrees within 5 %, `tests/test_stray.py`). The fold
-mirror behind L1 shifts it by √2 h′ × 94 mm. For the centre-line waviness that
+mirror behind L1 shifts it by √2 h′ × 92 mm. For the centre-line waviness that
 US 6 818 308 B2 (Table 2, display glass) gives at 5–50 mm pitch, the largest D error over
 X = −4…51 mm is (median of 400 random panes after a degree-7 calibration; 95 % quantile
 with a map every 1 mm):
 
 | Glass (centre-line waviness) | window, degree 7 | window, 1 mm map | fold mirror, degree 7 | fold mirror, 1 mm map |
 |---|---|---|---|---|
-| polished (0.01 µm) | 0.93 µm | 0.13 µm | 2.2 µm | 0.16 µm |
-| float, best (0.03 µm) | 2.8 µm | 0.39 µm | 6.5 µm | 0.47 µm |
-| float, middle (0.15 µm) | 14 µm | 2.0 µm | 33 µm | 2.3 µm |
-| float, worst (0.45 µm) | 42 µm | 5.9 µm | 98 µm | 7.0 µm |
+| polished (0.01 µm) | 0.93 µm | 0.13 µm | 2.1 µm | 0.15 µm |
+| float, best (0.03 µm) | 2.8 µm | 0.39 µm | 6.4 µm | 0.45 µm |
+| float, middle (0.15 µm) | 14 µm | 2.0 µm | 32 µm | 2.2 µm |
+| float, worst (0.45 µm) | 42 µm | 5.9 µm | 95 µm | 6.7 µm |
 
 The BOM has microscope slides as windows (RB03) and cheap first-surface mirrors (T09), whose
 waviness nobody states. The Monte Carlo of §9 does not contain this term. Assumed: height
@@ -382,6 +385,36 @@ Fresnel L1 are rejected**; even a polished glass singlet's mid-spatial-frequency
 (5 nm rms assumed — not on any catalogue datasheet) gives ≈ 0.6 µm rms of uncalibrated
 radius error. This makes the mm-period form of L1 (and of the windows, same formula with
 d = 62 mm) a dominant unverified term; it must be measured (§10, test T3).
+
+### 6.1 The same on TLS-2e (issue #16)
+
+`l1_ripple_transfer_tls2.png`, `l1_technologies_tls2.png`, `sim/e2e/out/l1_tls2.json`: run 2026-12-24 with the
+3.10 × 1.60 mm slit (σ = 4.61) and L1 at 76.9 mm instead of 149.1 mm. Predictions. **The conclusions of §6 stand.**
+
+| Period on L1 | Bias amplitude per 20 nm, TLS-2e | TLS-1 |
+|---|---|---|
+| 8.2 mm | 0.61 µm | 1.20 µm |
+| 2.0 mm | 2.3 µm | 3.9 µm |
+| 1.0 mm | 3.7 µm | 3.5 µm |
+| 0.51 mm | 2.5 µm | 1.6 µm |
+| 0.17 mm | 0.63 µm | 0.25 µm |
+| 0.064 mm | 0.05 µm | 0.08 µm |
+
+The lens is half as far away, so slow ripple does half the harm. The light spot on it is also half as wide (0.46 instead of
+0.89 mm), so it averages less, and ripple below 1 mm does more. Requirement for a bias of 0.1 µm: below 28 µm period filtered; 28 µm–0.5 mm
+≤ 2.9 nm (was 4); 0.5–5 mm ≤ 0.5 nm (same); above 5 mm ≤ 2.2 nm (was 1.7).
+
+| Surface (one random realisation each) | bias rms, TLS-2e | TLS-1 |
+|---|---|---|
+| polished K9, 5 nm rms at 1–10 mm | 0.67 µm | 0.58 µm |
+| 20 nm rms at 0.1–1 mm | 1.2 µm | 0.61 µm |
+| CNC-turned PMMA, 50 nm rms | 0.55 µm | 0.61 µm |
+| SLA print, 200 nm rms | 33 µm | 12 µm |
+| cast epoxy, 200 nm rms | 29 µm | 32 µm |
+| PMMA Fresnel | 15 µm | 27 µm |
+
+This is one rippled surface. L1 of TLS-2e is two lenses with four surfaces; if all four are equally rippled and independent, the
+bias is about twice as large (root of four, 1.3 µm rms for polished glass at the assumed 5 nm). It stays the largest unmeasured term (T3).
 
 ## 7. Calibration frozen and tested on unseen conditions (tasks 4–6)
 
@@ -782,7 +815,7 @@ To be filed as GitHub issues (each with the figure named):
 10. **Optics/spec — two-edge range is build-dependent**: build 1's field starts at
     X = −3.0 mm (nominal −4.4), so only D ≤ ~5.5 mm show a clean bottom edge, not 8.8.
 11. **Optics — L1 / window mid-spatial-frequency form** (0.5–5 mm periods) is a
-    first-order error term (0.6 µm rms radius per 5 nm rms); needs a measurement (T3)
+    first-order error term (0.7 µm rms radius per 5 nm rms and surface, §6.1); needs a measurement (T3)
     and possibly a dense field calibration (knife edge stepped across the field).
 12. **Sim — 2-D Abbe image cannot converge** with affordable source sampling (8 per
     axis gave a 4 µm bias); replaced by the separable X-coherent/Z-incoherent model;
