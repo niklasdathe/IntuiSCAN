@@ -91,18 +91,29 @@ def envelope(rays, s0, s1, step=0.1, margin=0.0):
     return list(Polygon(pts).simplify(0.003).exterior.coords)[:-1]
 
 
-def sheets(L, rays, half, color, opacity, margin=0.0, tx_shift=0.0):
-    """The light as four flat prisms, 2 x half thick, one per straight section of the folded path."""
+def sheets(L, rays, half, color, opacity, margin=0.0, tx_shift=0.0, mitre=False):
+    """The light as four flat prisms, 2 x half thick, one per straight section of the folded path.
+
+    mitre: at each fold the line leg runs on to the mirror and ends on its 45 deg plane, and the arm starts
+    where the leg's side is, so the light has neither a notch nor a double layer in the corner (issue #134).
+    Without it both end square on the fold, clear of the mirror, as the beam checks need."""
     from sclib import Part
     tx, rx = rays
     s_img = L.s["sensor"] - 1.0                  # ends at the sensor board face
     out = []
+    e = half if mitre else 0.0
     for name, r, s0, s1, origin, xdir in (
-            ("tx_arm", tx, L.s_src - tx_shift, L.sf_tx, [L.sf_tx + half, L.sf_tx, 0], [0, -1, 0]),
-            ("tx_line", tx, L.sf_tx, 0.0, [0, half, 0], [1, 0, 0]),
-            ("rx_line", rx, 0.0, L.sf_rx, [0, half, 0], [1, 0, 0]),
-            ("rx_arm", rx, L.sf_rx, s_img, [L.sf_rx - half, -L.sf_rx, 0], [0, 1, 0])):
+            ("tx_arm", tx, L.s_src - tx_shift, L.sf_tx - e, [L.sf_tx + half, L.sf_tx, 0], [0, -1, 0]),
+            ("tx_line", tx, L.sf_tx - e, 0.0, [0, half, 0], [1, 0, 0]),
+            ("rx_line", rx, 0.0, L.sf_rx + e, [0, half, 0], [1, 0, 0]),
+            ("rx_arm", rx, L.sf_rx + e, s_img, [L.sf_rx - half, -L.sf_rx, 0], [0, 1, 0])):
         P = Part("beam_" + name, kind="beam", color=color, opacity=opacity, material="traced beam")
         P.prism(origin, xdir, [0, 0, 1], envelope(r, s0, s1, margin=margin), 2 * half)
+        if mitre and name.endswith("line"):
+            f, d = (L.sf_tx, -1.0) if name == "tx_line" else (L.sf_rx, 1.0)     # d: from the object to the fold
+            g = half + 1.0                                          # everything behind the mirror plane y = d (x - f)
+            tri = [(f - d * g, -g), (f + d * g, g), (f + d * g, -g)]
+            z = [q for _, q in envelope(r, s0, s1, margin=margin)]
+            P.prism([0, 0, min(z) - 1.0], [1, 0, 0], [0, 1, 0], tri, max(z) - min(z) + 2.0, op="cut")
         out.append(P)
     return out

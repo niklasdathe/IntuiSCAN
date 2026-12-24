@@ -57,11 +57,15 @@ led:
   diffuser_t_mm: {value: 2.0, tag: assumed}
   diffuser_gap_mm: {value: 5.0, tag: assumed, note: "diffuser face to source stencil"}
 
+# TLS-1 only, the record of the superseded design: its STEP and STL files were built with these assumed
+# sizes, so they stay (issue #142). Do not use them for new work. Toshiba's drawing (TCD1304DG datasheet
+# rev. 1.5, 2026-05-20, p. 13) gives 41.6 x 9.65 x 3.22 mm and pixels 1.52 mm below the glass; the current
+# head takes them from electronics/sensor_board/design.py (CCD_PKG, glass_to_pixel).
 sensor:
   board_mm:          {value: [75.0, 35.0, 1.6], tag: assumed, note: "TCD1304 module board, long side along the pixel line; SOURCING to confirm"}
   board_holes_mm:    {value: [69.0, 29.0], tag: assumed, note: "M3 hole pitch (long, short)"}
-  package_mm:        {value: [41.6, 10.2, 3.4], tag: assumed, note: "CDIP-22 outline (length, width, height above board); check the TCD1304DG datasheet"}
-  pixel_below_glass_mm: {value: 1.0, tag: assumed, note: "pixel plane below the window top face"}
+  package_mm:        {value: [41.6, 10.2, 3.4], tag: assumed, note: "CDIP-22 outline (length, width, height above board); wrong by up to 0.55 mm, see above"}
+  pixel_below_glass_mm: {value: 1.0, tag: assumed, note: "pixel plane below the window top face; 1.52 in the drawing, see above"}
   board_standoff_mm: {value: 0.6, tag: assumed}
 
 mirror:
