@@ -64,6 +64,7 @@ pure eccentricity). A bin whose mean differs from its neighbour by more than
 intuiscan info <capture-dir>
 intuiscan record --port PORT --out DIR --frames N --exposure-us US [--rate HZ]
                  --z-um-per-count K --theta-counts-per-rev N [--input gain|unity]
+                 [--z-counts-per-turn N]
                  [--kind measure|dark|flat] [--artifact ID]
 intuiscan linktest --port PORT [--seconds S]
 intuiscan bootloader --port PORT

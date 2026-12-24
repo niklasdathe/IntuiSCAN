@@ -276,13 +276,17 @@ class Encoder(Regs):
 
 
 class Axis:
-    """Something with an encoder that moves at constant speed."""
+    """Something with an encoder that moves at constant speed. While its drive is `off` (from, to: ticks), the lines stand
+    still: neither counts nor index pulses."""
 
     def __init__(self, start=0, counts_per_s=0.0, index_every=0):
         self.start, self.v, self.every = start, counts_per_s / (MHZ * 1e6), index_every
+        self.off = (float("inf"), float("inf"))
 
     def position(self, t):
-        return int((self.start + self.v * t) // 1)
+        """Where the counts say it is."""
+        a, b = self.off
+        return int((self.start + self.v * (t - max(0, min(t, b) - a))) // 1)
 
     def plan(self, m, tim, k=None):
         """Index pulses at multiples of `index_every`; only for positive speeds."""
@@ -292,7 +296,8 @@ class Axis:
         t = -int(-(k * self.every - self.start) / self.v // 1)
 
         def go():
-            tim.capture(3)
+            if not self.off[0] <= t < self.off[1]:
+                tim.capture(3)
             self.plan(m, tim, k + 1)
         m.at(t, go)
 

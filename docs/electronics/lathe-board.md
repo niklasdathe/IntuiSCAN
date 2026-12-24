@@ -66,7 +66,8 @@ and costs EUR 6.72 without VAT (read, it-tronics.de). It belongs to the lathe.
 ## Known limits
 
 - With the Z drive switched off or unplugged, the terminated inputs see no voltage and the receiver's outputs are undefined. The scanner must
-  not trust Z until the drive is on; the index pulse of the motor turn is the check.
+  not trust Z until the drive is on; the index pulse of the motor turn is the check. `intuiscan record` makes it
+  ([scan-stream-v1](../formats/scan-stream-v1.md)).
 - The spindle encoder's own 5 V is not fused on the board. Only the supply's current limit protects it.
 
 ## Before ordering
