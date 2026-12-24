@@ -4,7 +4,8 @@
 python3 cad/gen/cutaway.py
 
 Writes docs/figures/cad/tls2v2_cutaway.png (source to stop, seen from -x, -y, above) and
-tls2v2_cutaway_rx.png (L1 to sensor, seen from +x, -y, above). No title or labels.
+tls2v2_cutaway_rx.png (L1 to sensor, seen from +x, -y, above). No title or labels,
+except in the inset of the receiver view.
 
 Each view removes the material between the camera and the beam sheet down to 3 mm above the
 tray floor: the line legs (sheet in the x-z plane at y = 0) on their y < 0 side, a fold arm
@@ -22,8 +23,10 @@ surface. Envelopes: the lowest and highest ray at each path position.
   The shadow follows from the trace: at the stop the lit bundle is X 23.20 ... 23.80 (the 0.6 mm
   stop), on the sensor 8.9 ... 22.78, and 22.78 is the paraxial image of the edge,
   X_axis + m (25 - X_axis) = 23.5 - 0.496 * 1.5 = 22.76.
-Geometric optics only: diffraction at the edge is not drawn. The sheet is drawn ±1.25 mm thick;
-the traced rays lie in the Z = 0 plane (docs/optics/strip-lenses.md uses ±0.4 mm).
+The rays are geometric optics. What diffraction makes of the edge on the sensor is shown in the inset of
+the receiver view: the partially coherent edge image of sim/e2e/imaging.py, which the edge fit reads.
+The sheet is ±0.4 mm thick, the slice of docs/optics/strip-lenses.md; the traced rays lie in the Z = 0
+plane. At each fold it is cut on the mirror plane (beamtrace.sheets, mitre).
 """
 from __future__ import annotations
 
@@ -48,7 +51,7 @@ W_PX, H_PX = 1800, 1000
 CUT_KEEP_FLOOR = 3.0    # tray floor left under the cut (mm above the tray bottom)
 BIG = 900.0
 GHOST = ("tls2v2_mirror_backer_tx", "tls2v2_mirror_backer_rx", "tls2v2_stop_foil", "tls2v2_slit_foil")
-SHEET = 1.25            # drawn half thickness, as tls2v2.beams
+SHEET = 0.4             # half thickness (mm), docs/optics/strip-lenses.md
 
 
 def cut(P: Part, boxes):
@@ -76,7 +79,7 @@ WORK_D = 50.0           # illustrated part on the spindle axis (owner, 2026-12-2
 
 def beams(L):
     """Light sheets from the traced rays (beamtrace.py); the part shadows the receiver below its top edge."""
-    out = beamtrace.sheets(L, beamtrace.traced_rays(L, x_min=WORK_D / 2), SHEET, "#38c172", 0.42)
+    out = beamtrace.sheets(L, beamtrace.traced_rays(L, x_min=WORK_D / 2), SHEET, "#38c172", 0.42, mitre=True)
     w = Part("work_d50", kind="beam", color="#c9a86a", material="illustration")
     w.cyl([0, -55, 0], [0, 1, 0], WORK_D, 110)
     out.append(w)
@@ -114,6 +117,39 @@ def shoot(items, cam, name):
     print("render", out, os.path.getsize(out) // 1024, "kB")
 
 
+def edge_inset(name):
+    """The edge on the sensor, lower right in the picture (sim/e2e/imaging.py; prediction)."""
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, t1.ROOT)
+    from sim.e2e import imaging as im, params as P
+    from sim.e2e.figstyle import C, TEXT2, plt
+
+    p = P.load()
+    x, E = im.knife_esf(P.v(p, "receiver.NA_object"), P.sigma_ill(p), P.v(p, "source.wavelength_nm"),
+                        P.v(p, "source.spectral_fwhm_nm"), 5, 300)
+    E = E / E[x > 1.0].mean()                                # open beam = 1
+    u = x * 1e3 * abs(P.v(p, "receiver.magnification"))      # um on the sensor
+    pitch = P.v(p, "sensor.pitch_um")
+    s = np.abs(u) < 90
+    fig, ax = plt.subplots(figsize=(4.4, 2.9), dpi=130)
+    k = np.arange(-11, 12) * pitch
+    level = [np.interp(np.linspace(q - pitch / 2, q + pitch / 2, 41), u, E).mean() for q in k]
+    ax.bar(k, level, 0.9 * pitch, color=C[2], alpha=0.35, label="light on each pixel")
+    ax.plot(u[s], E[s], color=C[0], label="image of the edge with diffraction")
+    ax.plot([-90, 0, 0, 90], [0, 0, 1, 1], "--", color=TEXT2, lw=1, label="rays only (as drawn)")
+    ax.set(xlim=(-90, 90), ylim=(0, 1.75), yticks=[0, 0.5, 1], xlabel="position on the sensor (µm)", ylabel="light",
+           title="the part's edge on the sensor (simulated)")
+    ax.legend(fontsize=7, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(TMP, "inset.png"))
+    plt.close(fig)
+    out = os.path.join(FIG, name + ".png")
+    img, ins = Image.open(out).convert("RGB"), Image.open(os.path.join(TMP, "inset.png")).convert("RGB")
+    img.paste(ins, (img.width - ins.width - 20, img.height - ins.height - 20))
+    img.quantize(colors=256, dither=Image.Dither.NONE).save(out, optimize=True)
+
+
 def main():
     L = T.Lay2()
     zb = V(L.p["beam_plane_rest_z_mm"])
@@ -126,6 +162,7 @@ def main():
     shoot(scene(L, H, B, zb, cuts_rx_view),
           {"target": [L.sf_rx - 40.0, zb + 55.0, 15.0], "yaw": -0.75, "pitch": 0.5, "distance": 290, "fov": 0},
           "tls2v2_cutaway_rx")
+    edge_inset("tls2v2_cutaway_rx")
 
 
 if __name__ == "__main__":
