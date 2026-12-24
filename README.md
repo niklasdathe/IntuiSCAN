@@ -12,7 +12,7 @@ otherwise.
 
 ![TLS-2e head in cutaway, receiver side: L1, fold mirror, stop, L2, line sensor](docs/figures/cad/tls2v2_cutaway_rx.png)
 
-Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views so every section of the beam is seen. In each view the half of the trays and covers facing the camera is removed, and the mirror backers and the slit and stop foils are see-through. The light is drawn from real rays traced through every window and lens surface (Snell's law, `sim/optics/raytrace.py`). Light from the source slit spreads out, turns at the fold mirror and leaves the collimator as a parallel light curtain. A Ø50 part blocks it below its top edge. L1 focuses the remaining light through the 0.6 mm stop, and L2 re-images it as a parallel band whose edge, at X 22.78 mm, is the image of the part's edge (paraxial value 22.76). A design render, not a photo; geometric optics only (no edge diffraction), the sheet drawn ±1.25 mm thick.
+Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views so every section of the beam is seen. In each view the half of the trays and covers facing the camera is removed, and the mirror backers and the slit and stop foils are see-through. The light is drawn from real rays traced through every window and lens surface (Snell's law, `sim/optics/raytrace.py`). Light from the source slit spreads out, turns at the fold mirror and leaves the collimator as a parallel light curtain. A Ø50 part blocks it below its top edge. L1 focuses the remaining light through the 0.6 mm stop, and L2 re-images it as a parallel band whose edge, at X 22.78 mm, is the image of the part's edge (paraxial value 22.76). The rays leave out diffraction; the inset shows what it makes of the edge on the sensor (simulated), which is what the edge fit reads. A design render, not a photo; the sheet is ±0.4 mm thick, the slice the lens study uses.
 
 ## Build design: TLS-2e (adopted 2026-12-21)
 
@@ -47,8 +47,8 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
   show both edges and give the centerline directly; larger parts are measured on one edge.
 - **Glass lenses** (N-BK7 or cheap K9 singlets). Acrylic or epoxy lenses move focal length by
   about +293 ppm/K, which is 36 µm of diameter per kelvin in this layout, and their surface
-  ripple in the 0.5–5 mm band biases edges by 12–32 µm. So cast, printed and Fresnel receiver
-  lenses are rejected (`docs/optics/design.md` §9, `docs/sim/report.md` §6).
+  ripple in the 0.5–5 mm band biases edges by 15–33 µm. So cast, printed and Fresnel receiver
+  lenses are rejected (`docs/optics/design.md` §9, `docs/sim/report.md` §6.1).
 - Stencil apertures for source, stop and field mask on one 100 × 100 mm JLCPCB foil
   (`stencil/out/`).
 - TCD1304DG on Esben Rossel's open STM32F401 driver. The same STM32F401 latches spindle angle and Z at

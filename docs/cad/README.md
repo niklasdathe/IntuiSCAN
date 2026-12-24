@@ -24,7 +24,7 @@ python3 cad/gen/tls2.py                 # TLS-2 one-piece printed body: STEP, ST
 
 TLS-2 (the compact study design, docs/optics/compact.md) has its own generator and report: `docs/cad/tls2.md` (v1, one
 printed U body) and `docs/cad/tls2v2.md` (v2: two machinable modules with strip lenses and adjustments,
-`python3 cad/gen/tls2v2.py`, ~3 min). `python3 cad/gen/cutaway.py` (~1 min) renders the README cutaways
+`python3 cad/gen/tls2v2.py`, ~3 min). `python3 cad/gen/cutaway.py` (~2.5 min) renders the README cutaways
 `docs/figures/cad/tls2v2_cutaway.png` and `tls2v2_cutaway_rx.png` from the same modules and beam envelopes.
 A third design, the head housed in plain aluminium tube, is compared with TLS-1, v1 and v2.7 in
 `docs/cad/concepts.md` (`python3 cad/gen/concepts.py --fe`, ~8 min per FE run; `concept_figs.py`, `concepts_fig.py`).
