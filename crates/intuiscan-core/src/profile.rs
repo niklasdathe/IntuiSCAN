@@ -21,7 +21,7 @@ use crate::calib::Calibration;
 use crate::edge::{flags as ef, Method};
 use crate::edges_io::{EdgeRow, EdgesInfo};
 use crate::harmonic::{fit_first_harmonic, max_gap};
-use crate::join::Join;
+use crate::join::{Extend, Join};
 use crate::raw::{combine_sources, SOURCE_SIM};
 use serde::{Deserialize, Serialize};
 
@@ -218,6 +218,10 @@ pub struct Profile {
     /// Seam, hidden ends and checks of a profile joined from two scans (issue #191).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join: Option<Join>,
+    /// How a part longer than the reach was put together from the scanner's two places on the
+    /// slide (IntuiLATHE issue #164).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extend: Option<Extend>,
     #[serde(default)]
     pub warnings: Vec<String>,
 }
@@ -480,6 +484,7 @@ pub fn build_with(
         samples: samples.into_iter().map(|s| s.1).collect(),
         shoulders,
         join: None,
+        extend: None,
         warnings,
     })
 }

@@ -15,6 +15,7 @@ crates/
     edge        coarse localisation, 50 % threshold, erf-ESF fit, template fit, two-edge model
     calib       u_px -> X map + centerline, certified artifacts, calib-v1.json
     profile     Z bins, theta aggregation, runout harmonic, shoulders -> profile-v1.json
+    extend      one profile of a part longer than the reach, from both places of the scanner
     join        one profile from two scans of a part turned around in between
     reference   chuck band and spindle flange: R(theta) tables, axis X_c(theta), checks
     harmonic    x(theta) = c + R + e cos(theta - phi) fit
@@ -186,9 +187,34 @@ samples with any flag set (flags: 1 transition, 2 edge flags, 4 low count, 8 con
 16 invalid datum, 32 no runout fit). Automatic machine correction stays disabled during
 prototype validation.
 
-## Two scans of a long part
+## A part of 150 to 200 mm
 
-The scanner reaches 151 mm from the jaws and the jaws hide some 20 mm. Scan a longer part, turn
+The scanner reaches 151 mm from the jaws. For a longer part the drills come out of the turret and
+the scanner is pushed 49.5 mm nearer to the tools, against its second stop (IntuiLATHE issue 164).
+From there it reaches 201 mm. The part stays in the chuck:
+
+```
+intuiscan extend back.json front.json --shift 49.5 --out profile.json
+```
+
+* `back.json`: from the jaws to 150 mm, scanner in its normal place. `front.json`: from about
+  110 mm to past the free end, scanner pushed. Both keep the Z of the slide, and the shared
+  stretch has to be 5 mm or more.
+* The scanner does not come back to the same height. That moves its centerline, which is one
+  constant on every one-edge radius; the shared stretch gives it and it is taken off. A shoulder
+  in the shared stretch also gives the way between the stops, within 0.3 mm of `--shift`. On a
+  plain stretch `--shift` counts as given, and the length is as good as the stop.
+* It refuses when the shapes do not agree or the centerline moved by more than 0.5 mm: then the
+  scanner does not sit on its stop.
+
+![simulated 200 mm shaft from two places of the scanner](../figures/sim/extend_tls2.png)
+
+*Simulated (`sim/e2e/study_extend.py`), not measured. The error grows to 5 µm when the
+straightness of the slide is not mapped.*
+
+## Two scans of a longer part
+
+What sits in the jaws, some 20 mm, stays hidden. To see it too, scan the part, turn
 it around, scan it again, both times past the free end, and join the two profiles:
 
 ```

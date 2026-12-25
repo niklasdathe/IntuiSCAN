@@ -17,7 +17,7 @@ import importlib
 import time
 
 STEPS = ["study_imaging", "study_l1", "study_sensor", "study_calib", "study_datum",
-         "study_profile", "study_join", "study_transfer", "study_reference", "study_light", "study_mc",
+         "study_profile", "study_join", "study_extend", "study_transfer", "study_reference", "study_light", "study_mc",
          "study_summary"]
 
 

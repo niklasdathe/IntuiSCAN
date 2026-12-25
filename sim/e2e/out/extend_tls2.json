@@ -1,0 +1,65 @@
+{
+ "slide mapped": {
+  "straightness_um_per_300mm": 0.0,
+  "extend": {
+   "shift_mm": 49.555,
+   "centerline_um": -30.026248637055275,
+   "seam_z": -69.25,
+   "shared": {
+    "from": -89.995,
+    "to": -49.5
+   },
+   "diameter_difference": {
+    "mean_um": 0.0006900738715825513,
+    "max_um": -0.5537799599402149,
+    "slope_um_per_100mm": 0.03699877866825677,
+    "n": 399
+   }
+  },
+  "seen_mm": [
+   -200.0,
+   0.10500000000000398
+  ],
+  "stop_error_um": 4.999999999999713,
+  "D_err_rms_um": 0.12760036835995506,
+  "D_err_max_um": 0.44422927603804396,
+  "warnings": [
+   "first scan: made from simulated data: not a measurement",
+   "first scan: u95_um leaves out the straightness of the Z slide: too small away from the datum",
+   "second scan: made from simulated data: not a measurement",
+   "second scan: u95_um leaves out the straightness of the Z slide: too small away from the datum"
+  ]
+ },
+ "slide not mapped, 10 \u00b5m/300 mm": {
+  "straightness_um_per_300mm": 10.0,
+  "extend": {
+   "shift_mm": 49.545,
+   "centerline_um": -30.41755753258446,
+   "seam_z": -69.35,
+   "shared": {
+    "from": -90.00500000000001,
+    "to": -49.5
+   },
+   "diameter_difference": {
+    "mean_um": -0.017970290430646685,
+    "max_um": -2.4859799068295274,
+    "slope_um_per_100mm": -11.066623572774972,
+    "n": 400
+   }
+  },
+  "seen_mm": [
+   -200.0,
+   0.09500000000000597
+  ],
+  "stop_error_um": -4.999999999998297,
+  "D_err_rms_um": 2.4942080491232983,
+  "D_err_max_um": 4.933686450504737,
+  "warnings": [
+   "over the shared stretch the diameters run apart by 2.2 um to either side, more than their uncertainty of 1.5 um explains: slide straightness, or the scanner moved during a scan",
+   "first scan: made from simulated data: not a measurement",
+   "first scan: u95_um leaves out the straightness of the Z slide: too small away from the datum",
+   "second scan: made from simulated data: not a measurement",
+   "second scan: u95_um leaves out the straightness of the Z slide: too small away from the datum"
+  ]
+ }
+}

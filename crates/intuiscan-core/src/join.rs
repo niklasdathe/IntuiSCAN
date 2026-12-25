@@ -22,6 +22,9 @@
 //!    stretch as unflagged samples of both scans allow.
 //! 4. **Checks**: the difference of the diameters over the shared stretch, and how the part
 //!    ran in each clamping.
+//!
+//! [`extend`] is the simpler case (IntuiLATHE issue #164): the part stays in the chuck and the
+//! scanner itself is pushed along the slide to a second stop, from where it sees the rest.
 
 use crate::math::{lstsq, median};
 use crate::profile::{flags::Z_INVALID, Profile, Sample, Shoulder};
@@ -118,6 +121,18 @@ pub struct Join {
     pub clamping: [Option<Clamping>; 2],
 }
 
+/// Neither scan may have lost Z counts: its samples then lie at the wrong place.
+fn z_counts_ok(first: &Profile, second: &Profile) -> Result<(), String> {
+    for (p, which) in [(first, "first"), (second, "second")] {
+        if p.samples.iter().any(|s| s.flags & Z_INVALID != 0) {
+            return Err(format!(
+                "join: Z counts were lost or added in the {which} scan: repeat it"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Join `first` and `second` (the same part turned around).
 pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Profile, String> {
     for (v, what) in [
@@ -132,13 +147,7 @@ pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Pro
     if opts.face_mm.iter().flatten().any(|z| !z.is_finite()) {
         return Err("join: bad Z of an end face".into());
     }
-    for (p, which) in [(first, "first"), (second, "second")] {
-        if p.samples.iter().any(|s| s.flags & Z_INVALID != 0) {
-            return Err(format!(
-                "join: Z counts were lost or added in the {which} scan: repeat it"
-            ));
-        }
-    }
+    z_counts_ok(first, second)?;
     let a = Curve::new(first, "first")?;
     let b = Curve::new(second, "second")?;
     let mut warnings = Vec::new();
@@ -362,6 +371,7 @@ pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Pro
         u95_excludes,
         samples,
         shoulders,
+        extend: None,
         join: Some(Join {
             offset_mm: offset,
             found_by: found_by.into(),
@@ -375,6 +385,214 @@ pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Pro
         }),
         warnings,
     })
+}
+
+/// How a profile was put together from two places of the scanner ([`extend`]).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Extend {
+    /// z in the first scan = z in the second + `shift_mm`: the way between the two stops, as
+    /// given, or found from the shape within [`STOP_TOL_MM`] of it.
+    pub shift_mm: f64,
+    /// Taken off the second scan's radii (µm): how far its centerline had moved.
+    pub centerline_um: f64,
+    /// Samples from this z on come from the second scan.
+    pub seam_z: f64,
+    /// What both scans saw.
+    pub shared: Stretch,
+    /// Second minus first scan, once the centerline is taken off.
+    pub diameter_difference: DiameterDifference,
+}
+
+/// How well the stop is taken to repeat (mm). This module's choice.
+pub const STOP_TOL_MM: f64 = 0.3;
+
+/// Largest centerline shift taken for a pushed scanner (mm). More is a scanner that does not
+/// sit on its stop, or another part. This module's choice.
+pub const CENTERLINE_TOL_MM: f64 = 0.5;
+
+/// Extend `first` with `second`: the same part in the same clamping, seen from a second place
+/// of the scanner, `shift_mm` nearer to the free end.
+///
+/// Both scans keep the Z of the slide, so that the slide's straightness is looked up where the
+/// slide stood. The scanner does not come back to the same height at its other stop, so its
+/// centerline moves by an unknown amount c. On a one-edge radius that is a constant,
+/// `r₂ = r₁ + c` (closed form), which the shared stretch gives. A two-edge radius does not
+/// contain it.
+pub fn extend(first: &Profile, second: &Profile, shift_mm: f64) -> Result<Profile, String> {
+    if !shift_mm.is_finite() {
+        return Err(format!("extend: bad shift {shift_mm}"));
+    }
+    z_counts_ok(first, second)?;
+    let one_edge = |s: &Sample| s.datum == "centerline";
+    let opts = JoinOptions::default();
+    // Mirrored, the second scan is one of a part turned around, so the tools above fit.
+    let mut turned = second.clone();
+    turned.samples.reverse();
+    for s in &mut turned.samples {
+        s.z = -s.z;
+    }
+    let a = Curve::new(first, "first")?;
+    let moved = |turned: &Profile, offset: f64| -> Result<f64, String> {
+        let b = Curve::new(turned, "second")?;
+        let w = a.shared(&b, offset);
+        if w.to - w.from < opts.min_shared_mm {
+            return Err(format!(
+                "extend: the scans share less than {} mm",
+                opts.min_shared_mm
+            ));
+        }
+        let d: Vec<f64> = a
+            .within(&w)
+            .iter()
+            .filter(|s| s.flags == 0 && one_edge(s))
+            .filter_map(|s| {
+                let (p, q, _) = b.around(offset - s.z)?;
+                (one_edge(p) && one_edge(q)).then_some(b.r_clean(offset - s.z)? - s.r_mean)
+            })
+            .collect();
+        if d.is_empty() {
+            if second.samples.iter().any(one_edge) {
+                return Err(
+                    "extend: no unflagged one-edge samples in both scans, so the moved \
+                            centerline is not known"
+                        .into(),
+                );
+            }
+            return Ok(0.0);
+        }
+        Ok(median(&d))
+    };
+    let set = |turned: &mut Profile, c: f64| {
+        for s in turned.samples.iter_mut().filter(|s| one_edge(s)) {
+            s.r_mean -= c;
+            s.r_min -= c;
+            s.r_max -= c;
+        }
+    };
+    let c0 = moved(&turned, shift_mm)?;
+    set(&mut turned, c0);
+    // the stop, from the shape where there is one
+    let mut shift = shift_mm;
+    {
+        let b = Curve::new(&turned, "second")?;
+        if a.misfit(&b, shift_mm, &opts).is_some_and(|m| m.features) {
+            let n = (STOP_TOL_MM / 0.005) as i32;
+            shift = (-n..=n)
+                .map(|k| shift_mm + f64::from(k) * 0.005)
+                .map(|o| (a.area(&b, o), o))
+                .min_by(|x, y| x.0.total_cmp(&y.0))
+                .map_or(shift_mm, |x| x.1);
+        }
+    }
+    let c1 = moved(&turned, shift)?;
+    set(&mut turned, c1);
+    let c = c0 + c1;
+    if c.abs() > CENTERLINE_TOL_MM {
+        return Err(format!(
+            "extend: the radii differ by {:.0} um on average: the scanner does not sit on its \
+             stop, or it is another part",
+            1e3 * c
+        ));
+    }
+    let b = Curve::new(&turned, "second")?;
+    let m = a
+        .misfit(&b, shift, &opts)
+        .ok_or("extend: too few samples that both scans have")?;
+    if m.off > MISFITS {
+        return Err(format!(
+            "extend: the shapes do not agree: {} of {} shared samples differ by more than {} um \
+             on the radius",
+            m.off, m.n, opts.tolerance_um
+        ));
+    }
+    let shared = a.shared(&b, shift);
+    let seam_z = seam(&a, &b, shift, &shared)
+        .ok_or("extend: no unflagged samples of both scans side by side for the seam")?;
+    let d = difference(&a, &b, shift, &shared).ok_or("extend: nothing to compare")?;
+
+    let mut warnings = Vec::new();
+    // standard uncertainties of two readings add in squares (GUM, JCGM 100:2008, 5.1.2)
+    let limit = a.median_u95(&shared).hypot(b.median_u95(&Stretch {
+        from: shift - shared.to,
+        to: shift - shared.from,
+    }));
+    let bent = d.slope_um_per_100mm.abs() * (shared.to - shared.from) / 200.0;
+    if bent > limit {
+        warnings.push(format!(
+            "over the shared stretch the diameters run apart by {bent:.1} um to either side, more \
+             than their uncertainty of {limit:.1} um explains: slide straightness, or the scanner \
+             moved during a scan"
+        ));
+    }
+    if first.calibration != second.calibration || first.method != second.method {
+        warnings.push("the scans were made with different calibrations or methods".into());
+    }
+    let mut samples: Vec<Sample> =
+        a.s.iter()
+            .filter(|s| s.z < seam_z)
+            .map(|s| (*s).clone())
+            .collect();
+    samples.extend(
+        b.s.iter()
+            .rev()
+            .map(|s| Sample {
+                z: shift - s.z,
+                ..(*s).clone()
+            })
+            .filter(|s| s.z >= seam_z),
+    );
+    let mut shoulders: Vec<Shoulder> = first
+        .shoulders
+        .iter()
+        .filter(|s| s.z < seam_z)
+        .cloned()
+        .collect();
+    // a shoulder is a step, and does not say which edges it was read with
+    let near = |z: f64| {
+        samples
+            .iter()
+            .min_by(|p, q| (p.z - z).abs().total_cmp(&(q.z - z).abs()))
+            .is_some_and(one_edge)
+    };
+    shoulders.extend(
+        second
+            .shoulders
+            .iter()
+            .map(|s| {
+                let (z, c) = (s.z + shift, if near(s.z + shift) { c } else { 0.0 });
+                Shoulder {
+                    z,
+                    r_before: s.r_before - c,
+                    r_after: s.r_after - c,
+                }
+            })
+            .filter(|s| s.z >= seam_z),
+    );
+    for (p, which) in [(first, "first"), (second, "second")] {
+        warnings.extend(p.warnings.iter().map(|w| format!("{which} scan: {w}")));
+    }
+    let mut out = first.clone();
+    for e in &second.u95_excludes {
+        if !out.u95_excludes.contains(e) {
+            out.u95_excludes.push(e.clone());
+        }
+    }
+    out.dz = first.dz.max(second.dz);
+    out.source = combine_sources([first.source.as_deref(), second.source.as_deref()]);
+    out.surface = first.surface.filter(|_| first.surface == second.surface);
+    // each scan has its own slide position; the term is in every sample's u95_um already
+    out.guideway = None;
+    out.samples = samples;
+    out.shoulders = shoulders;
+    out.warnings = warnings;
+    out.extend = Some(Extend {
+        shift_mm: shift,
+        centerline_um: 1e3 * c,
+        seam_z,
+        shared,
+        diameter_difference: d,
+    });
+    Ok(out)
 }
 
 /// The radius curve of one scan, sorted by Z.
@@ -395,7 +613,7 @@ struct Misfit {
 
 impl<'a> Curve<'a> {
     fn new(p: &'a Profile, which: &str) -> Result<Self, String> {
-        if p.join.is_some() {
+        if p.join.is_some() || p.extend.is_some() {
             return Err(format!("join: the {which} profile is joined already"));
         }
         if !(p.dz.is_finite() && p.dz > 0.0) {
@@ -730,6 +948,7 @@ mod tests {
             samples,
             shoulders,
             join: None,
+            extend: None,
             warnings: vec![],
         }
     }
@@ -966,6 +1185,87 @@ mod tests {
         assert!((c.runout_free_um - 20.0).abs() < 0.1, "{c:?}");
         assert!((c.runout_jaws_um - 50.2).abs() < 0.1, "{c:?}");
         assert!(j.clamping[0].unwrap().runout_jaws_um < 1e-9);
+    }
+
+    /// Steps of a 201 mm shaft, by the distance from its free end.
+    fn long_shaft(s: f64) -> f64 {
+        match s {
+            s if s < 25.0 => 7.0,
+            s if s < 70.0 => 10.0,
+            _ => 12.0,
+        }
+    }
+
+    /// The same part from both places: the back one sees the 150 mm next to the jaws.
+    fn two_places(r: impl Fn(f64) -> f64 + Copy, c: f64, stop: f64) -> [Profile; 2] {
+        let mut back = setup(200.0, 200.0);
+        back.seen = (50.0, 200.0);
+        let mut front = setup(200.0 - 49.5 - stop, 90.0);
+        front.dr = c;
+        [scan(r, &back), scan(r, &front)]
+    }
+
+    #[test]
+    fn extended_profile_is_the_part_whatever_the_centerline() {
+        // Reference: closed form. A constant c on every one-edge radius of the second scan and
+        // a stop that is 0.12 mm off are both found from what the scans share.
+        let [a, b] = two_places(long_shaft, 0.035, 0.12);
+        let p = extend(&a, &b, 49.5).unwrap();
+        let e = p.extend.as_ref().unwrap();
+        assert!((e.centerline_um - 35.0).abs() < 0.01, "{e:?}");
+        assert!((e.shift_mm - 49.62).abs() < 0.011, "{e:?}");
+        assert!((e.shared.from - 110.0).abs() < 0.2 && (e.shared.to - 150.0).abs() < 0.2);
+        assert!(p.samples.windows(2).all(|w| w[1].z > w[0].z));
+        assert!(p.samples[0].z < 0.1 && p.samples.last().unwrap().z > 199.8);
+        for s in p.samples.iter().filter(|s| s.flags == 0) {
+            let at = 200.0 - s.z;
+            if (at - 25.0).abs() > 0.2 && (at - 70.0).abs() > 0.2 {
+                assert!((s.r_mean - long_shaft(at)).abs() < 1e-6, "{s:?}");
+            }
+        }
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+        let again = Profile::parse(&p.to_json()).unwrap();
+        assert_eq!(again.extend, p.extend);
+    }
+
+    #[test]
+    fn plain_shaft_is_extended_by_the_stop() {
+        // Reference: closed form. A plain shaft shows no place, so the given way counts.
+        let [a, b] = two_places(|_| 10.0, -0.02, 0.0);
+        let p = extend(&a, &b, 49.5).unwrap();
+        let e = p.extend.as_ref().unwrap();
+        assert_eq!(e.shift_mm, 49.5);
+        assert!((e.centerline_um + 20.0).abs() < 1e-6);
+        assert!(p.samples.iter().all(|s| (s.r_mean - 10.0).abs() < 1e-9));
+    }
+
+    #[test]
+    fn two_edge_radii_are_not_shifted() {
+        // Reference: closed form. (X_top - X_bot) / 2 does not contain the centerline.
+        let [mut a, mut b] = two_places(|_| 3.0, 0.0, 0.0);
+        for s in a.samples.iter_mut().chain(&mut b.samples) {
+            s.datum = "two-edge".into();
+        }
+        let p = extend(&a, &b, 49.5).unwrap();
+        assert_eq!(p.extend.unwrap().centerline_um, 0.0);
+    }
+
+    #[test]
+    fn what_does_not_fit_is_refused() {
+        // Reference: definition: both must be scans of one part, from the two stops.
+        let [a, b] = two_places(long_shaft, 0.0, 0.0);
+        assert!(extend(&a, &b, 20.0).is_err());
+        assert!(extend(&a, &b, 120.0).unwrap_err().contains("share less"));
+        let [_, off] = two_places(long_shaft, 0.8, 0.0);
+        assert!(extend(&a, &off, 49.5).unwrap_err().contains("stop"));
+        let done = extend(&a, &b, 49.5).unwrap();
+        assert!(extend(&done, &b, 49.5).unwrap_err().contains("already"));
+        // docs/formats/edges-v1.md, flag 128: lost Z counts
+        let mut bad = b.clone();
+        bad.samples[7].flags |= flags::Z_INVALID;
+        assert!(extend(&a, &bad, 49.5)
+            .unwrap_err()
+            .contains("lost or added"));
     }
 
     #[test]
