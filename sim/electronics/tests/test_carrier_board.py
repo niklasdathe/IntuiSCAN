@@ -90,9 +90,16 @@ def test_usb_over_the_chain_cable():
     # Reference: lossless line, Z = sqrt(L/C) and t = l sqrt(LC), by hand with LAPP's 0.65 uH/m and 60 pF/m: 104.1 ohm, 6.245 ns/m.
     # Limit: USB-IF cable ECN, section 7.1.16: one-way delay below 26 ns. Source matched to 90 ohm: first edge 2 Z / (Z + 90) = 1.073.
     z, t, over = D.usb_line()
-    assert z == pytest.approx(104.1, abs=0.1) and t == pytest.approx(3 * 6.245e-9, rel=1e-3)
+    assert z == pytest.approx(104.1, abs=0.1) and t == pytest.approx(2 * 6.245e-9, rel=1e-3)
     assert t < 26e-9 and over == pytest.approx(0.0726, abs=1e-3)
-    assert sorted(D.USB_CORES.values()) == sorted(D.PARTS["J4"]["nets"].values())
+    # Every pin of J4 has one core, and the supply cable's ten others are J3; DIN 47100 has no colour twice.
+    assert sorted([*D.USB_CORES.values(), *D.SUPPLY_TO_J4.values()]) == sorted(D.PARTS["J4"]["nets"].values())
+    assert len(D.SUPPLY_CORES) == len(D.PARTS["J3"]["nets"]) == 10 and len({*D.SUPPLY_CORES, *D.SUPPLY_TO_J4}) == 12
+
+
+def test_supply_drop_in_the_chain_cable():
+    # Reference: Ohm's law by hand, igus 138 ohm/km at most: 2 m, two cores each way: 0.276 ohm, 0.166 V at 0.6 A.
+    assert D.supply_drop() == pytest.approx(0.1656)
 
 
 def test_led_current_source():

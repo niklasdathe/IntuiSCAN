@@ -28,25 +28,48 @@ full-speed USB (calculated; the limit is from the USB specification, **unverifie
 measured rate does not reach that, the firmware sends only the pixels around the edges (`design.md` section 4). A second controller behind a hub
 would share the same 12 Mbit/s, so it would not help.
 
-## USB cable in the chain
+## The two cables in the chain
 
-Cables sold as "USB for cable chains" cost EUR 55 to 80 for 3 m. The scanner uses a chain-rated data cable with twisted pairs instead:
-LAPP UNITRONIC FD CP (TP) plus 2 × 2 × 0.25 mm² (0030919). Cable 9.92 and a USB-A plug with screw terminals 3.59, **EUR 13.51** (prices read, plug as a single piece).
+The lathe's cable chain bends at 38 mm. The first two cables (LAPP 0028885 and 0030919) needed about 50 mm, so both changed (issue #197).
+
+| | Supply and signals | USB data |
+|---|---|---|
+| Cable | igus chainflex CF10.01.12, 12 × 0.14 mm², shielded | LAPP UNITRONIC FD CP (TP) plus 1 × 2 × 0.25 mm², shielded (0030962) |
+| Outside | 7.5 mm at most (igus catalogue 2024; a sheet of 2018 says 8.0, which would not fit: measure it) | 4.7 mm (LAPP; a dealer says 4.9) |
+| Bend while moving | 5 × d = 37.5 mm, for 5 million strokes | 7.5 × d = 35.3 mm |
+| Bend where it lies still | 3 × d = 22.5 mm | 4 × d = 19 mm |
+| 2 m of it, without VAT | EUR 27.92 | EUR 7.10 |
+
+The way from the box to the cabinet is 1.3 m in the lathe model, so 2 m of each is enough (3 m before).
+
+**Cores.** The USB cable has only the data pair. The USB plug's 5 V and ground run in the two spare cores of the supply cable.
+
+| Core (DIN 47100) | At the box | In the cabinet |
+|---|---|---|
+| Supply cable 1 to 10: white, brown, green, yellow, grey, pink, blue, red, black, violet | J3, pins 1 to 10 | [lathe board](lathe-board.md) J4, pins 1 to 10 |
+| Supply cable 11: grey-pink | J4 pin 1, VBUS | USB plug, 5 V |
+| Supply cable 12: red-blue | J4 pin 4, GND | USB plug, ground |
+| USB cable: white | J4 pin 2, D− | USB plug, D− |
+| USB cable: brown | J4 pin 3, D+ | USB plug, D+ |
+
+Crimp contacts at the box, a USB-A plug with screw terminals (EUR 3.59) at the computer. The plug has no shield terminal: clamp both braids to the
+cabinet's metal plate where the cables enter.
+
+**Is it still good enough for USB?** Cables sold as "USB for cable chains" cost EUR 55 to 80 for 3 m, and the igus one needs 55 mm or more, so none fits.
 
 | | value | needed | kind |
 |---|---|---|---|
-| Life in a chain | 10 million bends at 7.5 × d = 50 mm | the lathe's chain bends at 75 mm | sourced (LAPP) |
-| One-way delay, 3 m | 18.7 ns | below 26 ns | calculated; limit sourced (USB-IF cable ECN) |
+| One-way delay, 2 m | 12.5 ns | below 26 ns | calculated; limit sourced (USB-IF cable ECN) |
 | Impedance | 104 Ω | 90 Ω ± 15 %, so at most 103.5 | calculated from LAPP's 60 pF/m and 0.65 µH/m; limit **unverified** |
 | Overshoot of an edge from that | 7 % | no figure found | calculated |
+| 5 V lost in the supply cable at 0.6 A | 0.17 V | see the lathe board | calculated from igus' 138 Ω/km |
 
-The impedance is just outside the limit, so this is not a USB cable by the book. At the 12 Mbit/s of this board that should not matter; it
-would at 480 Mbit/s. **Test before ordering 100 m:** 3 m of it at full data rate for an hour, counting lost frames.
+The impedance is just outside the limit and the ground runs in the other cable, so this is not a USB cable by the book. At the 12 Mbit/s of this
+board that should not matter; it would at 480 Mbit/s. **Test before ordering 100 m:** both cables, 2 m, side by side, at full data rate for an
+hour with the turret motor running, counting lost frames.
 
-Wiring: white D−, brown D+ (pair 1); green VBUS, yellow ground (pair 2). Crimp contacts on J4, screw terminals at the computer. The plug has no
-shield terminal: clamp the braid to the cabinet's metal plate where the cable enters.
-
-If it fails the test, the fallback is a ready-made chain cable, 3 m at EUR 67 without VAT (partsdata.de CU-CHAIN-030).
+If the test fails, the USB cable must leave the chain. A ready-made chain cable (partsdata.de CU-CHAIN-030, EUR 67) was the fallback for the old
+75 mm bend; its bend radius was not read.
 
 ## Plugs
 
@@ -57,7 +80,7 @@ All are JST PH, 2.0 mm, standing up, one per cable.
 | J1 | 14: same numbers as the cores in [sensor-board.md](sensor-board.md) | sensor cable |
 | J2 | 2: LED −, LED + | LED cable |
 | J3 | 10: 5 V, 5 V, GND, GND, spindle A, B, Z, Z axis A, B, Z | cable chain |
-| J4 | 4: VBUS, D−, D+, GND | USB cable |
+| J4 | 4: VBUS, D−, D+, GND | D− and D+ from the USB cable, VBUS and GND from the supply cable |
 
 J3 is fed by the [lathe board](lathe-board.md) in the cabinet. 5 V comes only through J3. The USB plug's 5 V is used only to see that a computer is there.
 
