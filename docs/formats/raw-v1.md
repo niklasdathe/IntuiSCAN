@@ -48,7 +48,11 @@ frame,t_us,z_counts,theta_counts,exposure_us,led_mA,temp_head_C,temp_lens_C,flag
 - `flags`: bit 0 = saturated pixel present, bit 1 = LED not settled, bit 2 = encoder
   index missing (θ unusable, Z good), bit 3 = no θ/Z row arrived for this frame
   (`z_counts` and `theta_counts` are placeholders; the frame gets no Z and no θ), bit 4 = low
-  5 V supply at the electronics box, other bits reserved.
+  5 V supply at the electronics box, bit 5 = Z counts were found to be lost or added, bit 6 = no Z index within
+  the last motor turn (Z not confirmed), bit 7 = spindle counts were found to be lost or added, other bits reserved.
+- Bits 5 and 7 stand at the frame where the next index pulse showed the loss
+  ([scan-stream-v1](scan-stream-v1.md)); it happened up to one turn earlier. `info`, `replay` and everything else
+  that reads the capture warns. Only the scanner's own controller sets bits 5 to 7.
 
 ## Dark and flat frames
 

@@ -47,6 +47,7 @@ USAGE:
   intuiscan info <capture-dir>
   intuiscan record --port PORT --out DIR --frames N --exposure-us US [--rate HZ]
                    --z-um-per-count K --theta-counts-per-rev N [--input gain|unity]
+                   [--z-counts-per-turn N]             Z counts per motor turn, 5000 if not given
                    [--kind measure|dark|flat] [--artifact ID]
                                                        from the scanner's own controller
                                                        (untested on hardware)
@@ -230,8 +231,10 @@ fn cmd_info(a: &Args) -> Res<()> {
     if let Some(id) = &m.artifact_id {
         println!("artifact     {id}");
     }
-    let sat = cap.aux.iter().filter(|r| r.flags & 1 != 0).count();
-    println!("saturated    {sat} frames flagged");
+    println!(
+        "saturated    {} frames flagged",
+        cap.flagged(aux_flags::SATURATED)
+    );
     for w in warns {
         println!("warning      {w}");
     }
@@ -261,6 +264,7 @@ fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
         },
         z_um_per_count: need("z-um-per-count")?,
         theta_counts_per_rev: need("theta-counts-per-rev")?,
+        z_counts_per_turn: a.num("z-counts-per-turn")?.unwrap_or(5000),
     };
     // Settings are checked before the port is opened.
     set.command().map_err(e)?;
@@ -285,21 +289,30 @@ fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
         arrived.filter(|_| src.dropped + src.damaged == 0),
         rate,
     );
+    if let Some(s) = src.z_slips.first() {
+        w.push(format!(
+            "{}x Z counts lost or added, first seen at frame {}: Z is off by {} counts \
+             (or whole motor turns more) from at most one motor turn before it. Check the Z drive, find Z zero again and repeat the scan",
+            src.z_slips.len(),
+            s.frame,
+            s.counts,
+        ));
+    }
     let mut count = |n: u64, text: &str| {
         if n > 0 {
             w.push(format!("{n} {text}"));
         }
     };
-    let flagged = |f: u32| cap.aux.iter().filter(|r| r.flags & f != 0).count() as u64;
+    let flagged = |f: u32| cap.flagged(f) as u64;
     count(src.dropped, "frames were not sent because USB was too slow");
     count(src.damaged, "frames were damaged on the way");
     count(
-        src.index_slips,
+        flagged(aux_flags::THETA_SLIP),
         "turns of the spindle encoder with lost or added counts",
     );
     count(
-        src.no_z_index,
-        "frames before the first Z index: switch the Z drive on and move Z by one motor turn",
+        flagged(aux_flags::Z_UNCONFIRMED),
+        "frames without a Z index within the last motor turn: switch the Z drive on and move Z by one motor turn",
     );
     count(
         flagged(aux_flags::LED_NOT_SETTLED),
@@ -694,6 +707,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
     // Re-zero on a datum pin (issue #7): its two-edge mid-point gives the centerline now.
     let mut info = edges_io::EdgesInfo {
         source: cap.meta.source().map(String::from),
+        z_invalid: cap.z_invalid(),
         ..Default::default()
     };
     if a.get("rezero").is_some() && a.get("ref").is_some() {

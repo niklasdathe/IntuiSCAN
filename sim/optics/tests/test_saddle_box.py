@@ -29,19 +29,20 @@ def test_cables_end_at_the_glands_with_their_bend_radius():
 
 
 def test_chain_cable_fits_its_gland_and_the_chain():
-    # Reference: LAPP UNITRONIC FD CP plus 0028885 as listed by dealers: 10 cores, 6.7 mm, 7.5 x d when moving; LAPP SKINTOP ST-M
-    # table: M16 clamps 4 to 10 mm; the lathe's chain bends at 75 mm (docs/electronics/saddle-box.md).
+    # Reference: igus catalogue EU2024, CF10.01.12: 12 cores, 7.5 mm at most, 5 x d in the chain; LAPP SKINTOP ST-M
+    # table: M16 clamps 4 to 10 mm; igus E2.15.20.038.0 bends at 38 mm (IntuiLATHE params/coolant.yaml).
     import saddle_box as S
-    assert sum(S.CHAIN_CORES.values()) == 10
-    assert 4.0 <= S.CHAIN_D <= 10.0 and 7.5 * S.CHAIN_D <= 75.0
+    k = S.CB.SUPPLY_CABLE
+    assert sum(S.CHAIN_CORES.values()) == 12
+    assert S.CHAIN_D == k["d"] == 7.5 and 4.0 <= S.CHAIN_D <= 10.0 and k["bend_moving"] * S.CHAIN_D <= S.CB.CHAIN_BEND == 38.0
 
 
 def test_usb_cable_fits_its_gland_and_the_chain():
-    # Reference: LAPP UNITRONIC FD CP (TP) plus product information, 0030919: 6.6 mm, 7.5 x d moving; SKINTOP ST-M table: M12 clamps
-    # 3.5 to 7 mm; the lathe's chain bends at 75 mm (docs/electronics/saddle-box.md).
+    # Reference: LAPP UNITRONIC FD CP (TP) plus product information, 0030962: 4.7 mm, 7.5 x d moving; SKINTOP ST-M table: M12 clamps
+    # 3.5 to 7 mm; igus E2.15.20.038.0 bends at 38 mm (IntuiLATHE params/coolant.yaml).
     import saddle_box as S
     k = S.CB.USB_CABLE
-    assert S.USB_D == k["d"] == 6.6 and 3.5 <= S.USB_D <= 7.0 and k["bend_moving"] * S.USB_D <= 75.0
+    assert S.USB_D == k["d"] == 4.7 and 3.5 <= S.USB_D <= 7.0 and k["bend_moving"] * S.USB_D <= S.CB.CHAIN_BEND
 
 
 def test_all_glands_on_one_face_clear_each_other_and_the_corners():

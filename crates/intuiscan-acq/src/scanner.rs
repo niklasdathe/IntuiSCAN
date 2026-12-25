@@ -23,6 +23,11 @@ const LED_MIN: f64 = 0.9;
 /// The LED driver is designed for 4.75 V at the box; flagged below 4.6 V, which leaves room for
 /// the 1 % resistors of the monitor and the 3.3 V supply. Our own limit.
 const SUPPLY_MIN_V: f64 = 4.6;
+/// Play of the spindle index: index and counts are sampled by different edges.
+const INDEX_PLAY: i64 = 1;
+/// Play of the Z index. Z also moves backwards and then meets the other edge of the pulse, which
+/// is assumed to be at most one encoder line (4 counts) wide; **unverified** for the A6-RS drive.
+const Z_INDEX_PLAY: i64 = 4;
 
 /// What to record.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -35,6 +40,8 @@ pub struct Settings {
     pub unity: bool,
     pub z_um_per_count: f64,
     pub theta_counts_per_rev: f64,
+    /// Z counts between two index pulses, one motor turn (`docs/electronics/lathe-board.md`: 5000).
+    pub z_counts_per_turn: u32,
 }
 
 impl Settings {
@@ -43,6 +50,12 @@ impl Settings {
         let bad = |m: String| Err(AcqError::Protocol(m));
         if !(1.0..=1e6).contains(&self.theta_counts_per_rev) || self.z_um_per_count == 0.0 {
             return bad("encoder scale factors must not be 0".into());
+        }
+        if !(100..=1_000_000).contains(&self.z_counts_per_turn) {
+            return bad(format!(
+                "{} Z counts per motor turn: must be 100 to 1000000",
+                self.z_counts_per_turn
+            ));
         }
         let step = f64::from(intuiscan_wire::timing::EXPOSURE_STEP_US);
         let us = self.exposure_us;
@@ -198,6 +211,27 @@ fn error_text(code: u8) -> String {
 /// How long the controller may take to answer.
 const PATIENCE: Duration = Duration::from_secs(3);
 
+/// Counts by which the way between two index pulses misses a whole number of turns: 0 when no
+/// count was lost or added, else the shift, taken as the smallest one that fits.
+fn off_whole_turns(from: i32, to: i32, per_turn: i64) -> i64 {
+    let rest = i64::from(to.wrapping_sub(from)).rem_euclid(per_turn);
+    if rest > per_turn / 2 {
+        rest - per_turn
+    } else {
+        rest
+    }
+}
+
+/// Z counts that were lost or added between two index pulses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZSlip {
+    /// The first frame that knows of the later index pulse. Its own Z was latched just before, so
+    /// the shift begins between one motor turn before this frame and the frame after it.
+    pub frame: u64,
+    /// Shift of Z. Whole turns more or less look the same.
+    pub counts: i64,
+}
+
 /// Frames of the scanner as a [`LineSource`].
 pub struct ScannerSource<T: Read + Write> {
     link: Link<T>,
@@ -207,15 +241,15 @@ pub struct ScannerSource<T: Read + Write> {
     firmware: [u8; 3],
     next: u64,
     index: Option<i32>,
+    /// The Z index pulse that the later ones are compared with.
+    z_index: Option<i32>,
     /// Frames the controller could not send because USB was too slow.
     pub dropped: u64,
     /// Frames missing for another reason: damaged on the way.
     pub damaged: u64,
-    /// Turns after which the index did not come back at a whole number of counts per turn.
-    pub index_slips: u64,
-    /// Frames sent before the first index pulse of Z: Z is relative, and nothing shows that the Z
-    /// encoder is alive (its lines are undefined while the drive is off).
-    pub no_z_index: u64,
+    /// Z counts lost or added, as when the Z drive was off for a moment. Their frames carry
+    /// [`aux_flags::Z_SLIP`].
+    pub z_slips: Vec<ZSlip>,
 }
 
 impl<T: Read + Write> ScannerSource<T> {
@@ -234,10 +268,10 @@ impl<T: Read + Write> ScannerSource<T> {
             firmware: [0; 3],
             next: 0,
             index: None,
+            z_index: None,
             dropped: 0,
             damaged: 0,
-            index_slips: 0,
-            no_z_index: 0,
+            z_slips: Vec::new(),
         })
     }
 
@@ -259,15 +293,43 @@ impl<T: Read + Write> ScannerSource<T> {
         self.meta.frame_rate_hz
     }
 
-    fn aux(&mut self, i: &FrameInfo) -> AuxRow {
+    /// Compare the Z index pulses with each other. Without a pulse, or when Z has counted more
+    /// than a motor turn since the last one, nothing shows that the Z encoder is alive (its lines
+    /// are undefined while the drive is off).
+    fn z_flags(&mut self, i: &FrameInfo) -> u32 {
+        if i.flags & frame_flags::Z_INDEX == 0 {
+            return aux_flags::Z_UNCONFIRMED;
+        }
         let mut flags = 0;
+        let per_turn = i64::from(self.set.z_counts_per_turn);
+        // Always the same first pulse, so that single lost counts add up until they show; after a
+        // slip the new one, so that a slip is reported once.
+        let first = *self.z_index.get_or_insert(i.z_index);
+        let counts = off_whole_turns(first, i.z_index, per_turn);
+        if counts.abs() > Z_INDEX_PLAY {
+            self.z_slips.push(ZSlip {
+                frame: i.frame.into(),
+                counts,
+            });
+            self.z_index = Some(i.z_index);
+            flags |= aux_flags::Z_SLIP;
+        }
+        if i64::from(i.z.wrapping_sub(i.z_index)).abs() > per_turn + Z_INDEX_PLAY {
+            flags |= aux_flags::Z_UNCONFIRMED;
+        }
+        flags
+    }
+
+    fn aux(&mut self, i: &FrameInfo) -> AuxRow {
+        let mut flags = self.z_flags(i);
         let per_rev = self.set.theta_counts_per_rev.round() as i64;
         let theta = if i.flags & frame_flags::INDEX != 0 {
             // Whole turns lie between two index pulses; anything else is a lost or added count.
-            // One count of play: index and counts are sampled by different edges.
-            if let Some(old) = self.index.filter(|o| *o != i.index) {
-                let rest = i64::from(i.index.wrapping_sub(old)).rem_euclid(per_rev);
-                self.index_slips += u64::from(rest > 1 && rest < per_rev - 1);
+            if let Some(old) = self.index {
+                let off = off_whole_turns(old, i.index, per_rev);
+                if off.abs() > INDEX_PLAY {
+                    flags |= aux_flags::THETA_SLIP;
+                }
             }
             self.index = Some(i.index);
             i64::from(i.spindle.wrapping_sub(i.index)).rem_euclid(per_rev)
@@ -275,7 +337,6 @@ impl<T: Read + Write> ScannerSource<T> {
             flags |= aux_flags::ENCODER_INDEX_MISSING;
             0
         };
-        self.no_z_index += u64::from(i.flags & frame_flags::Z_INDEX == 0);
         let led_ma = f64::from(i.led) * V_PER_CODE / LED_V_PER_A * 1000.0;
         if self.set.led && led_ma < LED_MIN * LED_MA {
             flags |= aux_flags::LED_NOT_SETTLED;
@@ -461,9 +522,10 @@ mod tests {
 
     fn info(frame: u32) -> FrameInfo {
         FrameInfo {
-            flags: frame_flags::INDEX | frame_flags::LED,
+            flags: frame_flags::INDEX | frame_flags::Z_INDEX | frame_flags::LED,
             frame,
             z: -12_300 - 8 * frame as i32,
+            z_index: -12_300,
             spindle: 100_000 + 960 * frame as i32,
             index: 100_000 + 2400 * (960 * frame as i32 / 2400),
             led: 2600,
@@ -481,6 +543,7 @@ mod tests {
             unity: false,
             z_um_per_count: 1.0,
             theta_counts_per_rev: 2400.0,
+            z_counts_per_turn: 5000,
         }
     }
 
@@ -510,7 +573,7 @@ mod tests {
             assert_eq!(f.aux.temp_head_c, 22.125);
             assert_eq!(f.aux.flags, 0);
         }
-        assert_eq!((s.dropped, s.damaged, s.index_slips), (0, 0, 0));
+        assert_eq!((s.dropped, s.damaged), (0, 0));
         // Silence is an error, not the end of the recording.
         assert!(s.next_frame().is_err());
         s.stop().unwrap();
@@ -554,7 +617,6 @@ mod tests {
         // Reference: docs/formats/raw-v1.md, flags of aux.csv; carrier-board.md for the monitors.
         let mut p: Vec<FrameInfo> = (0..4).map(info).collect();
         p[0].flags = frame_flags::LED;
-        p[1].flags |= frame_flags::Z_INDEX;
         p[1].led = 2300; // 309 mA
         p[2].v5 = 2700; // 4.35 V
         p[3].index += 5; // five counts lost since the last index
@@ -563,15 +625,72 @@ mod tests {
         let a: Vec<AuxRow> = (0..4)
             .map(|_| s.next_frame().unwrap().unwrap().aux)
             .collect();
-        assert_eq!(a[0].flags, aux_flags::ENCODER_INDEX_MISSING);
-        assert_eq!(a[1].flags, aux_flags::LED_NOT_SETTLED);
-        assert_eq!(a[2].flags, aux_flags::SUPPLY_LOW);
-        assert_eq!(a[3].flags, 0);
-        assert!(a[3].temp_head_c.is_nan());
-        assert_eq!(s.index_slips, 1);
         // Reference: docs/electronics/lathe-board.md: one Z index per motor turn; before the first
         // one nothing shows that the drive is on.
-        assert_eq!(s.no_z_index, 3);
+        assert_eq!(
+            a[0].flags,
+            aux_flags::ENCODER_INDEX_MISSING | aux_flags::Z_UNCONFIRMED
+        );
+        assert_eq!(a[1].flags, aux_flags::LED_NOT_SETTLED);
+        assert_eq!(a[2].flags, aux_flags::SUPPLY_LOW);
+        assert_eq!(a[3].flags, aux_flags::THETA_SLIP);
+        assert!(a[3].temp_head_c.is_nan());
+    }
+
+    /// Slips and frame flags of a Z axis given by (counted Z, counts at its last index pulse).
+    fn z_run(z: &[(i32, i32)]) -> (Vec<ZSlip>, Vec<u32>) {
+        let of = |(k, &(z, z_index)): (usize, &(i32, i32))| FrameInfo {
+            flags: frame_flags::INDEX | frame_flags::Z_INDEX,
+            z,
+            z_index,
+            ..info(k as u32)
+        };
+        let mut s = source(z.iter().enumerate().map(of).map(frame).collect());
+        let flags = z
+            .iter()
+            .map(|_| s.next_frame().unwrap().unwrap().aux.flags)
+            .collect();
+        (s.z_slips, flags)
+    }
+
+    #[test]
+    fn lost_z_counts_are_found_at_the_next_index() {
+        // Reference: docs/electronics/lathe-board.md: 1250 lines, so 5000 counts between two index
+        // pulses of the Z motor. Closed form: the counts are the true way minus what was lost.
+        let slip = |frame, counts| ZSlip { frame, counts };
+        // Three turns and back over the last pulse, which is met at its other edge.
+        let good = [(900, 700), (5800, 5700), (15_800, 15_700), (15_600, 15_696)];
+        let (slips, flags) = z_run(&good);
+        assert!(slips.is_empty() && flags.iter().all(|f| *f == 0));
+        // 1200 counts are lost while the drive is off, in frame 2; the next pulse shows it, once.
+        let (slips, flags) = z_run(&[
+            (900, 700),
+            (5800, 5700),
+            (7000, 5700),
+            (9600, 9500),
+            (14_600, 14_500),
+        ]);
+        assert_eq!(slips, [slip(3, -1200)]);
+        assert_eq!(flags, [0, 0, 0, aux_flags::Z_SLIP, 0]);
+        // 300 counts too many on the way back.
+        let (slips, _) = z_run(&[(0, 100), (-5300, -5200)]);
+        assert_eq!(slips, [slip(1, -300)]);
+        // Two counts lost in every turn: too few to see at once, but they add up.
+        let (slips, _) = z_run(&[(0, 0), (4998, 4998), (9996, 9996), (14_994, 14_994)]);
+        assert_eq!(slips, [slip(3, -6)]);
+        // Over the wrap of the 32-bit count.
+        let near = i32::MAX - 100;
+        let (slips, flags) = z_run(&[(near, near), (near, near.wrapping_add(5000))]);
+        assert!(slips.is_empty() && flags.iter().all(|f| *f == 0));
+    }
+
+    #[test]
+    fn z_without_its_index_pulses_is_not_confirmed() {
+        // Reference: closed form: nobody can move more than one turn away from the last pulse
+        // without meeting the next one.
+        let (slips, flags) = z_run(&[(0, 0), (4999, 0), (5100, 0), (-5100, 0)]);
+        let un = aux_flags::Z_UNCONFIRMED;
+        assert_eq!((slips.len(), flags), (0, vec![0, 0, un, un]));
     }
 
     #[test]
@@ -591,5 +710,10 @@ mod tests {
             };
             assert!(s.command().is_err(), "{us}");
         }
+        let none = Settings {
+            z_counts_per_turn: 0,
+            ..settings()
+        };
+        assert!(none.command().is_err());
     }
 }

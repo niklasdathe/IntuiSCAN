@@ -27,7 +27,7 @@
 //! scanner itself is pushed along the slide to a second stop, from where it sees the rest.
 
 use crate::math::{lstsq, median};
-use crate::profile::{Profile, Sample, Shoulder};
+use crate::profile::{flags::Z_INVALID, Profile, Sample, Shoulder};
 use crate::raw::combine_sources;
 use serde::{Deserialize, Serialize};
 
@@ -121,6 +121,18 @@ pub struct Join {
     pub clamping: [Option<Clamping>; 2],
 }
 
+/// Neither scan may have lost Z counts: its samples then lie at the wrong place.
+fn z_counts_ok(first: &Profile, second: &Profile) -> Result<(), String> {
+    for (p, which) in [(first, "first"), (second, "second")] {
+        if p.samples.iter().any(|s| s.flags & Z_INVALID != 0) {
+            return Err(format!(
+                "join: Z counts were lost or added in the {which} scan: repeat it"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Join `first` and `second` (the same part turned around).
 pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Profile, String> {
     for (v, what) in [
@@ -135,6 +147,7 @@ pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Pro
     if opts.face_mm.iter().flatten().any(|z| !z.is_finite()) {
         return Err("join: bad Z of an end face".into());
     }
+    z_counts_ok(first, second)?;
     let a = Curve::new(first, "first")?;
     let b = Curve::new(second, "second")?;
     let mut warnings = Vec::new();
@@ -409,6 +422,7 @@ pub fn extend(first: &Profile, second: &Profile, shift_mm: f64) -> Result<Profil
     if !shift_mm.is_finite() {
         return Err(format!("extend: bad shift {shift_mm}"));
     }
+    z_counts_ok(first, second)?;
     let one_edge = |s: &Sample| s.datum == "centerline";
     let opts = JoinOptions::default();
     // Mirrored, the second scan is one of a part turned around, so the tools above fit.
@@ -633,7 +647,7 @@ impl<'a> Curve<'a> {
             return (self.s[0].z - z < 1e-9).then(|| (self.s[0], self.s[0], 0.0));
         }
         let (p, q) = (self.s[i - 1], *self.s.get(i)?);
-        (q.z - p.z <= self.gap).then(|| (p, q, (z - p.z) / (q.z - p.z)))
+        (q.z - p.z <= self.gap).then_some((p, q, (z - p.z) / (q.z - p.z)))
     }
     /// Radius at `z`, linear between neighbours; `None` outside and in gaps.
     fn r(&self, z: f64) -> Option<f64> {
@@ -1246,5 +1260,21 @@ mod tests {
         assert!(extend(&a, &off, 49.5).unwrap_err().contains("stop"));
         let done = extend(&a, &b, 49.5).unwrap();
         assert!(extend(&done, &b, 49.5).unwrap_err().contains("already"));
+        // docs/formats/edges-v1.md, flag 128: lost Z counts
+        let mut bad = b.clone();
+        bad.samples[7].flags |= flags::Z_INVALID;
+        assert!(extend(&a, &bad, 49.5)
+            .unwrap_err()
+            .contains("lost or added"));
+    }
+
+    #[test]
+    fn a_scan_with_lost_z_counts_is_not_joined() {
+        // Reference: docs/formats/edges-v1.md, flag 128.
+        let good = scan(|_| 10.0, &setup(0.0, 60.0));
+        let mut bad = good.clone();
+        bad.samples[7].flags |= flags::Z_INVALID;
+        let e = join(&good, &bad, &JoinOptions::default()).unwrap_err();
+        assert!(e.contains("lost or added in the second scan"), "{e}");
     }
 }
