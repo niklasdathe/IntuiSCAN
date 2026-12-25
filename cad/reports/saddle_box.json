@@ -32,14 +32,14 @@
    "name": "chain",
    "size": "M16x1.5",
    "z": -70.0,
-   "cable_d": 6.7,
+   "cable_d": 7.5,
    "use": "5 V, encoder and scale, to the cable chain"
   },
   {
    "name": "usb",
    "size": "M12x1.5",
    "z": -19.0,
-   "cable_d": 6.6,
+   "cable_d": 4.7,
    "use": "USB, to the cable chain"
   }
  ],

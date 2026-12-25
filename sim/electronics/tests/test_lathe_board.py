@@ -67,8 +67,8 @@ def test_z_scale_and_rate():
 
 def test_levels_at_the_scanner():
     # Reference: TI SN74LVC14A datasheet, thresholds 0.6 V (lowest) and 2.0 V (highest); TI AM26LS32A: low at most 0.4 V, high at least 2.7 V.
-    # By hand: (5.25 - 0.4) / 2247.42 ohm = 2.158 mA over 47.42 ohm = 0.102 V.
-    assert D.low_at_scanner() == pytest.approx(0.4 + 0.1023, abs=1e-3) and D.low_at_scanner() < 0.6
+    # By hand: (5.25 - 0.4) / 2247.276 ohm = 2.158 mA over 47.276 ohm = 0.102 V.
+    assert D.low_at_scanner() == pytest.approx(0.4 + 0.1020, abs=1e-3) and D.low_at_scanner() < 0.6
     assert CB.R_PULL == 2.2e3 and 2.7 > 2.0
 
 
@@ -80,9 +80,9 @@ def test_encoder_line():
 
 
 def test_supply_voltage():
-    # Reference: Ohm's law by hand: 0.6 A x (0.21 + 0.42) ohm = 0.378 V. Needed at the scanner: 4.75 V (IntuiLATHE issue 125).
+    # Reference: Ohm's law by hand: 0.6 A x (0.21 + 0.276) ohm = 0.2916 V. Needed at the scanner: 4.75 V (IntuiLATHE issue 125).
     # AM26LS32A: 4.75 to 5.25 V (TI).
-    assert D.volts_at_scanner() == pytest.approx(5.15 - 0.378) and D.volts_at_scanner() >= 4.75
+    assert D.volts_at_scanner() == pytest.approx(5.15 - 0.2916) and D.volts_at_scanner() >= 4.75
     assert D.SUPPLY[1] <= 5.25
 
 

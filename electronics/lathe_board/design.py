@@ -87,7 +87,7 @@ Z_LEAD = 5.0                                  # mm per turn, SFU2005, motor coup
 Z_PULSES = 1250                               # C00.28 of the Z drive: pulses of A and of B per motor turn, default 2500
 Z_MAX_RPM = 6000.0                            # the motor's top speed
 SUPPLY = (5.15, 5.25)                         # set the supply to 5.2 V at J5
-R_CORE, CHAIN_M, I_MAX, R_FUSE = 0.14, 3.0, 0.6, 0.21      # ohm/m of one 0.14 mm2 core (assumed), m, A, ohm
+R_CORE, CHAIN_M, I_MAX, R_FUSE = 0.138, 2.0, 0.6, 0.21     # ohm/m of one 0.14 mm2 core (igus CF10, at most), m, A, ohm
 
 
 def z_resolution():

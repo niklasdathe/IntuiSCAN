@@ -47,7 +47,7 @@ The drive's single index output (pin 44) is not used: it carries only the index,
 
 | | value | needed | kind |
 |---|---|---|---|
-| At the scanner, 0.6 A, supply at 5.15 V | 4.77 V | 4.75 V | calculated; fuse 0.21 Ω **unverified**, cores 0.14 Ω/m assumed |
+| At the scanner, 0.6 A, supply at 5.15 V | 4.86 V | 4.75 V | calculated; fuse 0.21 Ω **unverified**, cores 0.138 Ω/m at most (igus), 2 m |
 | Highest supply | 5.25 V | 5.25 V for the receiver chip | sourced (TI) |
 
 There is little room on both sides, so set the voltage with a meter at J5, not by the label. A Mean Well RS-15-5 can be set from 4.75 to 5.5 V
