@@ -6,6 +6,7 @@ What this cannot show is listed in docs/electronics/firmware.md.
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import threading
 
@@ -15,7 +16,7 @@ pytest.importorskip("unicorn")
 pytest.importorskip("elftools")
 
 from sim.firmware import bench as B                                 # noqa: E402
-from sim.firmware.mcu import Axis, Machine, Reset                   # noqa: E402
+from sim.firmware.mcu import MS, Axis, Machine, Reset                   # noqa: E402
 from sim.firmware.usb_host import UsbHost                           # noqa: E402
 from sim.firmware.world import DARK, World                          # noqa: E402
 
@@ -302,6 +303,32 @@ def test_record_from_the_simulated_scanner(tmp_path):
             assert apart(int(row["theta_counts"]), w.spindle.position(t)) <= 1
         assert float(row["temp_head_C"]) == 22.125
     assert w.broken == [] and w.led == 0
+
+
+@needs_cli
+def test_record_reports_z_counts_lost_while_the_drive_is_off(tmp_path):
+    # Reference: closed form: Z runs at 250 counts per ms, one index per 5000 counts (docs/electronics/lathe-board.md), and
+    # the drive is off for 3 ms: 750 counts are lost. Without that, record must not complain.
+    for name, off_ms in ("off", 3), ("on", 0):
+        w = World(spindle=Axis(700, 60_000, 2400), z=Axis(100, 250_000, 5000))
+        midpoint = w.midpoint
+
+        def cut(t, w=w, midpoint=midpoint, off_ms=off_ms):
+            midpoint(t)
+            if len(w.midpoints) == 12 and off_ms:
+                w.z.off = (t + 1000, t + 1000 + off_ms * MS)
+        w.midpoint = cut
+        r = with_port(B.Bench(w).boot(), "record", "--port", "PORT", "--out", str(tmp_path / name), "--frames", "24",
+                      "--exposure-us", "200", "--z-um-per-count", "1", "--theta-counts-per-rev", "2400")
+        assert r.returncode == 0, r.stderr
+        lost = re.findall(r"(\d+)x Z counts lost or added, first seen at frame (\d+): Z is off by (-?\d+) counts", r.stderr)
+        if not off_ms:
+            assert lost == [], r.stderr
+            continue
+        (n, frame, counts), = lost
+        assert n == "1" and abs(int(counts) + 750) <= 1
+        # Found at the next index: 23 ms at most, so within 4 frames; exposure 12 is frame 10 of the recording.
+        assert 10 <= int(frame) <= 14
 
 
 @needs_cli

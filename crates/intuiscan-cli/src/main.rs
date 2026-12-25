@@ -46,6 +46,7 @@ USAGE:
   intuiscan info <capture-dir>
   intuiscan record --port PORT --out DIR --frames N --exposure-us US [--rate HZ]
                    --z-um-per-count K --theta-counts-per-rev N [--input gain|unity]
+                   [--z-counts-per-turn N]             Z counts per motor turn, 5000 if not given
                    [--kind measure|dark|flat] [--artifact ID]
                                                        from the scanner's own controller
                                                        (untested on hardware)
@@ -256,6 +257,7 @@ fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
         },
         z_um_per_count: need("z-um-per-count")?,
         theta_counts_per_rev: need("theta-counts-per-rev")?,
+        z_counts_per_turn: a.num("z-counts-per-turn")?.unwrap_or(5000),
     };
     // Settings are checked before the port is opened.
     set.command().map_err(e)?;
@@ -280,6 +282,15 @@ fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
         arrived.filter(|_| src.dropped + src.damaged == 0),
         rate,
     );
+    if let Some(s) = src.z_slips.first() {
+        w.push(format!(
+            "{}x Z counts lost or added, first seen at frame {}: Z is off by {} counts \
+             (or whole motor turns more) from at most one motor turn before it. Check the Z drive, find Z zero again and repeat the scan",
+            src.z_slips.len(),
+            s.frame,
+            s.counts,
+        ));
+    }
     let mut count = |n: u64, text: &str| {
         if n > 0 {
             w.push(format!("{n} {text}"));
@@ -294,7 +305,7 @@ fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
     );
     count(
         src.no_z_index,
-        "frames before the first Z index: switch the Z drive on and move Z by one motor turn",
+        "frames without a Z index within the last motor turn: switch the Z drive on and move Z by one motor turn",
     );
     count(
         flagged(aux_flags::LED_NOT_SETTLED),

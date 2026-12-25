@@ -53,6 +53,7 @@ The file comes from the CI run of a pull request (artifact `intuiscan-firmware`)
 | Port closed, cable pulled, computer asleep | the sensor stops, the LED goes off |
 | Computer too slow | whole frames are dropped and counted |
 | LED current below 90 %, supply below 4.6 V | the frame is flagged in `aux.csv` (limits: our own) |
+| Z drive switched off and on | `record` reports the lost Z counts at the next index of the Z motor |
 | Thermometer missing | temperature is `NaN` |
 | No computer on the USB plug | the controller stays off the bus and waits |
 

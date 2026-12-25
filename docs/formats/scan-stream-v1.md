@@ -27,7 +27,7 @@ A reader that finds a wrong checksum goes on one byte later and looks for the ne
 | 12 | i32 | `z`: Z counts at the middle of the exposure |
 | 16 | i32 | `spindle`: spindle counts at the middle of the exposure |
 | 20 | i32 | `index`: spindle counts at the last index pulse |
-| 24 | i32 | `z_index`: Z counts at the last index pulse of the scale |
+| 24 | i32 | `z_index`: Z counts at the last index pulse of the Z motor |
 | 28 | u16 | LED current monitor in the middle of the flash, converter code: 5.99 V/A, 3.3 V = 4096 |
 | 30 | u16 | half of the 5 V supply, converter code |
 | 32 | i16 | head temperature in 1/128 °C, −32768 when the thermometer does not answer |
@@ -39,7 +39,12 @@ A reader that finds a wrong checksum goes on one byte later and looks for the ne
 
 - The counts start at 0 when the controller gets power and are never reset, so a second recording continues in the same coordinates.
 - While bit 1 is clear, nothing shows that Z works: the Z lines are undefined while the drive is off
-  ([lathe board](../electronics/lathe-board.md)). `record` counts these frames and warns.
+  ([lathe board](../electronics/lathe-board.md)). `record` counts these frames and warns. It does the same for frames in which Z has
+  counted more than a motor turn since `z_index`, because an index pulse is then missing.
+- Z counts can also be lost later, when the drive is switched off and on. Index pulses of the Z motor lie whole turns apart (5000
+  counts, `--z-counts-per-turn`), so the PC finds the loss at the next pulse, at most one turn (5 mm) later, and `record` says at which
+  frame and by how much Z shifts. Not found: a loss of 4 counts or less (the pulse has two edges, its width is assumed), a loss
+  of exactly whole turns, and a loss after the last pulse of a recording.
 - Spindle angle = (`spindle` − `index`) modulo counts per turn. The controller need not know the counts per turn, and an error
   cannot add up over many turns. The PC also checks that index pulses lie whole turns apart.
 - One frame in 16 measures the supply instead of the LED current and repeats the LED value before it.

@@ -422,7 +422,7 @@ impl<'a> Curve<'a> {
             return (self.s[0].z - z < 1e-9).then(|| (self.s[0], self.s[0], 0.0));
         }
         let (p, q) = (self.s[i - 1], *self.s.get(i)?);
-        (q.z - p.z <= self.gap).then(|| (p, q, (z - p.z) / (q.z - p.z)))
+        (q.z - p.z <= self.gap).then_some((p, q, (z - p.z) / (q.z - p.z)))
     }
     /// Radius at `z`, linear between neighbours; `None` outside and in gaps.
     fn r(&self, z: f64) -> Option<f64> {
