@@ -45,6 +45,8 @@ pub mod flags {
     /// The angles seen here and within [`super::ANGLE_REACH_MM`] leave a gap wider than
     /// [`super::ANGLE_GAP_RAD`]: a hexagon or a flat can read as round (issue #153).
     pub const COARSE_ANGLES: u32 = 1 << 6;
+    /// Z counts were lost or added during the scan: this sample may sit at a wrong Z (issue #195).
+    pub const Z_INVALID: u32 = 1 << 7;
 }
 
 /// Widest gap (rad) between the spindle angles around a sample before it is flagged
@@ -383,6 +385,9 @@ pub fn build_with(
             "datum not valid, one-edge samples are flagged: {why}"
         ));
     }
+    if let Some(why) = &info.z_invalid {
+        warnings.push(format!("Z not valid, every sample is flagged: {why}"));
+    }
     // The axis moved by d between the two readings and their mean was used: it is off by at
     // most d/2, rectangular distribution, u = d/(2√3) (GUM, JCGM 100:2008, 4.3.7).
     let u_drift = info.datum_drift_um.unwrap_or(0.0).abs() * 1e-3 / (2.0 * 3f64.sqrt());
@@ -454,6 +459,11 @@ pub fn build_with(
                 r_before: ra,
                 r_after: rb,
             });
+        }
+    }
+    if info.z_invalid.is_some() {
+        for s in &mut samples {
+            s.1.flags |= flags::Z_INVALID;
         }
     }
     Ok(Profile {
@@ -877,6 +887,28 @@ mod tests {
         assert!(two.samples[0].u95_um < 1e-6);
         assert!(one.warnings.iter().any(|w| w.ends_with("axis moved")));
         assert!(one.samples[0].flags & flags::INVALID_DATUM != 0);
+    }
+
+    #[test]
+    fn lost_z_counts_flag_every_sample() {
+        // Reference: docs/formats/edges-v1.md, `z_invalid` and flag 128. Nothing else may change.
+        let rows: Vec<EdgeRow> = (0..80)
+            .map(|k| row(k, -5.0 + (k / 40) as f64, k as f64 * TAU / 40.0, 10.0))
+            .collect();
+        let info = EdgesInfo {
+            z_invalid: Some("counts lost".into()),
+            ..Default::default()
+        };
+        let o = ProfileOptions::default();
+        let good = build(&rows, &o, None, Method::Fit).unwrap();
+        let mut bad = build_with(&rows, &info, &o, None, Method::Fit).unwrap();
+        assert_eq!(bad.samples.len(), 2);
+        assert!(bad.warnings.iter().any(|w| w.ends_with("counts lost")));
+        for s in &mut bad.samples {
+            assert!(s.flags & flags::Z_INVALID != 0);
+            s.flags &= !flags::Z_INVALID;
+        }
+        assert_eq!(bad.samples, good.samples);
     }
 
     #[test]

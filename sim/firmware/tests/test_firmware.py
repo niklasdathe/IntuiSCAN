@@ -322,6 +322,13 @@ def test_record_reports_z_counts_lost_while_the_drive_is_off(tmp_path):
                       "--exposure-us", "200", "--z-um-per-count", "1", "--theta-counts-per-rev", "2400")
         assert r.returncode == 0, r.stderr
         lost = re.findall(r"(\d+)x Z counts lost or added, first seen at frame (\d+): Z is off by (-?\d+) counts", r.stderr)
+        # The saved capture says it too, and so does everything made from it (issue #195).
+        saved = subprocess.run([CLI, "info", str(tmp_path / name)], capture_output=True, text=True).stdout
+        edges = tmp_path / f"{name}.csv"
+        again = subprocess.run([CLI, "replay", str(tmp_path / name), "--out", str(edges)], capture_output=True, text=True)
+        assert again.returncode == 0, again.stderr
+        said = ["Z counts lost or added 1x" in text for text in (saved, again.stderr, edges.read_text().split("frame,")[0])]
+        assert said == [off_ms > 0] * 3
         if not off_ms:
             assert lost == [], r.stderr
             continue

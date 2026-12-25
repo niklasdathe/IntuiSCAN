@@ -202,6 +202,13 @@ pub mod aux_flags {
     pub const AUX_MISSING: u32 = 1 << 3;
     /// The 5 V supply at the electronics box was low during this frame.
     pub const SUPPLY_LOW: u32 = 1 << 4;
+    /// Z counts were found to be lost or added: from at most one motor turn before this frame, Z
+    /// is off against the frames before.
+    pub const Z_SLIP: u32 = 1 << 5;
+    /// No Z index within the last motor turn: nothing shows that the Z encoder works.
+    pub const Z_UNCONFIRMED: u32 = 1 << 6;
+    /// Spindle counts were found to be lost or added: θ is off for up to a turn before this frame.
+    pub const THETA_SLIP: u32 = 1 << 7;
 }
 
 pub const AUX_HEADER: &str =
@@ -360,7 +367,39 @@ impl Capture {
             }
         }
         aux.truncate(frames.len());
-        Ok((Capture { meta, frames, aux }, warnings))
+        let cap = Capture { meta, frames, aux };
+        warnings.extend(cap.z_invalid());
+        for (flag, what) in [
+            (
+                aux_flags::Z_UNCONFIRMED,
+                "frames without a Z index within the last motor turn: Z not confirmed",
+            ),
+            (
+                aux_flags::THETA_SLIP,
+                "times spindle counts were lost or added: angles off for up to a turn",
+            ),
+        ] {
+            let n = cap.flagged(flag);
+            if n > 0 {
+                warnings.push(format!("{n} {what}"));
+            }
+        }
+        Ok((cap, warnings))
+    }
+
+    /// Frames with any of these [`aux_flags`].
+    pub fn flagged(&self, flags: u32) -> usize {
+        self.aux.iter().filter(|r| r.flags & flags != 0).count()
+    }
+
+    /// Why Z must not be trusted; `None` when no lost count was found.
+    pub fn z_invalid(&self) -> Option<String> {
+        let first = self.aux.iter().find(|r| r.flags & aux_flags::Z_SLIP != 0)?;
+        Some(format!(
+            "Z counts lost or added {}x, first seen at frame {}: repeat the scan",
+            self.flagged(aux_flags::Z_SLIP),
+            first.frame
+        ))
     }
 
     /// Z in mm (0 without a scale factor), or NaN when the frame's aux row was lost.
@@ -417,6 +456,27 @@ mod tests {
         for i in [2, 3] {
             assert!(c.z_mm(i).is_nan() && c.theta_rad(i).is_nan());
         }
+    }
+
+    #[test]
+    fn a_saved_capture_says_that_counts_were_lost() {
+        // Reference: docs/formats/raw-v1.md, aux.csv `flags` bits 5 to 7.
+        let meta = Meta::tcd1304("sensor").to_json();
+        let frames = vec![0u8; 4 * TCD1304_ELEMENTS * 2];
+        let read = |flags: [u32; 4]| {
+            let rows: String = (0..4)
+                .map(|k| format!("{},0,0,0,1,1,20,20,{}\n", 10 + k, flags[k]))
+                .collect();
+            Capture::from_parts(&meta, &frames, Some(&format!("{AUX_HEADER}\n{rows}"))).unwrap()
+        };
+        let (c, w) = read([64, 64, 32, 32 + 128]);
+        assert_eq!(w.len(), 3, "{w:?}");
+        assert_eq!(Some(&w[0]), c.z_invalid().as_ref());
+        assert!(w[0].contains("2x, first seen at frame 12"), "{w:?}");
+        assert!(w[1].starts_with("2 frames without a Z index"), "{w:?}");
+        assert!(w[2].starts_with("1 times spindle"), "{w:?}");
+        let (c, w) = read([0, 1, 2, 16]);
+        assert!(c.z_invalid().is_none() && w.is_empty());
     }
 
     #[test]
