@@ -65,6 +65,7 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
 | `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad); with enough angles also the section's form: `form_min`, `form_max` (mm), `u_ecc_um`, `sigma_um`, `theta_gap` (below) |
 | `shoulders` | array | `z`, `r_before`, `r_after` (mm) |
 | `join` | object or absent | only in a profile made by `intuiscan join` from two scans of a part turned around (below) |
+| `extend` | object or absent | only in a profile made by `intuiscan extend` from two places of the scanner (below) |
 | `warnings` | array of strings | |
 
 `u95_um` is the expanded (k = 2) uncertainty estimate of `2·r_mean` (diameter) for
@@ -152,6 +153,11 @@ and `runout` belongs to the clamping the sample was scanned in. Samples of the s
 | `length_mm` | between the end faces: as given, else from the outermost samples (about 0.2 mm too long at `dz` 0.1) |
 | `diameter_difference` | second minus first scan on the diameter: `mean_um`, `max_um` (largest, with sign), `slope_um_per_100mm`, `n`; or null |
 | `clamping` | first and second: `runout_jaws_um`, `runout_free_um`, `tilt_um_per_100mm`; null without spindle angles |
+
+**Extended profiles** (`extend`, IntuiLATHE issue #164): one clamping, two places of the scanner.
+Z is that of the first scan; samples from `seam_z` on come from the second, moved by `shift_mm`,
+their one-edge radii less `centerline_um`. `shared` and `diameter_difference` as above, the
+difference after the centerline is taken off. `guideway` is absent.
 
 `flags` mark unreliable regions (shoulder transition 1, an edge of the sample was flagged 2, too few
 frames 4, contamination 8, invalid datum 16, no run-out fit 32, coarse angles 64). *Invalid datum* (16) is set on every one-edge sample when

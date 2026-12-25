@@ -15,6 +15,7 @@
 //! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
 //!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
 //!                  [--surface-ra UM]
+//! intuiscan extend <back.json> <front.json> --shift MM --out profile.json
 //! intuiscan join <first.json> <second.json> --out profile.json [--length MM] [--face1 Z] [--face2 Z]
 //! intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
 //! ```
@@ -26,7 +27,7 @@ use intuiscan_acq::capture_io::{read_capture, write_capture};
 use intuiscan_core::calib::{calibrate, ArtifactSet, CalCapture, Calibration};
 use intuiscan_core::edge::{DetectOptions, Method, Template};
 use intuiscan_core::edges_io;
-use intuiscan_core::join::{join, JoinOptions};
+use intuiscan_core::join::{extend, join, JoinOptions};
 use intuiscan_core::pipeline::{median_light, process_capture, to_rows_datum, FrameEdges};
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel, MIN_LIGHT};
 use intuiscan_core::profile::{self, Profile, ProfileOptions};
@@ -89,6 +90,10 @@ USAGE:
                                                        that was turned around; a plain shaft
                                                        needs its length, and a scan that ended
                                                        before the free end the Z of that face
+  intuiscan extend <back.json> <front.json> --shift MM --out profile.json
+                                                       one profile of a part longer than the
+                                                       reach, from both places of the scanner
+                                                       on the slide (Intui lathe: 49.5)
   intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
                    photon transfer: conversion gain, read noise and full well of the
                    sensor from flats at 5 or more exposures, up to past saturation
@@ -1054,6 +1059,34 @@ fn cmd_profile(a: &Args) -> Res<()> {
     Ok(())
 }
 
+fn cmd_extend(a: &Args) -> Res<()> {
+    let [f1, f2] = a.pos.as_slice() else {
+        return Err("extend: two profile.json files required".into());
+    };
+    let out = a.need("out")?;
+    let shift = a.num("shift")?.ok_or("extend: --shift MM required")?;
+    let read = |p: &str| {
+        let s = std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
+        Profile::parse(&s).map_err(|e| format!("{p}: {e}"))
+    };
+    let p = extend(&read(f1)?, &read(f2)?, shift)?;
+    std::fs::write(out, p.to_json()).map_err(|e| format!("{out}: {e}"))?;
+    let e = p.extend.as_ref().expect("an extended profile says how");
+    println!(
+        "extended     by {:.3} mm, {:.2} mm seen twice, seam at z {:.2}",
+        e.shift_mm,
+        e.shared.to - e.shared.from,
+        e.seam_z
+    );
+    println!(
+        "centerline   {:+.2} um at the second place, taken off; then the diameters differ by {:+.2} um at most",
+        e.centerline_um, e.diameter_difference.max_um
+    );
+    warns_print("extend", &p.warnings);
+    eprintln!("extend: {} samples -> {out}", p.samples.len());
+    Ok(())
+}
+
 fn cmd_join(a: &Args) -> Res<()> {
     let [f1, f2] = a.pos.as_slice() else {
         return Err("join: two profile.json files required".into());
@@ -1153,6 +1186,7 @@ fn run() -> Res<()> {
         "calibrate" => cmd_calibrate(&a),
         "profile" => cmd_profile(&a),
         "join" => cmd_join(&a),
+        "extend" => cmd_extend(&a),
         "reference" => cmd_reference(&a),
         "ptc" => cmd_ptc(&a),
         other => Err(format!("unknown command {other:?}\n{USAGE}")),

@@ -35,6 +35,7 @@ hardware can show (§12, tests T1–T7).
 | Centerline over time and along Z, chuck band | §8.1 | `datum_tls2.png`, `reference_band_tls2.png` |
 | Profiles and speed | §10.1 | `profiles_tls2.png`, `speed_tls2.png` |
 | Two scans of a long shaft, joined | §10.2 | `join_tls2.png` |
+| A 200 mm shaft from two places of the scanner | §10.3 | `extend_tls2.png` |
 | Edge physics | §4.8 | `imaging_*_tls2.png` |
 
 **The rest of the report is the TLS-1 record** (`params/tls1.yaml` 0.2.0: σ = 3.56 source,
@@ -779,6 +780,22 @@ not show it: the slide error that is symmetric about the middle of the shared st
 scans. The slope and the largest difference show the rest. One build, one shaft; the tilt and
 the eccentricity are recovered (9.9 µm per 100 mm, 49 µm run-out at the free end, which includes
 the spindle's own error).
+
+### 10.3 A 200 mm shaft from two places of the scanner (IntuiLATHE issue #164)
+
+`extend_tls2.png`, `out/extend_tls2.json`, `python3 -m sim.e2e.study_extend` (4 min). A shaft that
+stands 200 mm out of the jaws (Ø14, Ø20, Ø24) stays clamped. The scanner sees 150.5 mm from its
+normal place, is pushed 49.5 mm and sees the rest, 40 mm of it for the second time; at its second
+stop it sits 30 µm higher and 50 µm off (*assumed*). Joined by `intuiscan extend`, same build and
+speed as in §10.2.
+
+| Slide | Stop error | D error rms / max, unflagged |
+|---|---|---|
+| mapped (perfectly, *assumed*) | 5 µm | 0.13 / 0.44 µm |
+| 10 µm/300 mm, not mapped | 5 µm | 2.5 / **4.9 µm** |
+
+The 30 µm are found to 0.03 µm with a mapped slide, to 0.4 µm without. Without the map the largest
+error is over the 3 µm target.
 
 ## 11. Targets
 
