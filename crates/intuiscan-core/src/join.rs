@@ -24,7 +24,7 @@
 //!    ran in each clamping.
 
 use crate::math::{lstsq, median};
-use crate::profile::{Profile, Sample, Shoulder};
+use crate::profile::{flags::Z_INVALID, Profile, Sample, Shoulder};
 use crate::raw::combine_sources;
 use serde::{Deserialize, Serialize};
 
@@ -131,6 +131,13 @@ pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Pro
     }
     if opts.face_mm.iter().flatten().any(|z| !z.is_finite()) {
         return Err("join: bad Z of an end face".into());
+    }
+    for (p, which) in [(first, "first"), (second, "second")] {
+        if p.samples.iter().any(|s| s.flags & Z_INVALID != 0) {
+            return Err(format!(
+                "join: Z counts were lost or added in the {which} scan: repeat it"
+            ));
+        }
     }
     let a = Curve::new(first, "first")?;
     let b = Curve::new(second, "second")?;
@@ -959,5 +966,15 @@ mod tests {
         assert!((c.runout_free_um - 20.0).abs() < 0.1, "{c:?}");
         assert!((c.runout_jaws_um - 50.2).abs() < 0.1, "{c:?}");
         assert!(j.clamping[0].unwrap().runout_jaws_um < 1e-9);
+    }
+
+    #[test]
+    fn a_scan_with_lost_z_counts_is_not_joined() {
+        // Reference: docs/formats/edges-v1.md, flag 128.
+        let good = scan(|_| 10.0, &setup(0.0, 60.0));
+        let mut bad = good.clone();
+        bad.samples[7].flags |= flags::Z_INVALID;
+        let e = join(&good, &bad, &JoinOptions::default()).unwrap_err();
+        assert!(e.contains("lost or added in the second scan"), "{e}");
     }
 }

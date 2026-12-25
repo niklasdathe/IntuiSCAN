@@ -226,8 +226,10 @@ fn cmd_info(a: &Args) -> Res<()> {
     if let Some(id) = &m.artifact_id {
         println!("artifact     {id}");
     }
-    let sat = cap.aux.iter().filter(|r| r.flags & 1 != 0).count();
-    println!("saturated    {sat} frames flagged");
+    println!(
+        "saturated    {} frames flagged",
+        cap.flagged(aux_flags::SATURATED)
+    );
     for w in warns {
         println!("warning      {w}");
     }
@@ -296,15 +298,15 @@ fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
             w.push(format!("{n} {text}"));
         }
     };
-    let flagged = |f: u32| cap.aux.iter().filter(|r| r.flags & f != 0).count() as u64;
+    let flagged = |f: u32| cap.flagged(f) as u64;
     count(src.dropped, "frames were not sent because USB was too slow");
     count(src.damaged, "frames were damaged on the way");
     count(
-        src.index_slips,
+        flagged(aux_flags::THETA_SLIP),
         "turns of the spindle encoder with lost or added counts",
     );
     count(
-        src.no_z_index,
+        flagged(aux_flags::Z_UNCONFIRMED),
         "frames without a Z index within the last motor turn: switch the Z drive on and move Z by one motor turn",
     );
     count(
@@ -700,6 +702,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
     // Re-zero on a datum pin (issue #7): its two-edge mid-point gives the centerline now.
     let mut info = edges_io::EdgesInfo {
         source: cap.meta.source().map(String::from),
+        z_invalid: cap.z_invalid(),
         ..Default::default()
     };
     if a.get("rezero").is_some() && a.get("ref").is_some() {

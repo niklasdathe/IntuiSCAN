@@ -14,6 +14,7 @@ any other:
 # datum_z_mm=-10.000000
 # datum_drift_um=0.214
 # datum_invalid=axis moved by +1.4 um during the scan
+# z_invalid=Z counts lost or added 1x, first seen at frame 13: repeat the scan
 ```
 
 - `source`: `source` of the raw capture's `meta.json`: `sim` for simulated frames, `sensor`
@@ -24,6 +25,7 @@ any other:
   after the scan (`--band-after`, `--flange-after`).
 - `datum_invalid`: why the chuck band or spindle flange must not be trusted ([reference-v1.md](reference-v1.md));
   absent when every check passed.
+- `z_invalid`: why Z must not be trusted ([raw-v1](raw-v1.md) flag bit 5); absent when no lost count was found.
 
 - `u_px`: edge position on the sensor in active-pixel units (0 = centre of first active pixel).
 - `x_mm`: physical radial position X (radius from the spindle axis) after calibration.
@@ -154,6 +156,7 @@ and `runout` belongs to the clamping the sample was scanned in. Samples of the s
 | `clamping` | first and second: `runout_jaws_um`, `runout_free_um`, `tilt_um_per_100mm`; null without spindle angles |
 
 `flags` mark unreliable regions (shoulder transition 1, an edge of the sample was flagged 2, too few
-frames 4, contamination 8, invalid datum 16, no run-out fit 32, coarse angles 64). *Invalid datum* (16) is set on every one-edge sample when
+frames 4, contamination 8, invalid datum 16, no run-out fit 32, coarse angles 64, invalid Z 128). *Invalid Z* is set on every
+sample when edges-v1 carries `z_invalid`; `join` refuses such a profile. *Invalid datum* (16) is set on every one-edge sample when
 edges-v1 carries `datum_invalid`. Automatic machine corrections must not use samples with
 any flag set, and stay disabled during prototype validation.

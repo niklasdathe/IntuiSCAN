@@ -21,6 +21,8 @@ pub struct EdgesInfo {
     pub datum_drift_um: Option<f64>,
     /// Why the centerline must not be trusted (a failed check of the reference readings).
     pub datum_invalid: Option<String>,
+    /// Why Z must not be trusted ([`crate::raw::Capture::z_invalid`]).
+    pub z_invalid: Option<String>,
 }
 
 impl EdgesInfo {
@@ -36,11 +38,13 @@ impl EdgesInfo {
         if let Some(d) = self.datum_drift_um {
             s.push_str(&format!("# datum_drift_um={d:.3}\n"));
         }
-        if let Some(v) = &self.datum_invalid {
-            s.push_str(&format!(
-                "# datum_invalid={}\n",
-                v.replace(['\r', '\n'], " ")
-            ));
+        for (k, v) in [
+            ("datum_invalid", &self.datum_invalid),
+            ("z_invalid", &self.z_invalid),
+        ] {
+            if let Some(v) = v {
+                s.push_str(&format!("# {k}={}\n", v.replace(['\r', '\n'], " ")));
+            }
         }
         s
     }
@@ -69,6 +73,7 @@ pub fn parse_info(text: &str) -> Result<EdgesInfo, String> {
                 info.datum_drift_um = d.is_finite().then_some(d);
             }
             "datum_invalid" if !v.is_empty() => info.datum_invalid = Some(v.into()),
+            "z_invalid" if !v.is_empty() => info.z_invalid = Some(v.into()),
             _ => {}
         }
     }
@@ -227,6 +232,7 @@ mod tests {
         let bad = EdgesInfo {
             datum_drift_um: Some(-1.25),
             datum_invalid: Some("dirt = 3 um".into()),
+            z_invalid: Some("counts lost".into()),
             ..info.clone()
         };
         let back = parse_info(&encode_with(std::slice::from_ref(&r), &bad)).unwrap();

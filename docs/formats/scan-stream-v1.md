@@ -39,7 +39,8 @@ A reader that finds a wrong checksum goes on one byte later and looks for the ne
 
 - The counts start at 0 when the controller gets power and are never reset, so a second recording continues in the same coordinates.
 - While bit 1 is clear, nothing shows that Z works: the Z lines are undefined while the drive is off
-  ([lathe board](../electronics/lathe-board.md)). `record` counts these frames and warns. It does the same for frames in which Z has
+  ([lathe board](../electronics/lathe-board.md)). `record` counts these frames, warns and marks them in
+  `aux.csv` ([raw-v1](raw-v1.md)). It does the same for frames in which Z has
   counted more than a motor turn since `z_index`, because an index pulse is then missing.
 - Z counts can also be lost later, when the drive is switched off and on. Index pulses of the Z motor lie whole turns apart (5000
   counts, `--z-counts-per-turn`), so the PC finds the loss at the next pulse, at most one turn (5 mm) later, and `record` says at which
