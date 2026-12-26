@@ -115,8 +115,8 @@ tls2:
   beam_plane_rest_z_mm:  {value: 52.0, tag: calculated, note: "same rest pose as TLS-1 P2 (cad/gen lathe.beam_plane_z_mm): tower fronts 8.5 mm past the jaws (Z 3)"}
   chuck_scan_z_mm:       {value: -32.0, tag: calculated, note: "beam plane over the D100 chuck body, 17.7 mm behind its front face (Z -14.3): tower fronts at -76 stay 4.3 mm in front of the spindle nose (-80.3)"}
   chuck100:
-    body_mm:             {value: [100.0, 66.0], tag: assumed, note: "generic D100 3-jaw chuck body diameter x length, on the spindle nose at Z -80.3; check the owner's chuck"}
-    jaws_front_z_mm:     {value: 3.0, tag: assumed, note: "closed jaws inside D100 reaching Z 3 (as the D125 model)"}
+    body_mm:             {value: [100.0, 55.0], tag: sourced, note: "Paulimot 4031, three jaws: body diameter x depth, on the spindle nose at Z -80.3 (IntuiLATHE mechanics/params/spindle.yaml, issue #208); was 66 deep, assumed"}
+    jaws_front_z_mm:     {value: -5.8, tag: sourced, note: "jaws 74.5 in front of the chuck's back face, same source; closed jaws, inside D100; was 3.0, assumed"}
   petg_density_g_cm3:    {value: 1.27, tag: sourced, note: "typical PETG data sheet value"}
   print_fill_fraction:   {value: 0.45, tag: assumed, note: "mass of a 3-wall 15 % infill print relative to solid, for the mass estimate only"}
 
@@ -145,6 +145,6 @@ tls2v2:
     source_focus:        {value: 5.0, tag: assumed}
   al_plate_eur_per_kg:   {value: 12.0, tag: assumed, note: "6082 plate cut to size, Germany, incl. VAT: placeholder for the stock comparison, not a quote"}
   ref_plate_mm:          {value: [96.0, -58.0], tag: sourced, note: "steel reference plate diameter and front face Z, on the spindle flange (Z -80.3); chuck and work move +22 (issue #58 / PR #59, CAD issue #61)"}
-  ring_scan_z_mm:        {value: [-62.0, 2.0], tag: sourced, note: "beam planes of the plate land (Z -66..-58) and the chuck-rim band moved +22 by the plate (was -20; docs/optics/reference-ring.md, issues #53, #58, #61)"}
+  ring_scan_z_mm:        {value: [-62.0, -8.0], tag: calculated, note: "beam planes of the plate land (Z -66..-58) and of the band on the chuck rim: 5 mm behind the front edge of the 55 mm body at Z -3 (docs/optics/reference-ring.md, issues #53, #58, #61, #208); was 2 for a body assumed 66 deep, which is in front of the real one"}
   sweep_z_max_mm:        {value: 240.0, tag: assumed, note: "v2.1 interference sweep: beam plane from the chuck-scan pose to Z 240 in 40 mm steps (head rides on the carriage); D100 x 200 work ends at Z 203"}
   chuck_scan_z_mm:       {value: -40.0, tag: calculated, note: "beam plane 25.7 mm behind the D100 chuck body front (Z -14.3); module fronts at Z -67, 13 mm before the spindle nose"}

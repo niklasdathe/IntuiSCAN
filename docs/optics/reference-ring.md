@@ -160,7 +160,9 @@ plane at Z −62, by 0.15 mm at −66, and collides from −70. So:
 - plate about 22 mm thick, from the flange at Z −80.3 to a front face at **Z −58**;
 - **reference land Z −66 … −58** (8 mm wide) on the plate OD, about Ø96 (radius 48, inside the
   field), turned in place; beam plane at **Z −62**, 4 mm clear of the housing;
-- the chuck moves 22 mm toward the tailstock, so the chuck band moves from Z −20 to **Z +2**.
+- the chuck moves 22 mm toward the tailstock, so the chuck band moves from Z −20 to **Z −8**, 5 mm behind the front edge of the
+  body of the owner's chuck (Paulimot 4031, 55 mm deep, front at Z −3). It was Z +2 with an assumed depth of 66 mm, and
+  that is in front of the real body (issue #208).
 
 This costs 22 mm of Z travel and adds one more joint to the chuck stack. The plate must be
 as stiff as a back plate (unverified, to check in CAD).

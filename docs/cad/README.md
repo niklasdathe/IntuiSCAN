@@ -36,7 +36,8 @@ A third design, the head housed in plain aluminium tube, is compared with TLS-1,
 
 Python packages: `pip install -r cad/requirements.txt` (numpy, scipy, shapely, matplotlib, pyyaml, Pillow). The lathe is read as **bounding boxes only** from the
 `linuxcnc-lathe-sim` manifest and cached in `cad/gen/lathe_envelope.json` (instance names and boxes, no third-party
-geometry); the chuck is the owner's VEVOR D125 as a cylinder. No lathe or chuck model is committed.
+geometry); the 125 mm chuck in it belongs to the ModuLathe only (TLS-1 and the first TLS-2 design). The present head is checked with
+the owner's Paulimot 4031, 100 mm in diameter, body 55 mm deep, 74.5 mm with jaws (IntuiLATHE `mechanics/params/spindle.yaml`). No lathe or chuck model is committed.
 
 Outputs: `cad/sc/*.sc` (SolidCraft sources, replayable), `cad/step/*.step` (assemblies, mm; beams and lathe boxes
 excluded), `cad/stl/*.stl` (one per printable part), `cad/reports/*.json`, `docs/cad/interference.md`,

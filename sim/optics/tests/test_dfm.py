@@ -135,3 +135,13 @@ def test_emit_keeps_rotations_rigid():
     mv = [c for c in s.emit(P, "a", s.mat(s.rotx(45))) if c["command"] == "solid.move"][0]
     R = np.array(mv["params"]["matrix"])[:, :3]
     assert np.abs(R.T @ R - np.eye(3)).max() < 1e-12
+
+
+def test_a_fit_check_that_left_pairs_out_is_not_passed():
+    # Reference: output of SolidCraft 0.68.0 `inspect.interference` (fields budget_exceeded,
+    # pairs_not_checked): a check is complete only when every pair was looked at (issue #218).
+    import sclib as s
+    whole = dict(budget_exceeded=False, pairs_candidate=471, pairs_not_checked=0, truncated=False, count=94)
+    part = dict(whole, budget_exceeded=True, pairs_not_checked=12)
+    assert s.incomplete([{}, whole]) == []
+    assert s.incomplete([part, whole, "text"]) == [0]

@@ -494,7 +494,7 @@ def lathe_envelope(c, manifest_path, cache_path):
         with open(cache_path, "w") as f:
             json.dump({"source": "linuxcnc-lathe-sim models/step/modulathe_v2/manifest.json (bounding boxes "
                                  "only; ModuLathe by Maxim Kachurovskiy, MIT)",
-                       "chuck": "owner's VEVOR 125 chuck: D125 body, jaw tops 83.3 above its back face, "
+                       "chuck": "ModuLathe's VEVOR 125 chuck: D125 body, jaw tops 83.3 above its back face, "
                                 "mounted on the spindle nose at Z -80.3 (jaws open beyond D125 not modelled)",
                        "dropped": DROPPED, "instances": rows}, f, indent=1)
     data = json.load(open(cache_path))

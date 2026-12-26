@@ -270,8 +270,20 @@ def cli():
     return exe
 
 
+CHECK_BUDGET_S = 1800.0     # SolidCraft stops a fit check after 240 s and leaves the rest of the pairs out
+
+
+def incomplete(results):
+    """Fit checks among the results that did not look at every pair (time budget used up)."""
+    rs = results if isinstance(results, list) else []
+    return [i for i, r in enumerate(rs) if isinstance(r, dict)
+            and (r.get("budget_exceeded") or r.get("pairs_not_checked") or (r.get("truncated") and "pairs_candidate" in r))]
+
+
 def run_script(cmds, script_path, outs=(), save=None, results=False, allow_errors=False):
     os.makedirs(os.path.dirname(script_path), exist_ok=True)
+    cmds = [dict(c, params={"budget_s": CHECK_BUDGET_S, **c.get("params", {})}) if c.get("command") == "inspect.interference" else c
+            for c in cmds]
     with open(script_path, "w") as f:
         json.dump({"commands": cmds}, f, indent=1)
     args = [cli(), "run", script_path]
@@ -287,7 +299,11 @@ def run_script(cmds, script_path, outs=(), save=None, results=False, allow_error
     if r.returncode != 0 and not allow_errors:
         raise RuntimeError(f"solidcraft-cli failed on {script_path}:\n{r.stderr[-4000:]}")
     try:
-        return json.loads(r.stdout)
+        res = json.loads(r.stdout)
+        bad = incomplete(res)
+        if bad:
+            raise RuntimeError(f"{script_path}: fit check {bad} ran out of time, pairs were left out")
+        return res
     except json.JSONDecodeError:
         return {"raw": r.stdout[-2000:], "stderr": r.stderr[-2000:]}
 
