@@ -18,7 +18,7 @@ import time
 
 STEPS = ["study_imaging", "study_l1", "study_sensor", "study_calib", "study_datum",
          "study_profile", "study_join", "study_extend", "study_transfer", "study_reference", "study_light", "study_mc",
-         "study_summary"]
+         "study_summary", "study_lens_change"]
 
 
 def main(argv=None):

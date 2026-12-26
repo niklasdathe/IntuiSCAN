@@ -4,11 +4,11 @@
  "seed": 1,
  "D_mm": 20.0,
  "err_um": {
-  "polished steel": -0.332761904758172,
-  "matte steel": -2.8842539682507606,
-  "polished aluminium": -0.05136507936498447,
-  "turned:0.4 steel": -2.413714285712132,
-  "turned:0.8 steel": -4.586476190475253,
-  "turned:1.6 steel": -8.683238095240853
+  "polished steel": 0.11549206349315,
+  "matte steel": -1.862888888886971,
+  "polished aluminium": 0.18784126984172644,
+  "turned:0.4 steel": -2.1362857142896985,
+  "turned:0.8 steel": -4.38400000000172,
+  "turned:1.6 steel": -8.799333333339376
  }
 }
