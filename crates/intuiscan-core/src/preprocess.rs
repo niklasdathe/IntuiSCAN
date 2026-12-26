@@ -10,13 +10,13 @@
 //! ```
 //!
 //! `t` is the transmittance: ≈ 0 in the shadow, ≈ 1 in the open beam (before
-//! diffraction ringing). Without a flat frame `t` is normalised by a robust per-frame
-//! bright level (90th percentile), and PRNU (photo-response non-uniformity) stays in
+//! diffraction ringing). Without a flat frame `t` is normalised by the smooth
+//! bright envelope of the frame ([`bright_envelope`]), and PRNU (photo-response non-uniformity) stays in
 //! the signal. Flat-field correction is the standard two-point correction (EMVA 1288
 //! Release 4.0, §8 "spatial non-uniformity", where the same dark/flat pair defines DSNU
 //! and PRNU).
 
-use crate::math::{median, quantile};
+use crate::math::median;
 use crate::raw::Meta;
 use serde::{Deserialize, Serialize};
 
@@ -153,13 +153,7 @@ impl Corrected {
     /// The open beam is the median of all pixels above 70 % of the brightest running
     /// median, so neither ringing next to an edge nor a small open stretch bias it.
     pub fn follow_light(&mut self) -> Option<f64> {
-        let top = self
-            .t
-            .windows(LIGHT_BOX)
-            .step_by(LIGHT_BOX / 2)
-            .chain(self.t.windows(LIGHT_BOX).last())
-            .map(median)
-            .fold(0.0, f64::max);
+        let top = brightest(&self.t);
         if top < MIN_LIGHT {
             return None;
         }
@@ -202,17 +196,44 @@ pub const DARK_MARGIN: usize = 8;
 /// with the vignetting. Assumed value.
 pub const ENVELOPE_HALF: usize = 50;
 
+/// Brightest running median over [`LIGHT_BOX`] px: the open beam of a line, however little
+/// of it a shadow leaves open.
+fn brightest(l: &[f64]) -> f64 {
+    l.windows(LIGHT_BOX)
+        .step_by(LIGHT_BOX / 2)
+        .chain(l.windows(LIGHT_BOX).last())
+        .map(median)
+        .fold(0.0, f64::max)
+}
+
+/// A line whose brightest stretch is below this many standard deviations of its pixel noise
+/// has no light. A median of 15 px stays within about one; the open beam is above 100.
+const DARK_K: f64 = 8.0;
+/// Envelope (counts) of a line without light: above any ADC value.
+const NO_LIGHT: f64 = 65536.0;
+
 /// Smooth bright envelope of a light line `l`: running median (half-length
-/// [`ENVELOPE_HALF`]) of the pixels above `rel` × the envelope's first estimate (90th
-/// percentile), evaluated every 8 px and linearly interpolated; pixels with no bright
-/// neighbours (in a shadow) are bridged linearly between the nearest bright samples.
+/// [`ENVELOPE_HALF`]) of the pixels above `rel` × the envelope's first estimate (the
+/// brightest stretch, [`brightest`]), evaluated every 8 px and linearly interpolated;
+/// pixels with no bright neighbours (in a shadow) are bridged linearly between the nearest bright samples. Beyond
+/// the outermost sample its slope is followed for [`ENVELOPE_HALF`] px, enough for a field
+/// end, and the value is kept from there: a shadow can be thousands of pixels long, and the
+/// slope of the last samples led to zero there (issue #204). A line without light, whose
+/// brightest stretch is within [`DARK_K`] times its pixel noise, gets [`NO_LIGHT`], so that it
+/// reads as shadow.
 /// Two passes, so that the slopes of an edge do not pull the envelope down.
 pub fn bright_envelope(l: &[f64], rel: f64) -> Vec<f64> {
     let n = l.len();
     if n == 0 {
         return Vec::new();
     }
-    let q = quantile(l, 0.90).max(1e-6);
+    let q = brightest(l);
+    // Neighbouring pixels differ by √2 σ; the median ignores edges (MAD, factor 1.4826).
+    let d: Vec<f64> = l.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+    let sigma = 1.4826 * median(&d) / core::f64::consts::SQRT_2;
+    if q <= DARK_K * sigma {
+        return vec![NO_LIGHT; n];
+    }
     let mut env = vec![q; n];
     let step = 8usize;
     for pass in 0..2 {
@@ -255,7 +276,8 @@ pub fn bright_envelope(l: &[f64], rel: f64) -> Vec<f64> {
         let m = knots.len();
         let mut k = 0;
         for (i, e) in env.iter_mut().enumerate() {
-            let x = i as f64;
+            let ext = ENVELOPE_HALF as f64;
+            let x = (i as f64).clamp(knots[0].0 - ext, knots[m - 1].0 + ext);
             while k + 2 < m && knots[k + 1].0 < x {
                 k += 1;
             }
@@ -644,5 +666,36 @@ mod tests {
         let out = c.apply(&meta, &frame_from_light(&meta, 3600.0, &l));
         let e = crate::edge::detect(&out, &Default::default(), None, &c.contamination);
         assert!(e.is_empty(), "{} edges", e.len());
+    }
+
+    #[test]
+    fn half_dark_frame_without_flat_gives_the_one_edge() {
+        // Reference: closed form: a straight edge blurred by a Gaussian line spread has one
+        // 50 % point, wherever it lies, and a line without light has none (issue #204).
+        let meta = Meta::tcd1304("sim");
+        let n = meta.active_count;
+        let c = Corrector::new(None, None, None);
+        let find = |l: &[f64]| {
+            let mut o = c.apply(&meta, &frame_from_light(&meta, 3600.0, l));
+            o.follow_light();
+            crate::edge::detect(&o, &Default::default(), None, &c.contamination)
+        };
+        let mut rng = SplitMix64(204);
+        for bright_above in [true, false] {
+            for u0 in [150.3, 700.8, 1823.4, 2990.6, 3500.2] {
+                let l: Vec<f64> = (0..n)
+                    .map(|i| {
+                        let d = (i as f64 - u0) / 2.6 * if bright_above { 1.0 } else { -1.0 };
+                        let v = 2000.0 * vignette(n, i) * crate::math::norm_cdf(d);
+                        v + 0.02 * v * rng.normal() + 3.0 * rng.normal()
+                    })
+                    .collect();
+                let e = find(&l);
+                assert_eq!(e.len(), 1, "edge at {u0}: {} found", e.len());
+                assert!((e[0].u_px - u0).abs() < 0.3, "{u0}: {}", e[0].u_px);
+            }
+        }
+        let dark: Vec<f64> = (0..n).map(|_| 3.0 * rng.normal()).collect();
+        assert!(find(&dark).is_empty());
     }
 }
