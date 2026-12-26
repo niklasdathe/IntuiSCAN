@@ -182,7 +182,7 @@ pub fn separate(readings: &[Reading], turned_deg: &[f64]) -> Result<Roundness, S
             "roundness: these angles separate nothing; turn the part by 20 and 320 deg".into(),
         );
     }
-    let amp = (dof > 0).then(|| rest / dof as f64);
+    let amp = (dof > 0).then_some(rest / dof as f64);
     let mut warnings = Vec::new();
     if !not_separated.is_empty() {
         warnings.push(format!(
