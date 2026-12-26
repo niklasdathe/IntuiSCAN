@@ -1,0 +1,41 @@
+{
+ "true": {
+  "part_um": 4.45,
+  "spindle_um": 2.75
+ },
+ "found": {
+  "0,20,320": {
+   "part_um": 4.51,
+   "spindle_um": 2.85,
+   "reading_um": [
+    4.3,
+    5.63,
+    3.56
+   ],
+   "u_part_um": 0.04,
+   "misfit_um": 0.02,
+   "not_separated": []
+  },
+  "0,180": {
+   "part_um": 1.73,
+   "spindle_um": 1.54,
+   "reading_um": [
+    4.3,
+    6.08
+   ],
+   "u_part_um": 0.03,
+   "misfit_um": null,
+   "not_separated": [
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    14
+   ]
+  }
+ },
+ "part_error_rms_um": 0.036,
+ "part_error_max_um": 0.113
+}

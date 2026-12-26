@@ -86,9 +86,13 @@ intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
 intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method ...]
                  [--dz MM] [--min-n N] [--shoulder-um UM]
                  [--guideway UM/MM [--datum-z MM]] [--surface-ra UM]
+                 [--z-scale UM/MM] [--part-temp K]
 intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
+intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json --out roundness.json
 ```
 
+* `roundness`: roundness of a part without the spindle's error motion, from one section read with the
+  part turned in the chuck ([roundness-v1](../formats/roundness-v1.md)).
 * `ptc`: conversion gain, read noise and full well of the sensor by photon transfer from
   flats at several exposures (`docs/formats/ptc-v1.md`, bench procedure §4).
 * `record --port` (**untested on hardware**, Unix only) records from the scanner's own controller, pixels, angle, Z, LED

@@ -830,6 +830,26 @@ speed as in §10.2.
 The 30 µm are found to 0.03 µm with a mapped slide, to 0.4 µm without. Without the map the largest
 error is over the 3 µm target.
 
+### 10.4 Positions of faces along Z (issue #212)
+
+`sim/e2e/study_faces.py`, three builds, five shoulders and one part end each, at 0.5 mm/s (a frame every 4 µm).
+The faces come out within 6 µm of the true ones, at steps from 0.05 to 15 mm of radius and with a
+0.5 mm chamfer. The stated uncertainty is ±52 µm (k = 2), because it also allows for a slice that is not lit
+evenly. The simulation lights it evenly and has an exact Z axis and a square beam, so it does not test
+those bounds. The part's end was 35 µm off at first: the edge is lost at a contrast of 0.64, before the middle of
+the slice. Now the contrast is drawn on to one half.
+
+![found faces against true faces](../figures/sim/faces_tls2.png)
+
+### 10.5 Roundness without the spindle's error (issue #213)
+
+`sim/e2e/study_roundness.py`, one build, one section Ø20 read three times with the part turned in the chuck. Given: a part
+with 4.45 µm and a spindle with 2.75 µm of repeating error (peak to valley). Single readings show 3.6 to 5.6 µm,
+depending on how the two add up. Turned by 0°, 20° and 320° the part comes out at 4.51 µm and the spindle at 2.85 µm; the
+part's curve is right within 0.11 µm. Turned by 180° only, every even undulation is lost, the oval included.
+
+![part and spindle separated](../figures/sim/roundness_tls2.png)
+
 ## 11. Targets
 
 | Target (spec §1) | Predicted | Evidence | Uncertainty of the prediction | Remaining physical test | Status |

@@ -371,6 +371,12 @@ pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Pro
         u95_excludes,
         samples,
         shoulders,
+        // the turn adds an uncertainty along Z that is not known: only what the first scan saw
+        faces: (first.faces.iter())
+            .filter(|f| f.z >= seam_z)
+            .cloned()
+            .collect(),
+        axial: first.axial.clone(),
         extend: None,
         join: Some(Join {
             offset_mm: offset,
@@ -584,6 +590,8 @@ pub fn extend(first: &Profile, second: &Profile, shift_mm: f64) -> Result<Profil
     out.guideway = None;
     out.samples = samples;
     out.shoulders = shoulders;
+    // the shift adds an uncertainty along Z that is not known: only what the first scan saw
+    out.faces.retain(|f| f.z < seam_z);
     out.warnings = warnings;
     out.extend = Some(Extend {
         shift_mm: shift,
@@ -947,6 +955,8 @@ mod tests {
             u95_excludes: vec![excludes::SURFACE.into()],
             samples,
             shoulders,
+            faces: vec![],
+            axial: None,
             join: None,
             extend: None,
             warnings: vec![],

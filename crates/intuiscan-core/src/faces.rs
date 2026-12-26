@@ -1,0 +1,401 @@
+//! Where the flat faces of a part are along Z, and how well that is known (issue #212).
+//!
+//! The scanner lights a slice of the part of height h along Z (the image of the field-mask
+//! slot). While a face passes through the slice, part of the light sees the radius before it
+//! and the rest the radius behind it. The reading changes over, or passes the middle of a
+//! small step, where the shares are equal: at the middle of the slice (closed form for an
+//! evenly lit slice).
+//!
+//! 1. **Where to look**: neighbouring bins of the profile that step the same way.
+//! 2. **Position**: the Z that best divides the frames there into those nearer the radius
+//!    before and those nearer the radius after. A few bad edges do not move it.
+//! 3. **Is it a face?** A quarter and three quarters of the step must lie no further apart
+//!    than they do for a face (h/2). A taper, or a chamfer that makes up most of the step,
+//!    gives none.
+//!
+//! The ends of the part are faces too, when the scan went on past them. There the shadow only
+//! gets lighter until no edge is found any more, which is before the middle of the slice. So
+//! the contrast of the last edges is drawn on in a straight line to one half (an evenly lit slice
+//! gives a straight line, closed form).
+//!
+//! Uncertainty (GUM, JCGM 100:2008; every bound is the half-width of a rectangular
+//! distribution, 4.3.7):
+//!
+//! | Source | Bound |
+//! |---|---|
+//! | slice not evenly lit, equal shares found late | h/4: the reading changes at a share between 25 and 75 % (**assumed**) |
+//! | distance g of the two frames around the face | g/2 |
+//! | Z scale, e over the length L (given) | e·\|z\|/L |
+//! | part warmer or colder than 20 °C by ΔT (given; ISO 1) | α·\|z\|·ΔT |
+
+use crate::profile::Sample;
+use serde::{Deserialize, Serialize};
+
+/// Height along Z of the lit slice on the part (mm): the 90 µm slot of the field mask
+/// (`params/tls2.yaml`, `field_mask_slot_um`) through the lateral magnification 0.4959.
+pub const SLICE_MM: f64 = 0.181;
+/// The reading changes over within this part of the slice height either side of its middle.
+/// Assumed.
+const CHANGEOVER: f64 = 0.25;
+/// Thermal expansion of steel, 1/K (EN 10088-1 and handbooks give 10 to 13 for common
+/// steels; the value for the scanner's other calculations).
+pub const ALPHA_STEEL: f64 = 11.5e-6;
+
+/// What `u95_z_um` can leave out ([`Axial::excludes`]).
+pub mod excludes {
+    /// Scale error of the Z axis (not given).
+    pub const Z_SCALE: &str = "z-scale";
+    /// Temperature of the part (not given).
+    pub const TEMPERATURE: &str = "temperature";
+    /// Beam not square to the spindle: t mrad moves faces at different radii by t µm per mm
+    /// of that difference against each other.
+    pub const BEAM_TILT: &str = "beam-tilt";
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct AxialOptions {
+    /// Height of the lit slice (mm), default [`SLICE_MM`].
+    pub slice_mm: Option<f64>,
+    /// Largest error (µm) of the Z axis over a length (mm).
+    pub z_scale: Option<(f64, f64)>,
+    /// The part is within so many kelvin of 20 °C.
+    pub part_temp_k: Option<f64>,
+}
+
+/// What went into the axial uncertainty.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Axial {
+    pub slice_mm: f64,
+    /// Standard uncertainty (k = 1) that grows with the length, µm per mm: scale and
+    /// temperature. The same for every face, so only the distance of two faces counts.
+    pub u_per_mm_um: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_scale_um: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_scale_over_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_temp_k: Option<f64>,
+    /// Known sources that are not contained ([`excludes`]).
+    pub excludes: Vec<String>,
+}
+
+impl Axial {
+    pub fn new(o: &AxialOptions) -> Result<Self, String> {
+        let good = |v: f64| v.is_finite() && v >= 0.0;
+        let slice_mm = o.slice_mm.unwrap_or(SLICE_MM);
+        if !good(slice_mm) {
+            return Err(format!("faces: bad slice height {slice_mm} mm"));
+        }
+        let mut excludes = vec![excludes::BEAM_TILT.to_string()];
+        let mut var = 0.0;
+        match o.z_scale {
+            Some((e, l)) if good(e) && good(l) && l > 0.0 => var += (e / l).powi(2) / 3.0,
+            Some((e, l)) => return Err(format!("faces: bad Z scale error {e} um over {l} mm")),
+            None => excludes.push(self::excludes::Z_SCALE.into()),
+        }
+        match o.part_temp_k {
+            Some(k) if good(k) => var += (1e3 * ALPHA_STEEL * k).powi(2) / 3.0,
+            Some(k) => return Err(format!("faces: bad temperature difference {k} K")),
+            None => excludes.push(self::excludes::TEMPERATURE.into()),
+        }
+        Ok(Axial {
+            slice_mm,
+            u_per_mm_um: var.sqrt(),
+            z_scale_um: o.z_scale.map(|s| s.0),
+            z_scale_over_mm: o.z_scale.map(|s| s.1),
+            part_temp_k: o.part_temp_k,
+            excludes,
+        })
+    }
+
+    /// Expanded uncertainty (k = 2, µm) of the distance between two faces: their own parts
+    /// are taken as independent, the common part counts over the distance.
+    pub fn u95_length_um(&self, a: &Face, b: &Face) -> f64 {
+        2.0 * a
+            .u_um
+            .hypot(b.u_um)
+            .hypot(self.u_per_mm_um * (a.z - b.z).abs())
+    }
+}
+
+/// A flat face square to the spindle.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Face {
+    pub z: f64,
+    /// Radius on the side of smaller and of larger Z (mm); 0 beyond an end of the part.
+    pub r_before: f64,
+    pub r_after: f64,
+    /// Standard uncertainty (k = 1, µm) of this face alone: slice and frame distance.
+    pub u_um: f64,
+    /// Expanded uncertainty (k = 2, µm) of `z` against Z = 0.
+    pub u95_z_um: f64,
+}
+
+/// The Z that best divides `pts` (sorted by Z) into "before" and "after", with the distance
+/// of the two frames around it. `None` when every frame is on one side.
+fn divide(pts: &[(f64, f64)], after: impl Fn(f64) -> bool) -> Option<(f64, f64)> {
+    let total = pts.iter().filter(|p| !after(p.1)).count();
+    // wrong frames when the cut lies before frame i
+    let (mut wrong, mut best) = (total, (usize::MAX, 0, 0));
+    for (i, p) in pts.iter().enumerate() {
+        if i > 0 && wrong < best.0 {
+            best = (wrong, i, i);
+        } else if i > 0 && wrong == best.0 {
+            best.2 = i;
+        }
+        if after(p.1) {
+            wrong += 1;
+        } else {
+            wrong -= 1;
+        }
+    }
+    let (_, first, last) = best;
+    if first == 0 || total == 0 || total == pts.len() {
+        return None;
+    }
+    let (a, b) = (pts[first - 1].0, pts[last].0);
+    Some((0.5 * (a + b), b - a))
+}
+
+fn face(z: f64, r: [f64; 2], gap: f64, spread: f64, axial: &Axial) -> Face {
+    let bound = (CHANGEOVER * axial.slice_mm).max(0.5 * spread);
+    let u_um = 1e3 * bound.hypot(0.5 * gap) / 3f64.sqrt();
+    Face {
+        z,
+        r_before: r[0],
+        r_after: r[1],
+        u_um,
+        u95_z_um: 2.0 * u_um.hypot(axial.u_per_mm_um * z.abs()),
+    }
+}
+
+/// How far from the last edge the face at an end of the part is (mm), and whether the contrast
+/// told. `end` = (distance from the last edge inwards, contrast), nearest first.
+fn beyond(end: impl Iterator<Item = (f64, f64)>, h: f64) -> Option<f64> {
+    let v: Vec<(f64, f64)> = end
+        .take_while(|p| p.0 <= 0.25 * h)
+        .filter(|p| p.1.is_finite())
+        .collect();
+    let n = v.len() as f64;
+    if n < 3.0 {
+        return None;
+    }
+    let (mx, my) = (
+        v.iter().map(|p| p.0).sum::<f64>() / n,
+        v.iter().map(|p| p.1).sum::<f64>() / n,
+    );
+    let sxx: f64 = v.iter().map(|p| (p.0 - mx).powi(2)).sum();
+    let slope = v.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum::<f64>() / sxx;
+    let d = (my - 0.5) / slope - mx;
+    (slope > 0.0 && d.is_finite() && (0.0..=0.5 * h).contains(&d)).then_some(d)
+}
+
+/// Faces between the bins `samples` (sorted, `dz` apart) from the outer edge `pts` =
+/// (z, x) of every frame, sorted by Z. `min_step` mm is the smallest step looked at;
+/// `contrast` that of the same edges and `scan` the Z range of all lit frames, those without
+/// an edge included.
+pub fn find(
+    pts: &[(f64, f64)],
+    contrast: &[f64],
+    samples: &[Sample],
+    dz: f64,
+    min_step: f64,
+    scan: Option<(f64, f64)>,
+    axial: &Axial,
+) -> Vec<Face> {
+    let h = axial.slice_mm;
+    let step = |i: usize| -> f64 {
+        // bins that are not neighbours do not step
+        if samples[i + 1].z - samples[i].z > 1.5 * dz {
+            0.0
+        } else {
+            samples[i + 1].r_mean - samples[i].r_mean
+        }
+    };
+    let between = |from: f64, to: f64| {
+        let a = pts.partition_point(|p| p.0 < from);
+        &pts[a..pts.partition_point(|p| p.0 <= to).max(a)]
+    };
+    let mut out = Vec::new();
+    let n = samples.len().saturating_sub(1);
+    let mut done = 0;
+    let mut i = 0;
+    while i < n {
+        let s = step(i);
+        if s.abs() <= min_step {
+            i += 1;
+            continue;
+        }
+        let same = |j: usize, least: f64| step(j) * s.signum() > least;
+        let mut last = i;
+        while last + 1 < n && same(last + 1, min_step) {
+            last += 1;
+        }
+        // The slice blurs a small step into the bins next to it.
+        let reach = (h / dz).ceil() as usize;
+        let mut lo = i;
+        while lo > done && i - lo < reach && same(lo - 1, 0.1 * min_step) {
+            lo -= 1;
+        }
+        let mut hi = last;
+        while hi + 1 < n && hi - last < reach && same(hi + 1, 0.1 * min_step) {
+            hi += 1;
+        }
+        i = last + 1;
+        done = i;
+        let (a, b) = (&samples[lo], &samples[hi + 1]);
+        let near = between(a.z - 0.5 * dz, b.z + 0.5 * dz);
+        let r = [a.r_mean, b.r_mean];
+        let at = |share: f64| {
+            let x = r[0] + share * (r[1] - r[0]);
+            divide(near, |v| (v > x) == (r[1] > r[0]))
+        };
+        if let (Some(q), Some((z, gap)), Some(t)) = (at(0.25), at(0.5), at(0.75)) {
+            let spread = (t.0 - q.0).abs();
+            if spread <= 0.5 * h + q.1 + t.1 {
+                out.push(face(z, r, gap, spread, axial));
+            }
+        }
+    }
+    // The ends, when lit frames without an edge follow for longer than the slice.
+    if let (Some((from, to)), true) = (scan, pts.len() > 1) {
+        let mut d: Vec<f64> = pts.windows(2).map(|w| w[1].0 - w[0].0).collect();
+        d.sort_by(f64::total_cmp);
+        let pitch = d[d.len() / 2];
+        let (first, last) = (&samples[0], &samples[samples.len() - 1]);
+        // without the contrast the face is somewhere in the half of the slice that follows
+        let place = |d: Option<f64>| match d {
+            Some(d) => (d, 0.0),
+            None => (0.25 * h, 0.5 * h),
+        };
+        let (z0, z1) = (pts[0].0, pts[pts.len() - 1].0);
+        let inwards = |i: usize, from: f64| ((pts[i].0 - from).abs(), contrast[i].abs());
+        if z0 - from > h {
+            let (d, spread) = place(beyond((0..pts.len()).map(|i| inwards(i, z0)), h));
+            out.insert(0, face(z0 - d, [0.0, first.r_mean], pitch, spread, axial));
+        }
+        if to - z1 > h {
+            let (d, spread) = place(beyond((0..pts.len()).rev().map(|i| inwards(i, z1)), h));
+            out.push(face(z1 + d, [last.r_mean, 0.0], pitch, spread, axial));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::edge::Method;
+    use crate::edges_io::{EdgeRow, EdgesInfo};
+    use crate::profile::{build_with, Profile, ProfileOptions};
+
+    /// A scan of radius `r(z)` seen through an evenly lit slice: the reading is the radius that
+    /// has the larger share of the light for steps, and the mean for `blend`.
+    fn scan(r: impl Fn(f64) -> f64, z: (f64, f64), feed: f64, opts: ProfileOptions) -> Profile {
+        let n = ((z.1 - z.0) / feed) as usize;
+        let rows: Vec<EdgeRow> = (0..n)
+            .map(|i| (i, z.0 + i as f64 * feed))
+            // share of the evenly lit slice that still sees the part; the edge is lost at 0.64
+            .map(|(i, z)| (i, z, (0.5 - z / super::SLICE_MM).clamp(0.0, 1.0)))
+            .filter(|(_, z, share)| r(*z) > 0.0 && *share > 0.64)
+            .map(|(i, z, share)| EdgeRow {
+                frame: i as u64,
+                t_us: 8e3 * i as f64,
+                z_mm: z,
+                theta_rad: i as f64 * 0.506,
+                u_px: 1000.0,
+                x_mm: r(z),
+                sigma_um: 0.4,
+                polarity: 1,
+                method: "fit".into(),
+                flags: 0,
+                sigma_px: 0.02,
+                width_px: 2.0,
+                contrast: share,
+            })
+            .collect();
+        let info = EdgesInfo {
+            z_range_mm: Some(z),
+            ..Default::default()
+        };
+        build_with(&rows, &info, &opts, None, Method::Fit).unwrap()
+    }
+
+    fn shaft(z: f64) -> f64 {
+        match z {
+            z if z < -20.013 => 15.0,
+            z if z < -8.257 => 10.0,
+            z if z < 0.0 => 9.95,
+            _ => 0.0,
+        }
+    }
+
+    // Reference: closed form, faces of a given shaft at -20.013, -8.257 and 0. A frame every
+    // 7 um leaves +-3.5 um. GUM (JCGM 100:2008) 4.3.7 for the uncertainty, worked by hand:
+    // sqrt(45.25^2 + 3.5^2)/sqrt 3 = 26.20 um for the face; per mm 10/1000/sqrt 3 = 5.774e-3
+    // and 1e3*11.5e-6*2/sqrt 3 = 1.3279e-2, together 1.4480e-2 um.
+    #[test]
+    fn faces_and_lengths_of_a_shaft() {
+        let mut o = ProfileOptions::default();
+        o.axial.z_scale = Some((10.0, 1000.0));
+        o.axial.part_temp_k = Some(2.0);
+        let p = scan(shaft, (-30.0, 1.0), 0.007, o);
+        let z: Vec<f64> = p.faces.iter().map(|f| f.z).collect();
+        assert_eq!(z.len(), 3, "{:?}", p.faces);
+        for (got, want) in z.iter().zip([-20.013, -8.257, 0.0]) {
+            assert!((got - want).abs() <= 0.0035 + 1e-9, "{got} {want}");
+        }
+        assert_eq!(p.faces[2].r_after, 0.0);
+        assert!((p.faces[0].r_before - 15.0).abs() < 1e-9);
+        let ax = p.axial.as_ref().unwrap();
+        assert_eq!(ax.excludes, ["beam-tilt"]);
+        assert!(
+            (p.faces[0].u_um - 26.20).abs() < 0.01,
+            "{}",
+            p.faces[0].u_um
+        );
+        assert!((ax.u_per_mm_um - 1.4480e-2).abs() < 1e-6);
+        let u = ax.u95_length_um(&p.faces[0], &p.faces[2]);
+        assert!((u - 2.0 * (2.0f64 * 26.20 * 26.20 + 0.2898 * 0.2898).sqrt()).abs() < 0.05);
+        // and it survives the file
+        assert_eq!(Profile::parse(&p.to_json()).unwrap(), p);
+    }
+
+    // Reference: closed form. A step smeared evenly over the slice passes its middle at the
+    // face; a 45 deg chamfer as high as the step and a cone have no face; a chamfer of a
+    // fifth of the step leaves the face where it is.
+    #[test]
+    fn blurred_steps_tapers_and_chamfers() {
+        let o = ProfileOptions::default;
+        let h = super::SLICE_MM;
+        let small = |z: f64| 10.0 - 0.05 * ((z + 5.0) / h + 0.5).clamp(0.0, 1.0);
+        let p = scan(small, (-10.0, -1.0), 0.007, o());
+        assert_eq!(p.faces.len(), 1, "{:?}", p.faces);
+        assert!((p.faces[0].z + 5.0).abs() < 0.007, "{:?}", p.faces);
+
+        let cone = |z: f64| 10.0 - (z + 5.0).clamp(0.0, 2.0);
+        assert!(scan(cone, (-10.0, -1.0), 0.007, o()).faces.is_empty());
+
+        let chamfered = |z: f64| {
+            if z < -5.0 {
+                10.0 - (z + 6.0).max(0.0)
+            } else {
+                5.0
+            }
+        };
+        let p = scan(chamfered, (-10.0, -1.0), 0.007, o());
+        assert_eq!(p.faces.len(), 1, "{:?}", p.faces);
+        assert!((p.faces[0].z + 5.0).abs() < 0.007, "{:?}", p.faces);
+    }
+
+    // Reference: docs/formats/edges-v1.md, `faces`: no end where the scan stopped on the part,
+    // and none at all when Z counts were lost.
+    #[test]
+    fn no_faces_that_were_not_seen() {
+        let p = scan(shaft, (-7.0, -1.0), 0.007, ProfileOptions::default());
+        assert!(p.faces.is_empty(), "{:?}", p.faces);
+        assert_eq!(
+            p.axial.unwrap().excludes,
+            ["beam-tilt", "z-scale", "temperature"]
+        );
+    }
+}

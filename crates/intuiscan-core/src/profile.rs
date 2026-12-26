@@ -20,6 +20,7 @@
 use crate::calib::Calibration;
 use crate::edge::{flags as ef, Method};
 use crate::edges_io::{EdgeRow, EdgesInfo};
+use crate::faces::{self, Axial, AxialOptions, Face};
 use crate::harmonic::{fit_first_harmonic, max_gap};
 use crate::join::{Extend, Join};
 use crate::raw::{combine_sources, SOURCE_SIM};
@@ -215,6 +216,12 @@ pub struct Profile {
     pub u95_excludes: Vec<String>,
     pub samples: Vec<Sample>,
     pub shoulders: Vec<Shoulder>,
+    /// Flat faces with the uncertainty of their Z (issue #212).
+    #[serde(default)]
+    pub faces: Vec<Face>,
+    /// What `faces[].u95_z_um` contains.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axial: Option<Axial>,
     /// Seam, hidden ends and checks of a profile joined from two scans (issue #191).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join: Option<Join>,
@@ -239,6 +246,8 @@ pub struct ProfileOptions {
     pub datum_z_mm: Option<f64>,
     /// Ra (µm) of a turned surface.
     pub surface_ra_um: Option<f64>,
+    /// Slice height, Z scale and temperature for the uncertainty of the faces.
+    pub axial: AxialOptions,
 }
 
 impl Default for ProfileOptions {
@@ -251,6 +260,7 @@ impl Default for ProfileOptions {
             guideway: None,
             datum_z_mm: None,
             surface_ra_um: None,
+            axial: AxialOptions::default(),
         }
     }
 }
@@ -260,6 +270,7 @@ struct FrameSample {
     theta: f64,
     x_top: f64,
     sigma_um: f64,
+    contrast: f64,
     u_top: f64,
     pol_top: i8,
     x_bot: Option<f64>,
@@ -299,6 +310,7 @@ fn frames_of(rows: &[EdgeRow]) -> Vec<FrameSample> {
                 theta: top.theta_rad,
                 x_top: top.x_mm,
                 sigma_um: top.sigma_um,
+                contrast: top.contrast,
                 u_top: top.u_px,
                 pol_top: top.polarity,
                 x_bot: bot.map(|b| b.x_mm),
@@ -383,6 +395,7 @@ pub fn build_with(
         }
         ra => ra.map(Surface::turned),
     };
+    let axial = Axial::new(&opts.axial)?;
     let guideway = guideway_of(info, opts, calib, method)?;
     if let Some(why) = &info.datum_invalid {
         warnings.push(format!(
@@ -470,6 +483,25 @@ pub fn build_with(
             s.1.flags |= flags::Z_INVALID;
         }
     }
+    let samples: Vec<Sample> = samples.into_iter().map(|s| s.1).collect();
+    // Lost Z counts leave no position to state.
+    let faces = if info.z_invalid.is_some() {
+        Vec::new()
+    } else {
+        let mut by_z: Vec<&FrameSample> = frames.iter().collect();
+        by_z.sort_by(|a, b| a.z.total_cmp(&b.z));
+        let pts: Vec<(f64, f64)> = by_z.iter().map(|f| (f.z, f.x_top)).collect();
+        let contrast: Vec<f64> = by_z.iter().map(|f| f.contrast).collect();
+        faces::find(
+            &pts,
+            &contrast,
+            &samples,
+            opts.dz_mm,
+            thr,
+            info.z_range_mm,
+            &axial,
+        )
+    };
     Ok(Profile {
         format: PROFILE_FORMAT.into(),
         units: "mm".into(),
@@ -481,8 +513,10 @@ pub fn build_with(
         guideway,
         surface,
         u95_excludes,
-        samples: samples.into_iter().map(|s| s.1).collect(),
+        samples,
         shoulders,
+        faces,
+        axial: Some(axial),
         join: None,
         extend: None,
         warnings,
@@ -1074,10 +1108,16 @@ mod tests {
             guideway: Some((10.0, 300.0)),
             datum_z_mm: Some(0.0),
             surface_ra_um: Some(1.6),
+            axial: AxialOptions {
+                slice_mm: None,
+                z_scale: Some((10.0, 300.0)),
+                part_temp_k: Some(2.0),
+            },
             ..Default::default()
         };
         let info = EdgesInfo {
             source: Some("sim".into()),
+            z_range_mm: Some((0.0, 1.0)),
             ..Default::default()
         };
         let mut rows: Vec<EdgeRow> = (0..8).map(|k| row(k, 0.0, 0.0, 10.0)).collect();
@@ -1090,12 +1130,21 @@ mod tests {
             &j["shoulders"][0],
             &j["guideway"],
             &j["surface"],
+            &j["axial"],
+            &j["faces"][0],
         ] {
             for k in v.as_object().unwrap().keys() {
                 assert!(doc.contains(&format!("`{k}`")), "edges-v1.md lacks `{k}`");
             }
         }
-        for e in [excludes::GUIDEWAY, excludes::DATUM_DRIFT, excludes::SURFACE] {
+        for e in [
+            excludes::GUIDEWAY,
+            excludes::DATUM_DRIFT,
+            excludes::SURFACE,
+            faces::excludes::BEAM_TILT,
+            faces::excludes::Z_SCALE,
+            faces::excludes::TEMPERATURE,
+        ] {
             assert!(doc.contains(&format!("`{e}`")), "edges-v1.md lacks `{e}`");
         }
     }
