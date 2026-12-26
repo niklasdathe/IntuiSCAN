@@ -29,7 +29,8 @@ What breaks the 3 µm target:
 **What the cheaper lens (1.2.0) changed** against 1.1.0: 95 % of the compensated readings are within
 0.38 µm instead of 0.30 µm, both far below 3 µm. **The one real loss is depth:** if the spindle axis is
 0.5 mm nearer or farther than at calibration, the diameter is up to 2.5 µm wrong instead of 2.1 µm (build 1, one
-edge), so the axis has to stay within ±0.5 mm of it. The other differences are of the size of the noise from run to run:
+edge). Over 30 builds and all diameters it is worse, up to 5 µm for the same 0.5 mm, so the axis has to stay
+within **±0.1 mm** of where it was at calibration (§4.2). The other differences are of the size of the noise from run to run:
 the same build read again with other random noise moves by up to 0.4 µm. The single-build tables below cannot
 show a smaller change of the lens.
 
@@ -168,6 +169,24 @@ calibrated ones; it is why the 0.1 mm wire needs the template or a two-edge mode
 (even in Y, no first-order term because the receiver is telecentric); NA 0.006:
 −0.18 µm at ±20 mm. Depth enters mainly through the optics' residual telecentricity
 (map), not through the ESF (`imaging_defocus_na.png`).
+
+**What a wrong axis distance costs** (issue #205, `sim/e2e/study_depth.py`, 30 builds of parameters
+1.2.0, one edge; the ray trace agrees with rendered frames read by the Rust runtime within 0.15 µm on
+builds 1–4):
+
+![Error when the spindle axis is 0.5 mm farther](../figures/sim/depth_tls2.png)
+
+| D error per mm of axis distance | median build | 95 % of builds | worst |
+|---|---|---|---|
+| worst diameter, centerline kept from the calibration | 8.6 µm | 12.6 µm | 15.0 µm |
+| worst diameter, centerline read again on the chuck band | 8.2 µm | 9.9 µm | 11.0 µm |
+| Ø10 pin (test V3), for 0.5 mm | 3.0 µm | 4.7 µm | 7.2 µm |
+
+The curve over the diameter belongs to the lens: small parts read too small and parts near Ø75 too
+large, or the reverse for a nearer axis. No setting of the stop removes it. The offset that differs from build to build
+goes away when the centerline is read on the band. With the band, ±0.1 mm costs at most about 1 µm and
+±0.2 mm 2 µm, on top of the 1.9 µm of the summary above (root sum of squares: 2.1 and 2.8 µm). So
+calibrate in the lathe, or bring the axis to within ±0.1 mm of the calibrated distance.
 
 ### 4.3 Thick cylinder and grazing reflection (exact Mie)
 Outward shift of the 50 % edge relative to the thin screen (`imaging_thick_object.png`):
@@ -478,7 +497,7 @@ threshold (+13 µm) are biased because the two edges overlap within the ESF.
 
 Depth sensitivity ≈ 3.5 µm/mm on a one-edge D (build 1's residual telecentricity
 error ≈ 1 mrad at small X): the spindle axis must stay in the calibrated object plane
-to ±0.4 mm (fixed by the mount; it matters if the head is re-mounted). Temperature:
+to ±0.4 mm (TLS-1, build 1; ±0.1 mm for TLS-2e, §4.2; fixed by the mount; it matters if the head is re-mounted). Temperature:
 −6.4 µm/K on a one-edge D, < 1 µm at +3 K with two edges — the dominant term (§8, §9).
 
 **Geometries, surfaces, contamination** (one-edge θ-mean D error, µm, fit / thr / tpl):
@@ -819,7 +838,7 @@ error is over the 3 µm target.
 | Static repeatability ≤ 0.5 µm (single frame, stationary) | TLS-2e, `fit`: one edge Ø20 0.41 µm median, 0.60 max (27/30 builds pass); two edges Ø4.5 0.27 µm (30/30). TLS-1: 0.50 / 0.66 (3/5), 0.31 (5/5) | §9.1, §9, §5 | depends on the unmeasured full well (54 k–210 k e⁻); vibration and async error motion assumed | T2 photon-transfer measurement of the TCD1304 (EMVA 1288); vibration on the real lathe | **marginal / shortfall** for low-full-well sensors; averaging 5 frames (40 ms) → 0.31 µm |
 | Diameter range 0.1–100 mm | 0.1 mm wire +0.7 µm (`tpl`), −6 µm (`fit`); 0.5–80 mm ≤ 0.43 µm (`fit`); 90 mm −8…+10 µm; 100 mm not calibratable on build 1 | §7 | field end is build-dependent | — | TLS-1: **shortfall above ≈ 86 mm** on builds whose field ends near X 50. **TLS-2e: pass**, 0.1 mm wire −1.6 µm (`tpl`), Ø90–98 ≤ 0.8 µm (3 builds), Ø100 master kept on 30 of 30 builds (issue #5, `study_field_end.py`) |
 | Recover an unknown stock envelope in one Z traverse, no CAD | stepped shaft, 0.3 mm groove, 2° taper: TLS-2e 0.10–0.14 µm rms, TLS-1 0.5–1.3 µm rms on unflagged bins, shoulders flagged, no unflagged bin > 3 µm | §10 | Z-incoherent silhouette approximation; straightness must be mapped (else up to 20 µm) | T4 traverse on a stepped master | pass on the bench model **if X_c(z) is mapped** |
-| Unseen depths | ±0.5 mm: up to ±2.5 µm one-edge; ±2 mm: ±7 µm (TLS-1), ±9 µm (TLS-2e) | §7 | telecentricity of the traced build | T5 depth sweep | head-to-axis Y must stay within ±0.4 mm of the calibration |
+| Unseen depths | TLS-2e, worst diameter, centerline read on the band: 9.9 µm per mm on 95 % of builds (TLS-1, Ø4.5 on build 1: 3.5 µm per mm) | §4.2 | telecentricity of the traced build | T5 depth sweep | head-to-axis Y must stay within ±0.1 mm of the calibration |
 | Unseen temperatures | −6.4 µm/K one edge; < 1 µm at +3 K two edges | §7, §8 | thermal model of the optics workstream | T1 | needs compensation |
 | Reflective vs matte, Al vs steel, turned | Al −0.4…+0.4 µm; matte −2.9 µm; turned Ra 0.4 / 0.8 / 1.6 −2.4 / −4.6 / −8.7 µm (mean line, not envelope) | §4.3–4.4, §7 | metal constants unverified; matte = thin screen assumed | T6 matte/turned/Al samples vs CMM | systematic offsets **beyond 3 µm for matte and turned surfaces**; defined as the optical silhouette (docs/formats/edges-v1.md), offset to a micrometer reported with `--surface-ra` |
 | Contamination, windows | speck in the flat ≤ 0.6 µm; speck after the flat 4–7 µm, not flagged; film: prism d(n−1)h′ (2.4 µm per 0.1 µm bump) | §4.5, §7 | | T7 dust test | **gap**: needs in-measurement contamination check; dry only |
