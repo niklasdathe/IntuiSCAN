@@ -5,9 +5,13 @@ gain, read noise and full well of the sensor, from flat captures at several expo
 (bench test T2, `docs/bench/procedure.md` §4, issue #13). The TCD1304 datasheet gives none
 of the three.
 
-Method: photon transfer of EMVA 1288 Release 4.0 (clause numbers **unverified**). The
+Method: photon transfer of EMVA 1288 Release 4.0 Linear (2.4, 2.5 and 6.6). The
 temporal variance grows with the signal as `σ²_y − σ²_dark = K (μ_y − μ_dark)`; `K` is
 fitted up to 70 % of saturation. The variance peaks where the pixels are full.
+
+Two things differ from the standard: it finds saturation where 0.1 to 0.2 % of the pixels reach the end of the
+converter's range (6.6), but our pixels fill up before the converter does, so the variance peak is used. And its
+linearity check goes up to 95 % of saturation (6.9), ours to 70 %.
 
 | Key | Meaning |
 |---|---|

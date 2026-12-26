@@ -33,7 +33,7 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `u_range` | [number, number] | calibrated span of u (px): observed span ± 2 % of N |
 | `maps` | object | method name → map (below) |
 | `template` | object or absent | measured ESF for `tpl`: `step_px`, `d0_px` (sample grid), `esf` (values, a P-spline fit of the calibration ESF samples rescaled to width `sigma_px`), `sigma_px` (median erf σ of the calibration edges), `n_edges` (edges it was built from), and the width table `width_u_px` / `width_px` (erf σ per calibration field position, ascending u; absent when fewer than two positions): at u the template is used as `E(d · sigma_px / w(u))` with `w` interpolated linearly, held constant beyond the ends (issue #42) |
-| `noise` | object or absent | photon-transfer model `{read_var, gain}`: var(L) = read_var + gain·L, counts (EMVA 1288 R4.0 eq. 6) |
+| `noise` | object or absent | photon-transfer model `{read_var, gain}`: var(L) = read_var + gain·L, counts (EMVA 1288 R4.0 eq. 15) |
 | `artifacts` | array | copy of the artifacts-v1 entries used (`docs/formats/artifacts-v1.md`) |
 | `warnings` | array of strings | problems found while calibrating (e.g. side bias not estimable) |
 | `source` | string or absent | origin of the calibration captures: `sim` when any of them was simulated, `sensor` when all are real; absent when unknown or in files before issue #84 |
