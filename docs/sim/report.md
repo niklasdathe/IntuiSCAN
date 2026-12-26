@@ -34,8 +34,10 @@ within **±0.1 mm** of where it was at calibration (§4.2). The other difference
 the same build read again with other random noise moves by up to 0.4 µm. The single-build tables below cannot
 show a smaller change of the lens.
 
-Still from the 1.1.0 lenses: swept pins on wavy glass (§4.7), the field end study (`field_end.png`) and the template
-study (`out/tpl_tls2.json`), issue #206. The edge physics of §4.8 does not depend on the lens.
+The side studies were repeated too (issue #206), none got worse: swept pins on wavy glass (§4.7), the field end (`field_end.png`,
+§12 item 4) and the edge template (`tpl_builds_tls2.png`, `out/tpl_tls2.json`: over 8 builds at most 0.20 µm of error with the
+template and 0.34 µm with the fit, 0.60 and 0.73 before). The runtime and the simulation changed between the runs as well, so
+the differences are not the lens alone. The edge physics of §4.8 does not depend on the lens.
 
 Not in these numbers: wavy glass in windows and mirrors (§4.6, §4.7), and everything that only
 hardware can show (§12, tests T1–T7).
@@ -288,15 +290,17 @@ three builds:
 
 | Receiver window (centre-line waviness) | 10 pins on the axis | swept Ø10, 50 | swept Ø1, 10, 50 | swept Ø1, 3, 10, 50 |
 |---|---|---|---|---|
-| no waviness | 0.5–0.9 µm | 1.2–1.5 µm | 1.3–1.6 µm | 1.2–1.5 µm |
-| polished (0.01 µm) | 1.9–3.4 µm | 1.4–1.7 µm | 1.3–1.5 µm | 1.3–1.4 µm |
-| float, best (0.03 µm) | 2.7–6.4 µm | 2.4–3.5 µm | 1.2–1.6 µm | 1.1–1.4 µm |
-| float, middle (0.15 µm) | 20–37 µm | 7.0–7.9 µm | 1.3–1.6 µm | 1.2–1.6 µm |
+| no waviness | 0.3–0.5 µm | 1.0–1.2 µm | 1.0–1.2 µm | 1.0–1.1 µm |
+| polished (0.01 µm) | 0.9–2.1 µm | 1.2–1.4 µm | 1.0–1.2 µm | 1.0–1.1 µm |
+| float, best (0.03 µm) | 2.4–6.6 µm | 1.9–2.9 µm | 0.9–1.4 µm | 0.9–1.2 µm |
+| float, middle (0.15 µm) | 13–29 µm | 7.2–8.1 µm | 1.0–1.2 µm | 1.0 µm |
+
+(Parameters 1.2.0. With the lenses of 1.1.0 it was up to 1.6 µm with Ø1, 10 and 50 swept, and up to 37 µm on the axis.)
 
 - With Ø1, 10 and 50 swept, the calibration set the BOM already has, the error no longer
   depends on the glass and stays under 3 µm. Ø10 and 50 alone cannot see a 10 mm or 5 mm
   pitch; `calibrate` warns about it. Ø3 adds little here.
-- About −1.1 µm remains near Ø95 in every build, also without waviness, so on perfect glass
+- About −0.9 µm remains near Ø97 in every build, also without waviness, so on perfect glass
   ten pins on the axis are better. The likely cause is the edge shift of thick cylinders
   (§4.3), which differs from pin to pin and is not in the certificates. The stated uncertainty
   (0.3 µm on X, k = 1) does not contain it.
@@ -887,7 +891,7 @@ To be filed as GitHub issues (each with the figure named):
    builds whose field ends at X ≈ 50, leaving the calibrated range at D ≤ 86 mm and
    D = 90 mm wrong by 8–10 µm (flag bit 5 is set but the profile still uses it).
    Solved by the TLS-2e field (issue #5, `field_end.png`, `out/field_end.json`): the Ø100
-   edge lies 41 px or more inside the field on 30 toleranced builds (median 175 px),
+   edge lies 65 px or more inside the field on 30 toleranced builds (median 195 px; 41 and 175 with the lenses of 1.1.0),
    against 25 of 30 builds beyond the 8 px limit for TLS-1. The runtime rule stays.
 5. **Runtime — no thermal compensation in calib-v1.** Temperatures are recorded but not
    used; one-edge D drifts −6.4 µm/K. Add the centre temperature coefficient (§9, C)
