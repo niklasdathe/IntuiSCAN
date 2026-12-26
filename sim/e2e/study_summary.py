@@ -24,8 +24,9 @@ def terms():
     mc, cal = load("mc_tls2")["summary"], load("calib_b1_tls2")
     datum, ref = load("tls2_chuck_datum"), load("reference_tls2")["rows"]
     tr = load("transfer")["cases"]
-    opt = load("short_path", REPO / "sim" / "optics" / "out")["calibration_set_B"]
-    opt = next(v for k, v in opt.items() if k.startswith("2e"))
+    # receiver of params/tls2.yaml since 1.2.0 (docs/optics/cheap-lenses.md, option 2)
+    opt = load("cheap_lenses", REPO / "sim" / "optics" / "out")["options"]
+    opt = opt["2 L1 double-convex f200 + plano f150"]["mc"]
     g = lambda k: abs(cal["geometries"][k]["fit"]["err_one_um"])
     depth = max(abs(cal["depth"][k]["fit"]["err_one_um"]) for k in ("-0.5", "+0.5"))
     worst = max(max(c["left_max_um"].values()) for c in tr.values())
