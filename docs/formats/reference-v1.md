@@ -11,7 +11,7 @@ the radius of two reference surfaces over the spindle angle.
   "method": "fit",
   "flange": { "z_mm": -62.0, "n_frames": 125, "rms_um": 0.19,
               "r": { "mean_mm": 48.0003, "cos_mm": [0.0037, "..."], "sin_mm": [0.0016, "..."] } },
-  "band":   { "z_mm": 2.0, "n_frames": 125, "rms_um": 0.21, "r": { "...": "..." } },
+  "band":   { "z_mm": -8.0, "n_frames": 125, "rms_um": 0.21, "r": { "...": "..." } },
   "last_x_c_mm": -0.0021,
   "last_step_mm": 1.8003,
   "source": "sim"
