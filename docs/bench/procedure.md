@@ -38,7 +38,7 @@ uncertainty budget.
 | A2 | Source Y (focus) | beam collimated | a card at Y = −62 and at Y = +62: beam size equal within 0.5 mm (±2 mrad) |
 | A3 | Sensor without stop: line profile | flat profile, no clipping | `intuiscan info` + live plot |
 | A4 | Stop X/Z | maximum, symmetric signal | move the stop in 0.05 mm steps; centre between the two half-power points |
-| A5 | **Stop Y (telecentricity null)** | edge position independent of depth | move a pin ±2 mm in Y at X ≈ 50 mm; adjust stop Y until the edge moves < 2 µm per mm (simulation: 2.4 µm/mm residual). This step is mandatory: without it only 34 % of cheap-lens builds pass the mapping budget (optics MC) |
+| A5 | **Stop Y (telecentricity null)** | width independent of depth | put the 50 mm gauge block in the middle of the field, both edges in view, and move it ±2 mm in Y; adjust stop Y until its width grows by 0.7 ± 1.5 µm per mm away from the source (simulation, 30 builds: 0.7, standard deviation 0.7; 1 mm of stop travel changes it by about 5). The width does not depend on how straight the stage moves; a single edge does. This step is mandatory: without it only 34 % of cheap-lens builds pass the mapping budget (optics MC) |
 | A6 | Sensor Y (focus) | narrowest ESF at the field centre and edges balanced | `replay` reports `width_px` per edge |
 | A7 | Field-mask slot over the pixel row, sensor tilt | uniform signal along the row | flat capture, row profile |
 | A8 | Lock all screws, re-check A5 and A6 | unchanged within 1 µm | |
@@ -110,7 +110,7 @@ Use pins and parts **not** used in step 5, measured independently (micrometer wi
 |---|---|---|
 | V1 unseen sizes | pins Ø2.5, 7, 12, 18 (one edge and two edges) | \|ΔD\| ≤ 3 µm |
 | V2 static repeatability | Ø20 pin, 100 single frames, stationary | σ ≤ 0.5 µm (unaveraged); also report 5- and 25-frame averages with latency |
-| V3 depth | Ø10 pin at Y = −1, −0.5, 0, +0.5, +1 mm (T5) | within ±2.5 µm at ±0.5 mm |
+| V3 depth | Ø10 pin at Y = −1, −0.5, 0, +0.5, +1 mm (T5) | D changes by at most 5 µm at ±0.5 mm (simulation, 30 builds: median 3.0, 95 % within 4.7 µm). More means that the stop is off centre in X: repeat A4. The slope goes into the uncertainty statement, §7 |
 | V4 stepped shaft | ground stepped master, 3 diameters, Z traverse at 1 mm/s, 600 r/min (T4) | each step \|ΔD\| ≤ 3 µm, shoulders flagged, shoulder Z within 0.2 mm |
 | V5 narrow groove | 0.3 mm groove | groove floor read in at least one unflagged bin |
 | V6 surfaces (T6) | same Ø: polished steel, matte steel, turned Ra 1.6, aluminium | report offsets; simulation predicts −2.9 µm matte and −8.7 µm turned against a micrometer (optical edge at the mean line) |
@@ -124,6 +124,11 @@ calibration fit residual, repeatability (V2), depth (V3 × depth uncertainty), t
 (coefficient × temperature uncertainty), surface offset (V6). Report k = 2.
 
 ## 8. On the lathe (later, see `docs/cad/README.md` P2)
+
+**Distance to the spindle axis:** it has to be within ±0.1 mm of the distance at calibration
+(about 1 µm on the worst diameter, simulation, `docs/sim/report.md` §4.2). Best is to calibrate in the
+lathe. Otherwise read known pins near Ø16 and Ø75 in the spindle: if one reads too small and the other
+too large, the distance is wrong, by about 1 mm for −5 and +8 µm.
 
 Separate validation after mounting on the saddle: map X_c(z) with a ground rod between
 centres (rod mapping, simulation 0.27 µm rms) because carriage straightness otherwise
