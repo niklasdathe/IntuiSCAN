@@ -56,7 +56,8 @@ uncertainty budget.
 
 ## 4. Sensor test (T2, photon transfer)
 
-A new sensor board first passes its own test: [sensor-board.md](sensor-board.md).
+A new sensor board first passes its own test: [sensor-board.md](sensor-board.md). So do the other boards:
+[carrier board](carrier-board.md), [lathe board](lathe-board.md), [temperature board](temp-board.md).
 
 Nothing in the beam, LED current fixed, only the exposure changes. Flat captures of 40
 frames at about 5, 10, 20, 30, 45, 60, 75, 85, 90, 95, 100, 110 and 130 % of saturation,

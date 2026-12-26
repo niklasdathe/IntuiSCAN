@@ -2,6 +2,7 @@
 
 Issue #160. Status: **designed, not built or measured.** The firmware runs on a simulated controller only: [firmware.md](firmware.md). Numbers are tagged
 **sourced**, **calculated** or **assumed**.
+Bring-up test with limits: [../bench/carrier-board.md](../bench/carrier-board.md) (issue #209). Not carried out yet.
 
 ![board](../figures/electronics/carrier_board_iso.png)
 ![front and back](../figures/electronics/carrier_board_front_back.png)

@@ -1,6 +1,7 @@
 # Lathe board: signals and 5 V for the scanner
 
 Issue #183. Status: **designed, not built or measured.** Numbers are tagged **sourced**, **calculated** or **assumed**.
+Bring-up test with limits: [../bench/lathe-board.md](../bench/lathe-board.md) (issue #209). Not carried out yet.
 
 ![board](../figures/electronics/lathe_board_iso.png)
 ![front and back](../figures/electronics/lathe_board_front_back.png)

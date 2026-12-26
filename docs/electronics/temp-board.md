@@ -2,6 +2,7 @@
 
 Issue #162. Status: **designed, not built or measured.** It replaces the bought TMP117 breakout (EUR 10.57) with the bare
 chip on our own board: about EUR 2.50 at 100 pieces (chip EUR 1.00 read, board, capacitor and assembly EUR 1.50 assumed).
+Bring-up test with limits: [../bench/temp-board.md](../bench/temp-board.md) (issue #209). Not carried out yet.
 
 ![board](../figures/electronics/temp_board_iso.png)
 
