@@ -13,6 +13,7 @@ any other:
 # source=sim
 # datum_z_mm=-10.000000
 # datum_drift_um=0.214
+# z_range_mm=-60.000000 2.000000
 # datum_invalid=axis moved by +1.4 um during the scan
 # z_invalid=Z counts lost or added 1x, first seen at frame 13: repeat the scan
 ```
@@ -23,6 +24,8 @@ any other:
   `replay --ref`; absent without either.
 - `datum_drift_um`: how far the axis moved between the readings of band or flange before and
   after the scan (`--band-after`, `--flange-after`).
+- `z_range_mm`: lowest and highest Z of the frames that had light, also those without an edge. It
+  tells whether the scan went on past the end of the part.
 - `datum_invalid`: why the chuck band or spindle flange must not be trusted ([reference-v1.md](reference-v1.md));
   absent when every check passed.
 - `z_invalid`: why Z must not be trusted ([raw-v1](raw-v1.md) flag bit 5); absent when no lost count was found.
@@ -66,6 +69,8 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
 | `u95_excludes` | array | known error sources that `u95_um` does **not** contain (below); absent in files before issue #83, which contain none of them |
 | `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad); with enough angles also the section's form: `form_min`, `form_max` (mm), `u_ecc_um`, `sigma_um`, `theta_gap` (below) |
 | `shoulders` | array | `z`, `r_before`, `r_after` (mm) |
+| `faces` | array | flat faces: `z`, `r_before`, `r_after` (mm; 0 beyond an end of the part), `u_um` (k = 1, this face alone), `u95_z_um` (k = 2, against Z = 0) (below) |
+| `axial` | object or absent | what `u95_z_um` contains: `slice_mm`, `u_per_mm_um`, `z_scale_um` over `z_scale_over_mm`, `part_temp_k`, and in `excludes` what it does not; absent in files before issue #212 |
 | `join` | object or absent | only in a profile made by `intuiscan join` from two scans of a part turned around (below) |
 | `extend` | object or absent | only in a profile made by `intuiscan extend` from two places of the scanner (below) |
 | `warnings` | array of strings | |
@@ -103,6 +108,35 @@ file. Matte steel reads about 2.6 µm smaller than polished at Ø20 after a cali
 because it lacks their grazing reflection; calibrate on a matte pin to avoid it. None of
 this has been measured yet (test T6).
 
+**Faces** (issue #212). `shoulders` lists every jump between neighbouring samples, at the border
+of two bins. `faces` lists the flat faces square to the spindle, placed from the single frames,
+and the two ends of the part when the scan went on past them. At an end the shadow gets lighter until the
+edge is lost, before the middle of the slice, so the contrast of the last edges is drawn on to one half. A taper gives no face, nor does
+a chamfer that makes up most of the step; a small chamfer or corner radius does not move it.
+
+The uncertainty has these parts. Each bound is the half-width of a rectangular distribution
+(GUM, JCGM 100:2008, 4.3.7):
+
+| Part | Bound | In |
+|---|---|---|
+| lit slice of `slice_mm` = 0.181 mm along Z | ±¼ of it: the reading changes at a light share between 25 and 75 % (**assumed**) | `u_um` |
+| distance g of the two frames around the face; Z counts are finer | ±g/2 | `u_um` |
+| Z axis, `profile --z-scale UM/MM`, e.g. `10/300` | ±UM·\|z\|/MM | `u_per_mm_um` |
+| part within K kelvin of 20 °C (ISO 1), `profile --part-temp K`; steel, 11.5 µm/(m·K) | ±11.5e-3·\|z\|·K µm | `u_per_mm_um` |
+
+- `u95_z_um` = 2·√(`u_um`² + (`u_per_mm_um`·\|z\|)²): about 0.05 mm near Z = 0.
+- **A length** between faces a and b: U = 2·√(`u_um`a² + `u_um`b² + (`u_per_mm_um`·\|z_a − z_b\|)²),
+  about 0.074 mm for short lengths. The error of Z = 0 cancels in it.
+- `excludes` always lists `beam-tilt`: a beam t mrad out of square moves faces at different
+  radii by t µm per mm of that difference. It lists `z-scale` and `temperature` when these
+  options were not given, `u95_z_um` is then too small away from Z = 0.
+- Files made by `join` and `extend` keep the faces of the first scan only: the uncertainty of the
+  offset between the scans is not known.
+
+![found faces against true faces](../figures/sim/faces_tls2.png)
+
+*Simulated scans with an evenly lit slice, an exact Z axis and a square beam, not a measurement.*
+
 **Form of a section.** With angles all around, a sample also has what the mean and the
 eccentricity e = `runout`/2 leave over, f(θ) = x(θ) − c − e·cos(θ − φ):
 
@@ -122,7 +156,8 @@ gives every frame another angle (e.g. 604 rpm at 125 frames/s):
 ![form of two simulated sections](../figures/profile/section_form.png)
 
 The extremes contain the noise of single frames and the error motion of the lathe's spindle:
-the part is measured where it was turned, not on a roundness tester.
+the part is measured where it was turned, not on a roundness tester. `intuiscan roundness` takes the
+spindle's part out ([roundness-v1](roundness-v1.md)).
 
 **Angles that repeat.** At some spindle speeds every turn shows the same few angles. At
 625 rpm and 125 frames/s they are 30° apart, and a 17 mm hexagon can then read Ø18.96 from

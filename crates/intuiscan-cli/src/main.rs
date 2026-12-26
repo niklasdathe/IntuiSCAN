@@ -14,10 +14,12 @@
 //!                  [--dark DIR] [--flat DIR] [--created ISO8601] [--sweep DIR,DIR[,...]]
 //! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
 //!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
+//!                  [--z-scale UM/MM] [--part-temp K]
 //!                  [--surface-ra UM]
 //! intuiscan extend <back.json> <front.json> --shift MM --out profile.json
 //! intuiscan join <first.json> <second.json> --out profile.json [--length MM] [--face1 Z] [--face2 Z]
 //! intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
+//! intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json --out roundness.json
 //! ```
 //!
 //! Reads raw-v1 directories (`meta.json`, `frames.u16`, `aux.csv`) and nothing else:
@@ -34,6 +36,7 @@ use intuiscan_core::profile::{self, Profile, ProfileOptions};
 use intuiscan_core::ptc;
 use intuiscan_core::raw::{aux_flags, combine_sources, Capture};
 use intuiscan_core::reference::{self, Reference};
+use intuiscan_core::roundness;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -84,6 +87,8 @@ USAGE:
   intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
                    [--dz MM] [--min-n N] [--shoulder-um UM]
                    [--guideway UM/MM [--datum-z MM]]   straightness of the Z slide, e.g. 10/300
+                   [--z-scale UM/MM]   largest error of the Z axis over a length, e.g. 10/300
+                   [--part-temp K]     the part is within K kelvin of 20 C
                    [--surface-ra UM]                   Ra of a turned surface: report the
                                                        offset to a micrometer reading
   intuiscan join <first.json> <second.json> --out profile.json [--length MM]
@@ -98,6 +103,9 @@ USAGE:
   intuiscan ptc <flat-dir>... --dark DIR[,DIR...] --out ptc.json
                    photon transfer: conversion gain, read noise and full well of the
                    sensor from flats at 5 or more exposures, up to past saturation
+  intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json --out roundness.json
+                   roundness of a part without the spindle's error, from one section read with
+                   the part turned in the chuck; 0,20,320 is a good set
 ";
 
 struct Args {
@@ -531,6 +539,50 @@ fn aux_edges(
     Ok((frames, cap.meta.source().map(String::from)))
 }
 
+fn cmd_roundness(a: &Args) -> Res<()> {
+    let out = a.need("out")?;
+    let calib = read_calib(a.need("calib")?)?;
+    let method = a.method()?.unwrap_or(Method::Fit);
+    if calib.map(method).is_none() {
+        return Err(format!("--calib has no map for method {}", method.as_str()));
+    }
+    let turned = a
+        .need("turned")?
+        .split(',')
+        .map(|s| s.trim().parse::<f64>())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| "--turned: angles in degrees required, e.g. 0,20,320")?;
+    let max_edges = a.num::<usize>("max-edges")?.unwrap_or(2);
+    let opts = detect_opts(calib.noise, method, max_edges);
+    let mut warns = Vec::new();
+    let mut sources = vec![calib.source.clone()];
+    let mut readings = Vec::new();
+    for d in &a.pos {
+        let (f, s) = aux_edges(a, d, &calib, calib.noise, &opts, &mut warns)?;
+        sources.push(s);
+        readings.push(reference::read(&f, &calib, method).map_err(|e| format!("{d}: {e}"))?);
+    }
+    let mut r = roundness::separate(&readings, &turned)?;
+    r.calibration = calib.id.clone();
+    r.method = method.as_str().into();
+    r.source = combine_sources(sources.iter().map(Option::as_deref));
+    warns.append(&mut r.warnings);
+    r.warnings = warns;
+    println!(
+        "part         {:.2} um peak to valley, each point +- {:.2} um (k = 2)",
+        r.part_um,
+        2.0 * r.u_part_um
+    );
+    println!("spindle      {:.2} um peak to valley", r.spindle_um);
+    for (d, v) in turned.iter().zip(&r.reading_um) {
+        println!("at {d:>5} deg {v:.2} um, part and spindle together");
+    }
+    warns_print("roundness", &r.warnings);
+    std::fs::write(out, r.to_json()).map_err(|e| format!("{out}: {e}"))?;
+    eprintln!("roundness: -> {out}");
+    Ok(())
+}
+
 fn cmd_reference(a: &Args) -> Res<()> {
     const WHAT: &str = "reference: flange, band or check and a capture directory required";
     let [what, dir] = a.pos.as_slice() else {
@@ -708,6 +760,14 @@ fn cmd_replay(a: &Args) -> Res<()> {
     let mut info = edges_io::EdgesInfo {
         source: cap.meta.source().map(String::from),
         z_invalid: cap.z_invalid(),
+        z_range_mm: frames
+            .iter()
+            .filter(|f| f.light.is_some() && f.z_mm.is_finite())
+            .map(|f| f.z_mm)
+            .fold(None, |r, z| {
+                let (a, b) = r.unwrap_or((z, z));
+                Some((z.min(a), z.max(b)))
+            }),
         ..Default::default()
     };
     if a.get("rezero").is_some() && a.get("ref").is_some() {
@@ -1045,14 +1105,20 @@ fn cmd_profile(a: &Args) -> Res<()> {
     if let Some(v) = a.num("shoulder-um")? {
         o.shoulder_um = v;
     }
-    if let Some(s) = a.get("guideway") {
+    let per_length = |key: &str, what: &str| -> Res<Option<(f64, f64)>> {
+        let Some(s) = a.get(key) else {
+            return Ok(None);
+        };
         let v = s.split_once('/').and_then(|(t, l)| {
             Some((t.trim().parse::<f64>().ok()?, l.trim().parse::<f64>().ok()?))
         });
-        o.guideway = Some(v.ok_or(format!(
-            "--guideway: {s:?} is not UM/MM (straightness over length, e.g. 10/300)"
-        ))?);
-    }
+        v.map(Some).ok_or(format!(
+            "--{key}: {s:?} is not UM/MM ({what} over length, e.g. 10/300)"
+        ))
+    };
+    o.guideway = per_length("guideway", "straightness")?;
+    o.axial.z_scale = per_length("z-scale", "error of the Z axis")?;
+    o.axial.part_temp_k = a.num("part-temp")?;
     o.datum_z_mm = a.num("datum-z")?;
     o.surface_ra_um = a.num("surface-ra")?;
     let method = a.method()?.unwrap_or_else(|| {
@@ -1063,10 +1129,20 @@ fn cmd_profile(a: &Args) -> Res<()> {
     let p = profile::build_with(&rows, &info, &o, calib.as_ref(), method)?;
     std::fs::write(out, p.to_json()).map_err(|e| format!("{out}: {e}"))?;
     eprintln!(
-        "profile: {} samples, {} shoulders -> {out}",
+        "profile: {} samples, {} shoulders, {} faces -> {out}",
         p.samples.len(),
-        p.shoulders.len()
+        p.shoulders.len(),
+        p.faces.len()
     );
+    for f in &p.faces {
+        eprintln!(
+            "face: z {:.3} +- {:.3} mm, r {:.3} -> {:.3}",
+            f.z,
+            1e-3 * f.u95_z_um,
+            f.r_before,
+            f.r_after
+        );
+    }
     for w in &p.warnings {
         eprintln!("warning: {w}");
     }
@@ -1203,6 +1279,7 @@ fn run() -> Res<()> {
         "extend" => cmd_extend(&a),
         "reference" => cmd_reference(&a),
         "ptc" => cmd_ptc(&a),
+        "roundness" => cmd_roundness(&a),
         other => Err(format!("unknown command {other:?}\n{USAGE}")),
     }
 }

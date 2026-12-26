@@ -786,6 +786,35 @@ fn the_chuck_band_carries_the_axis_through_drift_and_a_chuck_change() {
 }
 
 #[test]
+fn a_part_turned_in_the_chuck_is_told_from_the_spindle() {
+    // Reference: closed form, m(θ) = P(θ − α) + S(θ) + eccentricity: an oval part 2 µm high
+    // (peak to valley) on a spindle whose three lobes are 1.2 µm high.
+    let w = world("roundness");
+    let (root, cal) = (&w.root, s(&w.calib));
+    let read = |deg: f64, seed: u64| {
+        let r = move |t: f64| {
+            let a = deg.to_radians();
+            7.0 + 1e-3 * (2.0 * (t - a)).cos() + 0.6e-3 * (3.0 * t).sin() + 5e-3 * (t + a).cos()
+        };
+        ring(root, &format!("turned{deg}"), -20.0, 0.0, seed, r)
+    };
+    let d = [read(0.0, 500), read(20.0, 501), read(320.0, 502)];
+    let out = root.join("roundness.json");
+    let args = ["--turned", "0,20,320", "--calib", cal, "--out", s(&out)];
+    let (ok, text) = run(&[&["roundness", &d[0], &d[1], &d[2]][..], &args].concat());
+    assert!(ok, "{text}");
+    let j: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    let of = |k: &str| j[k].as_f64().unwrap();
+    assert!((of("part_um") - 2.0).abs() < 0.5, "{text}");
+    assert!((of("spindle_um") - 1.2).abs() < 0.5, "{text}");
+    assert_eq!(j["source"], "sim");
+    let (ok, text) = run(&[&["roundness", &d[0], &d[1]][..], &args].concat());
+    assert!(!ok && text.contains("3 angles"), "{text}");
+    let _ = std::fs::remove_dir_all(&w.root);
+}
+
+#[test]
 fn edges_stay_when_the_light_fades() {
     // Reference: closed form: dimming the lamp multiplies the line by one factor and moves
     // no edge, so a R 7 rod stays R 7 (issue #152: below 70 % there were no edges at all).

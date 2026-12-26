@@ -21,6 +21,9 @@ pub struct EdgesInfo {
     pub datum_drift_um: Option<f64>,
     /// Why the centerline must not be trusted (a failed check of the reference readings).
     pub datum_invalid: Option<String>,
+    /// Lowest and highest Z (mm) of the frames that had light, also those without an edge: tells
+    /// where the part ended.
+    pub z_range_mm: Option<(f64, f64)>,
     /// Why Z must not be trusted ([`crate::raw::Capture::z_invalid`]).
     pub z_invalid: Option<String>,
 }
@@ -37,6 +40,9 @@ impl EdgesInfo {
         }
         if let Some(d) = self.datum_drift_um {
             s.push_str(&format!("# datum_drift_um={d:.3}\n"));
+        }
+        if let Some((a, b)) = self.z_range_mm {
+            s.push_str(&format!("# z_range_mm={a:.6} {b:.6}\n"));
         }
         for (k, v) in [
             ("datum_invalid", &self.datum_invalid),
@@ -71,6 +77,14 @@ pub fn parse_info(text: &str) -> Result<EdgesInfo, String> {
                     .parse()
                     .map_err(|_| format!("edges csv: bad datum_drift_um {v:?}"))?;
                 info.datum_drift_um = d.is_finite().then_some(d);
+            }
+            "z_range_mm" => {
+                let bad = || format!("edges csv: bad z_range_mm {v:?}");
+                let mut it = v.split_whitespace().map(str::parse::<f64>);
+                let (Some(Ok(a)), Some(Ok(b)), None) = (it.next(), it.next(), it.next()) else {
+                    return Err(bad());
+                };
+                info.z_range_mm = (a.is_finite() && b.is_finite()).then_some((a, b));
             }
             "datum_invalid" if !v.is_empty() => info.datum_invalid = Some(v.into()),
             "z_invalid" if !v.is_empty() => info.z_invalid = Some(v.into()),

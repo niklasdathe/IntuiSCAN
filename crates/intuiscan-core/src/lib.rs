@@ -18,6 +18,7 @@
 pub mod calib;
 pub mod edge;
 pub mod edges_io;
+pub mod faces;
 pub mod harmonic;
 pub mod join;
 pub mod math;
@@ -27,5 +28,6 @@ pub mod profile;
 pub mod ptc;
 pub mod raw;
 pub mod reference;
+pub mod roundness;
 pub mod sweep;
 pub mod temporal;
