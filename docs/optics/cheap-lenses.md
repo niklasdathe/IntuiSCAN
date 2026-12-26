@@ -92,8 +92,8 @@ temperature compensated:
 | **1.2.0, double-convex first** | 0.19 / 0.40 | 0.15 / 0.31 | 100 % | 0.39 |
 
 The error p95 grows by about 0.15 µm and stays far below the 3 µm target. Without temperature
-compensation both receivers miss the target (46 and 51 % of readings within 3 µm). The results in
-`docs/sim/report.md` are those of the 1.1.0 receiver and were not repeated in full.
+compensation both receivers miss the target (46 and 51 % of readings within 3 µm). The full
+campaign with 30 builds was repeated for 1.2.0 on 2026-12-26 (issue #169): `docs/sim/report.md`.
 
 **CAD changes:** the window slot is 64.5 instead of 63.5 mm high, because the lit field is 1 mm
 taller, and the thin rib between the two collimator seats is open in the middle. The fold mirror
