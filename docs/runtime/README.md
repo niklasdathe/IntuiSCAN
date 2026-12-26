@@ -34,7 +34,7 @@ crates/
 
 Signal (preprocess): `L_i = s (y_i - mean_OB(y))`, `t_i = (L_i - D_i)/(F_i - D_i)` with
 D the mean dark frame and F the mean flat (two-point correction, EMVA 1288 R4.0).
-Noise: `var(L) = read_var + K L` (photon transfer, EMVA 1288 eq. 6).
+Noise: `var(L) = read_var + K L` (photon transfer, EMVA 1288 R4.0 eq. 15).
 
 Edge-spread model (edge): `m(u) = c + a s [G((u+1/2-u0)/s) - G((u-1/2-u0)/s)]`,
 `G(x) = x Phi(x) + phi(x)`: Gaussian line spread integrated over a 1 px box. Fitted by

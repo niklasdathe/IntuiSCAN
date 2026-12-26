@@ -1,15 +1,17 @@
 //! Photon transfer: conversion gain, read noise and full well of the sensor from flat
 //! captures at several exposures (`intuiscan ptc`, `docs/formats/ptc-v1.md`, issue #13).
 //!
-//! Method of EMVA 1288 (Release 4.0, clause numbers **unverified**): with `μ` the mean
+//! Method of EMVA 1288 (Release 4.0 Linear, 2.4 and 6.6): with `μ` the mean
 //! and `σ²` the temporal variance of the output in counts (DN),
 //!
 //! ```text
-//! σ²_y − σ²_dark = K (μ_y − μ_dark)          K system gain, DN per electron
+//! σ²_y − σ²_dark = K (μ_y − μ_dark)          K system gain, DN per electron (eq. 15)
 //! ```
 //!
-//! `K` is the slope of that line up to 70 % of saturation. Saturation is the exposure
-//! where the variance peaks: a full pixel stops fluctuating. The saturation capacity
+//! `K` is the slope of that line up to 70 % of saturation (6.6). Saturation is taken as the exposure
+//! where the variance peaks: a full pixel stops fluctuating. That is **not** the standard's
+//! rule, which looks for the first 0.1 to 0.2 % of pixels at the converter's end (6.6): here
+//! the pixel fills up before the converter does. The saturation capacity
 //! (full well) is `(μ_sat − μ_dark) / K`, the read noise `sqrt(σ²_dark − 1/12) / K`
 //! with 1/12 DN² of quantisation noise.
 
@@ -19,9 +21,10 @@ use crate::raw::{combine_sources, Capture};
 use serde::{Deserialize, Serialize};
 
 pub const PTC_FORMAT: &str = "intuiscan-ptc-v1";
-/// The gain and linearity fits use signals up to this fraction of saturation (EMVA 1288).
+/// The gain and linearity fits use signals up to this fraction of saturation (EMVA 1288 R4.0,
+/// 6.6; there the linearity fit goes on to 95 %, 6.9).
 pub const FIT_MAX: f64 = 0.7;
-/// The linearity fit starts at this fraction of saturation (EMVA 1288).
+/// The linearity fit starts at this fraction of saturation (EMVA 1288 R4.0, 6.9).
 pub const LIN_MIN: f64 = 0.05;
 /// A flat this far (relative) outside the exposures of the dark captures still counts as inside.
 const EXPOSURE_TOL: f64 = 0.05;
@@ -87,7 +90,7 @@ struct Stat {
 }
 
 /// Mean signal and temporal variance of a pixel. The variance is that of frame pairs with
-/// the mean difference of the pair removed (EMVA 1288: σ² = ½·mean((y_A − y_B)²) −
+/// the mean difference of the pair removed (EMVA 1288 R4.0, 2.5, eq. 18: σ² = ½·mean((y_A − y_B)²) −
 /// ½·(μ_A − μ_B)²), so that fixed pattern, lamp drift and the noise of the optical-black
 /// clamp, which moves a whole frame, do not count as pixel noise.
 fn mean_var(c: &Capture) -> Option<(f64, f64)> {
@@ -385,7 +388,8 @@ mod tests {
         assert_eq!(p.source.as_deref(), Some("sim"));
     }
 
-    // Reference: EMVA 1288, saturation is defined by the variance peak; a series that stops
+    // Reference: Poisson light, a full pixel stops fluctuating (EMVA 1288 R4.0 finds
+    // saturation at the converter's end instead); a series that stops
     // below it can only bound the capacity from below.
     #[test]
     fn a_series_below_saturation_gives_a_lower_bound() {

@@ -139,7 +139,7 @@ Figure: `docs/figures/sim/imaging_validation.png`, `imaging_esf_convergence.png`
 | Incoherent limit (σ → ∞) | Goodman §6.3, triangle OTF ESF | error 0.026 at σ = 4 → 0.0073 at σ = 16 (∝ 1/σ as the Hopkins TCC predicts) |
 | Mie series | Bohren & Huffman §8.4 (\|c_n\|² = −Re c_n); extinction paradox Q_ext → 2 | pass (tests) |
 | Leontovich → PEC | Senior & Volakis ch. 2 | \|Δc_n\| < 1e-5 |
-| Photon transfer gain | EMVA 1288 R4.0 eq. 6 | gain within 5 % (test) |
+| Photon transfer gain | EMVA 1288 R4.0 eq. 15 | gain within 5 % (test) |
 | Whole chain scale (scenes → raw-v1 → Rust replay) | paraxial \|m\| = f2/f1 | pixel distance of two pin edges within 2e-4 (test, slow) |
 | Edge precision vs Cramér–Rao bound | Kay vol. 1 §3.4 | estimator std 1.0–1.6 × CRB (§5) |
 

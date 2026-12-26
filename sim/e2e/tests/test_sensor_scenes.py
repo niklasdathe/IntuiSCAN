@@ -8,7 +8,7 @@ from sim.e2e.sensor import TCD1304
 
 
 def test_photon_transfer_gain():
-    # Reference: EMVA 1288 Release 4.0 eq. 6 (photon transfer): sigma_y^2 = K^2 sigma_d^2
+    # Reference: EMVA 1288 Release 4.0 eq. 15 (photon transfer): sigma_y^2 = K^2 sigma_d^2
     # + K (mu_y - mu_dark); K = system gain in counts per electron.  Poisson statistics
     # of photo-electrons (shot noise variance = mean).
     s = TCD1304(cg_uV_per_e=5.0, adc_bits=16, analog_gain=4.0, dark_level_counts=3600,  # x16 at 16 bit

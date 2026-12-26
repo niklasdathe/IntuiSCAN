@@ -8,7 +8,7 @@ flat and calibration stay as they were. The sensor model contains the typical ch
 transfer loss, proportional to the signal (study_transfer.py has the worst case).
 
 Reference: the rod diameters put into the scene; the spread falls as 1/sqrt(light) where
-shot noise dominates (EMVA 1288 R4.0 eq. 6). Predictions only.
+shot noise dominates (EMVA 1288 R4.0 eq. 15). Predictions only.
 """
 from __future__ import annotations
 

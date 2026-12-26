@@ -12,9 +12,9 @@
 //! `t` is the transmittance: ≈ 0 in the shadow, ≈ 1 in the open beam (before
 //! diffraction ringing). Without a flat frame `t` is normalised by the smooth
 //! bright envelope of the frame ([`bright_envelope`]), and PRNU (photo-response non-uniformity) stays in
-//! the signal. Flat-field correction is the standard two-point correction (EMVA 1288
-//! Release 4.0, §8 "spatial non-uniformity", where the same dark/flat pair defines DSNU
-//! and PRNU).
+//! the signal. Flat-field correction is the usual two-point correction. EMVA 1288
+//! Release 4.0 measures DSNU and PRNU from such dark and flat frames (§8) but has no rule
+//! for the correction itself.
 
 use crate::math::median;
 use crate::raw::Meta;
@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 /// Temporal noise model of one pixel in counts: `var = read_var + gain · L`, with `L`
 /// the OB-clamped light signal in counts and `gain` the system gain K in counts per
-/// electron (EMVA 1288 Release 4.0, eq. 6: σ²_y = K²σ²_d + K(μ_y − μ_y.dark)).
+/// electron (EMVA 1288 Release 4.0, eq. 15: σ²_y = K²σ²_d + K(μ_y − μ_y.dark)).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 pub struct NoiseModel {
     pub read_var: f64,
@@ -67,7 +67,7 @@ pub fn light(meta: &Meta, frame: &[u16]) -> Vec<f64> {
 }
 
 /// Temporal noise from a sequence of frames, by the two-frame difference method of
-/// EMVA 1288 Release 4.0 §6.3 (σ² = mean((y_A − y_B)²)/2 removes fixed-pattern noise).
+/// EMVA 1288 Release 4.0 §2.5, eq. 18 (σ² = mean((y_A − y_B)²)/2 removes fixed-pattern noise).
 /// Returns (mean signal, temporal variance) over the active pixels.
 pub fn temporal_stats(meta: &Meta, frames: &[Vec<u16>]) -> Option<(f64, f64)> {
     if frames.len() < 2 {
@@ -92,7 +92,7 @@ pub fn temporal_stats(meta: &Meta, frames: &[Vec<u16>]) -> Option<(f64, f64)> {
 }
 
 /// Photon-transfer estimate of the noise model from a dark and a flat sequence
-/// (EMVA 1288 Release 4.0 eq. 6 with one illuminated level:
+/// (EMVA 1288 Release 4.0 eq. 15 with one illuminated level:
 /// K = (σ²_y − σ²_dark)/(μ_y − μ_dark)).
 pub fn estimate_noise(meta: &Meta, dark: &[Vec<u16>], flat: &[Vec<u16>]) -> Option<NoiseModel> {
     let (md, vd) = temporal_stats(meta, dark)?;
@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn two_point_flat_field_recovers_transmittance() {
-        // Reference: two-point (dark/flat) correction, EMVA 1288 Release 4.0 §8 —
+        // Reference: two-point (dark/flat) correction, closed form:
         // for y = D + g·t·F' with per-pixel gain g (PRNU) and offset D (DSNU) the
         // correction (y − D)/(F − D) returns t exactly (closed form).
         let meta = Meta::tcd1304("sim");
@@ -541,7 +541,7 @@ mod tests {
 
     #[test]
     fn photon_transfer_recovers_gain() {
-        // Reference: EMVA 1288 Release 4.0 eq. 6 — for Poisson electrons scaled by K and
+        // Reference: EMVA 1288 Release 4.0 eq. 15 — for Poisson electrons scaled by K and
         // Gaussian read noise σ_d, σ²_y = K²σ²_d + K·μ; synthetic data with K = 0.5
         // counts/e⁻ and read σ = 2 counts must return K within the statistical error.
         let meta = Meta::tcd1304("sim");
