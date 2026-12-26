@@ -838,9 +838,9 @@ To be filed as GitHub issues (each with the figure named):
    measured PRNU, and let calibration accept bit-6 edges with a warning. (The sim runs
    at PRNU 1 % as a workaround.)
 2. **Runtime — no-flat path finds spurious edges** (flags 20, contrast > 1) at
-   u ≈ 3370–3460 on a uniform simulated frame (`study_sensor.py`, PRNU part). Fixed for lit frames (issue #8), still
-   open where part of the frame is dark: over 100 false edges in a frame (issue #204). The value
-   `odd_even_without_flat_max_um` in `out/transfer.json` is one of them. No other result here runs without a flat.
+   u ≈ 3370–3460 on a uniform simulated frame (`study_sensor.py`, PRNU part). Fixed for lit frames (issue #8) and
+   for frames that are partly or wholly dark (issue #204: over 100 false edges in a frame, now only the
+   real one, 0.01 px from its place with a flat; `runtime/no_flat.png`).
 3. **Runtime — reported `sigma_um` ≈ 2× the observed frame-to-frame std** (`fit`,
    χ² scaling with ESF model mismatch).
 4. **Runtime — field-end rejection loses the upper calibration master.** Edges within
