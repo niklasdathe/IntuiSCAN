@@ -18,6 +18,9 @@
 //! the contrast of the last edges is drawn on in a straight line to one half (an evenly lit slice
 //! gives a straight line, closed form).
 //!
+//! The chamfer at an end is no face of its own. The slice hides that it belongs to the step from
+//! nothing to the end, so a slope that starts at the end is told by its steepness ([`edge_break`]).
+//!
 //! Uncertainty (GUM, JCGM 100:2008; every bound is the half-width of a rectangular
 //! distribution, 4.3.7):
 //!
@@ -37,6 +40,9 @@ pub const SLICE_MM: f64 = 0.181;
 /// The reading changes over within this part of the slice height either side of its middle.
 /// Assumed.
 const CHANGEOVER: f64 = 0.25;
+/// A slope that starts at an end of the part is its chamfer up to this steepness (radius over
+/// Z): 45 deg with room for 60 deg and for the frame distance.
+const CHAMFER_SLOPE: f64 = 2.0;
 /// Thermal expansion of steel, 1/K (EN 10088-1 and handbooks give 10 to 13 for common
 /// steels; the value for the scanner's other calculations).
 pub const ALPHA_STEEL: f64 = 11.5e-6;
@@ -190,6 +196,14 @@ fn beyond(end: impl Iterator<Item = (f64, f64)>, h: f64) -> Option<f64> {
     (slope > 0.0 && d.is_finite() && (0.0..=0.5 * h).contains(&d)).then_some(d)
 }
 
+/// Whether a step of the radius by `r` (mm) at `z` is the chamfer of an end of the part at
+/// `end`: right behind it and no steeper than [`CHAMFER_SLOPE`]. `spread` is the distance of a
+/// quarter and three quarters of the step along Z, frame distance included. A chamfer that gets
+/// this far (spread up to h/2) has its middle within 1.5 h of the end.
+fn edge_break(z: f64, end: f64, r: f64, spread: f64, h: f64) -> bool {
+    (z - end).abs() <= 1.5 * h && 0.5 * r <= CHAMFER_SLOPE * spread
+}
+
 /// Faces between the bins `samples` (sorted, `dz` apart) from the outer edge `pts` =
 /// (z, x) of every frame, sorted by Z. `min_step` mm is the smallest step looked at;
 /// `contrast` that of the same edges and `scan` the Z range of all lit frames, those without
@@ -216,6 +230,29 @@ pub fn find(
         let a = pts.partition_point(|p| p.0 < from);
         &pts[a..pts.partition_point(|p| p.0 <= to).max(a)]
     };
+    // The ends, when lit frames without an edge follow for longer than the slice.
+    let (mut start, mut end) = (None, None);
+    if let (Some((from, to)), true) = (scan, pts.len() > 1) {
+        let mut d: Vec<f64> = pts.windows(2).map(|w| w[1].0 - w[0].0).collect();
+        d.sort_by(f64::total_cmp);
+        let pitch = d[d.len() / 2];
+        let (first, last) = (&samples[0], &samples[samples.len() - 1]);
+        // without the contrast the face is somewhere in the half of the slice that follows
+        let place = |d: Option<f64>| match d {
+            Some(d) => (d, 0.0),
+            None => (0.25 * h, 0.5 * h),
+        };
+        let (z0, z1) = (pts[0].0, pts[pts.len() - 1].0);
+        let inwards = |i: usize, from: f64| ((pts[i].0 - from).abs(), contrast[i].abs());
+        if z0 - from > h {
+            let (d, spread) = place(beyond((0..pts.len()).map(|i| inwards(i, z0)), h));
+            start = Some(face(z0 - d, [0.0, first.r_mean], pitch, spread, axial));
+        }
+        if to - z1 > h {
+            let (d, spread) = place(beyond((0..pts.len()).rev().map(|i| inwards(i, z1)), h));
+            end = Some(face(z1 + d, [last.r_mean, 0.0], pitch, spread, axial));
+        }
+    }
     let mut out = Vec::new();
     let n = samples.len().saturating_sub(1);
     let mut done = 0;
@@ -252,34 +289,18 @@ pub fn find(
         };
         if let (Some(q), Some((z, gap)), Some(t)) = (at(0.25), at(0.5), at(0.75)) {
             let spread = (t.0 - q.0).abs();
-            if spread <= 0.5 * h + q.1 + t.1 {
+            // the radius grows from the end of the part inwards
+            let outer = if r[1] > r[0] { &start } else { &end };
+            let chamfer = outer.as_ref().is_some_and(|e: &Face| {
+                let blur = spread + 0.5 * (q.1 + t.1);
+                edge_break(z, e.z, (r[1] - r[0]).abs(), blur, h)
+            });
+            if spread <= 0.5 * h + q.1 + t.1 && !chamfer {
                 out.push(face(z, r, gap, spread, axial));
             }
         }
     }
-    // The ends, when lit frames without an edge follow for longer than the slice.
-    if let (Some((from, to)), true) = (scan, pts.len() > 1) {
-        let mut d: Vec<f64> = pts.windows(2).map(|w| w[1].0 - w[0].0).collect();
-        d.sort_by(f64::total_cmp);
-        let pitch = d[d.len() / 2];
-        let (first, last) = (&samples[0], &samples[samples.len() - 1]);
-        // without the contrast the face is somewhere in the half of the slice that follows
-        let place = |d: Option<f64>| match d {
-            Some(d) => (d, 0.0),
-            None => (0.25 * h, 0.5 * h),
-        };
-        let (z0, z1) = (pts[0].0, pts[pts.len() - 1].0);
-        let inwards = |i: usize, from: f64| ((pts[i].0 - from).abs(), contrast[i].abs());
-        if z0 - from > h {
-            let (d, spread) = place(beyond((0..pts.len()).map(|i| inwards(i, z0)), h));
-            out.insert(0, face(z0 - d, [0.0, first.r_mean], pitch, spread, axial));
-        }
-        if to - z1 > h {
-            let (d, spread) = place(beyond((0..pts.len()).rev().map(|i| inwards(i, z1)), h));
-            out.push(face(z1 + d, [last.r_mean, 0.0], pitch, spread, axial));
-        }
-    }
-    out
+    start.into_iter().chain(out).chain(end).collect()
 }
 
 #[cfg(test)]
@@ -291,11 +312,17 @@ mod tests {
     /// A scan of radius `r(z)` seen through an evenly lit slice: the reading is the radius that
     /// has the larger share of the light for steps, and the mean for `blend`.
     fn scan(r: impl Fn(f64) -> f64, z: (f64, f64), feed: f64, opts: ProfileOptions) -> Profile {
+        // share of the evenly lit slice that still sees the part
+        let share = |z: f64| {
+            let n = 1810;
+            let at = |k: i32| z + super::SLICE_MM * ((f64::from(k) + 0.5) / f64::from(n) - 0.5);
+            (0..n).filter(|k| r(at(*k)) > 0.0).count() as f64 / f64::from(n)
+        };
         let n = ((z.1 - z.0) / feed) as usize;
         let rows: Vec<EdgeRow> = (0..n)
             .map(|i| (i, z.0 + i as f64 * feed))
-            // share of the evenly lit slice that still sees the part; the edge is lost at 0.64
-            .map(|(i, z)| (i, z, (0.5 - z / super::SLICE_MM).clamp(0.0, 1.0)))
+            .map(|(i, z)| (i, z, share(z)))
+            // the edge is lost at 0.64
             .filter(|(_, z, share)| r(*z) > 0.0 && *share > 0.64)
             .map(|(i, z, share)| EdgeRow {
                 frame: i as u64,
@@ -385,6 +412,63 @@ mod tests {
         let p = scan(chamfered, (-10.0, -1.0), 0.007, o());
         assert_eq!(p.faces.len(), 1, "{:?}", p.faces);
         assert!((p.faces[0].z + 5.0).abs() < 0.007, "{:?}", p.faces);
+    }
+
+    // Reference: closed form, faces of a given shaft (issue #223). The 0.2 x 45 deg chamfers at
+    // its ends (IntuiCAM's edge break) are no faces; neither are 0.1 mm ones, nor 30 and 60 deg.
+    // The end of the part stays where it is.
+    #[test]
+    fn the_chamfer_at_an_end_is_no_face() {
+        for dz in [0.05, 0.1, 0.2] {
+            for (len, high) in [(0.2, 0.2), (0.1, 0.1), (0.2, 0.115), (0.115, 0.2)] {
+                let part = |z: f64| {
+                    let from_end = (z + 12.45).min(-z);
+                    if from_end < 0.0 {
+                        return 0.0;
+                    }
+                    let r = if z < -6.0 { 15.0 } else { 10.0 };
+                    r - high * (1.0 - from_end / len).max(0.0)
+                };
+                let o = ProfileOptions {
+                    dz_mm: dz,
+                    ..Default::default()
+                };
+                let p = scan(part, (-13.5, 1.0), 0.016, o);
+                assert_eq!(p.faces.len(), 3, "{dz} {len} {high}: {:?}", p.faces);
+                for (f, want) in p.faces.iter().zip([-12.45, -6.0, 0.0]) {
+                    assert!((f.z - want).abs() <= 0.0081, "{dz} {len} {high}: {f:?}");
+                }
+            }
+        }
+    }
+
+    // Reference: closed form. A real face right behind an end stays: a pilot 0.2 mm long, and
+    // a small step 1 mm from the end that the slice blurs.
+    #[test]
+    fn a_face_close_to_an_end_stays() {
+        let pilot = |z: f64| match z {
+            z if z < -0.2 => 15.0,
+            z if z < 0.0 => 10.0,
+            _ => 0.0,
+        };
+        let h = super::SLICE_MM;
+        let small = |z: f64| match z {
+            z if z < 0.0 => 10.0 - 0.05 * ((z + 1.0) / h + 0.5).clamp(0.0, 1.0),
+            _ => 0.0,
+        };
+        for (p, want) in [
+            (
+                scan(pilot, (-5.0, 1.0), 0.007, ProfileOptions::default()),
+                -0.2,
+            ),
+            (
+                scan(small, (-5.0, 1.0), 0.007, ProfileOptions::default()),
+                -1.0,
+            ),
+        ] {
+            assert_eq!(p.faces.len(), 2, "{:?}", p.faces);
+            assert!((p.faces[0].z - want).abs() <= 0.007, "{:?}", p.faces);
+        }
     }
 
     // Reference: docs/formats/edges-v1.md, `faces`: no end where the scan stopped on the part,

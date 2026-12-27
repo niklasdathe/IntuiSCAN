@@ -113,6 +113,9 @@ of two bins. `faces` lists the flat faces square to the spindle, placed from the
 and the two ends of the part when the scan went on past them. At an end the shadow gets lighter until the
 edge is lost, before the middle of the slice, so the contrast of the last edges is drawn on to one half. A taper gives no face, nor does
 a chamfer that makes up most of the step; a small chamfer or corner radius does not move it.
+The chamfer at an end of the part belongs to that end and is not listed (issue #223): a step within
+1.5 slices of the end that rises inwards no steeper than 2 mm of radius per mm of Z. A real step under about
+0.1 mm so close to the end can look the same through the slice and is then left out too.
 
 The uncertainty has these parts. Each bound is the half-width of a rectangular distribution
 (GUM, JCGM 100:2008, 4.3.7):
