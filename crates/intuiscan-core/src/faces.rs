@@ -20,8 +20,8 @@
 //!
 //! The chamfer at an end is no face of its own. The slice hides that it belongs to the step from
 //! nothing to the end, so a slope that starts at the end is told by its steepness ([`edge_break`]).
-//! The radius given for the end is the one beyond its chamfer, or right at the end of a cone
-//! ([`end_radius`]), so it does not depend on the bin width.
+//! The radius given for the end is the one right behind its chamfer, or right at the end where it
+//! has none ([`end_radius`]). It comes from the single edges and not from the bins.
 //!
 //! Uncertainty (GUM, JCGM 100:2008; every bound is the half-width of a rectangular
 //! distribution, 4.3.7):
@@ -33,6 +33,8 @@
 //! | Z scale, e over the length L (given) | e·\|z\|/L |
 //! | part warmer or colder than 20 °C by ΔT (given; ISO 1) | α·\|z\|·ΔT |
 
+use crate::harmonic::max_gap;
+use crate::math::lstsq;
 use crate::profile::Sample;
 use serde::{Deserialize, Serialize};
 
@@ -130,6 +132,19 @@ impl Axial {
     }
 }
 
+/// The outer edge of one frame.
+#[derive(Debug, Clone, Copy)]
+pub struct Edge {
+    pub z: f64,
+    /// Place of the edge (mm from the centerline).
+    pub x: f64,
+    /// Radius (mm): half the width where the frame shows both edges, else `x`.
+    pub r: f64,
+    /// Spindle angle (rad), not finite without an encoder.
+    pub theta: f64,
+    pub contrast: f64,
+}
+
 /// A flat face square to the spindle.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Face {
@@ -145,8 +160,8 @@ pub struct Face {
 
 /// The Z that best divides `pts` (sorted by Z) into "before" and "after", with the distance
 /// of the two frames around it. `None` when every frame is on one side.
-fn divide(pts: &[(f64, f64)], after: impl Fn(f64) -> bool) -> Option<(f64, f64)> {
-    let total = pts.iter().filter(|p| !after(p.1)).count();
+fn divide(pts: &[Edge], after: impl Fn(f64) -> bool) -> Option<(f64, f64)> {
+    let total = pts.iter().filter(|p| !after(p.x)).count();
     // wrong frames when the cut lies before frame i
     let (mut wrong, mut best) = (total, (usize::MAX, 0, 0));
     for (i, p) in pts.iter().enumerate() {
@@ -155,7 +170,7 @@ fn divide(pts: &[(f64, f64)], after: impl Fn(f64) -> bool) -> Option<(f64, f64)>
         } else if i > 0 && wrong == best.0 {
             best.2 = i;
         }
-        if after(p.1) {
+        if after(p.x) {
             wrong += 1;
         } else {
             wrong -= 1;
@@ -165,7 +180,7 @@ fn divide(pts: &[(f64, f64)], after: impl Fn(f64) -> bool) -> Option<(f64, f64)>
     if first == 0 || total == 0 || total == pts.len() {
         return None;
     }
-    let (a, b) = (pts[first - 1].0, pts[last].0);
+    let (a, b) = (pts[first - 1].z, pts[last].z);
     Some((0.5 * (a + b), b - a))
 }
 
@@ -181,18 +196,6 @@ fn face(z: f64, r: [f64; 2], gap: f64, spread: f64, axial: &Axial) -> Face {
     }
 }
 
-/// Least-squares straight line through `v`: its middle point and its slope.
-fn line(v: &[(f64, f64)]) -> ((f64, f64), f64) {
-    let n = v.len() as f64;
-    let (mx, my) = (
-        v.iter().map(|p| p.0).sum::<f64>() / n,
-        v.iter().map(|p| p.1).sum::<f64>() / n,
-    );
-    let sxx: f64 = v.iter().map(|p| (p.0 - mx).powi(2)).sum();
-    let sxy: f64 = v.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum();
-    ((mx, my), sxy / sxx)
-}
-
 /// How far from the last edge the face at an end of the part is (mm), and whether the contrast
 /// told. `end` = (distance from the last edge inwards, contrast), nearest first.
 fn beyond(end: impl Iterator<Item = (f64, f64)>, h: f64) -> Option<f64> {
@@ -200,10 +203,16 @@ fn beyond(end: impl Iterator<Item = (f64, f64)>, h: f64) -> Option<f64> {
         .take_while(|p| p.0 <= 0.25 * h)
         .filter(|p| p.1.is_finite())
         .collect();
-    if v.len() < 3 {
+    let n = v.len() as f64;
+    if n < 3.0 {
         return None;
     }
-    let ((mx, my), slope) = line(&v);
+    let (mx, my) = (
+        v.iter().map(|p| p.0).sum::<f64>() / n,
+        v.iter().map(|p| p.1).sum::<f64>() / n,
+    );
+    let sxx: f64 = v.iter().map(|p| (p.0 - mx).powi(2)).sum();
+    let slope = v.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum::<f64>() / sxx;
     let d = (my - 0.5) / slope - mx;
     (slope > 0.0 && d.is_finite() && (0.0..=0.5 * h).contains(&d)).then_some(d)
 }
@@ -216,33 +225,24 @@ fn edge_break(z: f64, end: f64, r: f64, spread: f64, h: f64) -> bool {
     (z - end).abs() <= 1.5 * h && 0.5 * r <= CHAMFER_SLOPE * spread
 }
 
-/// The radius of the end of the part at `end`: beyond its chamfer, or right at the end if that
-/// is a cone longer than [`CHAMFER_MM`]. `edges` = (z, x) and `samples` from the end inwards;
-/// `faces` are the flat faces found between the ends. `None` where the outermost bin has the
-/// radius already: no slope at the end, or a step.
+/// The radius of the end of the part at `end`: right behind its chamfer, or right at the end
+/// where it has none or is a cone longer than [`CHAMFER_MM`]. `edges` from the end inwards.
 ///
-/// The chamfer is followed through the single edges in pieces of half a slice, so its end does
-/// not depend on the bins. The radius is then the mean of the bins over the next slice height
-/// (at least one bin), where the run-out is taken out if the bins are wide enough for it.
-fn end_radius<'a>(
-    end: f64,
-    edges: impl Iterator<Item = &'a (f64, f64)> + Clone,
-    samples: impl Iterator<Item = &'a Sample>,
-    faces: &[Face],
-    dz: f64,
-    min_step: f64,
-    h: f64,
-) -> Option<f64> {
+/// The chamfer is followed in pieces of half a slice. The radius is that of the [`surface`]
+/// behind it; where that is not straight (a groove, a pilot or a rounding close to the end), it is
+/// the median of the first piece.
+fn end_radius(end: f64, edges: &[Edge], min_step: f64, max_gap_rad: f64, h: f64) -> f64 {
     let w = 0.5 * h;
-    let depth = |z: f64| (z - end).abs();
+    let depth = |e: &Edge| (e.z - end).abs();
+    let d0 = depth(&edges[0]);
     let mut pieces: Vec<Vec<f64>> = Vec::new();
-    for p in edges
-        .clone()
-        .take_while(|p| depth(p.0) < CHAMFER_MM + 3.0 * w)
+    for e in edges
+        .iter()
+        .take_while(|e| depth(e) - d0 < CHAMFER_MM + 3.0 * w)
     {
-        let k = (depth(p.0) / w) as usize;
+        let k = ((depth(e) - d0) / w) as usize;
         pieces.resize(pieces.len().max(k + 1), Vec::new());
-        pieces[k].push(p.1);
+        pieces[k].push(e.r);
     }
     let r: Vec<f64> = pieces
         .iter_mut()
@@ -253,54 +253,78 @@ fn end_radius<'a>(
         })
         .collect();
     let least = min_step.max(TAPER_SLOPE * w);
-    let steep = |p: &[f64]| p[1] - p[0] > CHAMFER_SLOPE * w;
-    let slope = r.windows(2).take_while(|p| p[1] - p[0] > least).count();
-    // the slice still blurs the corner into the first flat piece
-    let from = (slope + 1) as f64 * w;
-    let cone = slope as f64 * w > CHAMFER_MM + w;
-    let looked_at = if cone { 4 } else { slope + 1 };
-    if slope == 0
-        || r[..looked_at].windows(2).any(steep)
-        || faces.iter().any(|f| depth(f.z) < looked_at as f64 * w)
-    {
-        return None;
-    }
-    if cone {
-        // a straight line through the edges of two slices, drawn on to the end
-        let v: Vec<(f64, f64)> = edges
-            .map(|p| (depth(p.0), p.1))
-            .take_while(|p| p.0 < 2.0 * h)
-            .collect();
-        let (at, inwards) = line(&v);
-        return Some(at.1 - inwards * at.0);
-    }
-    // nothing left beyond the chamfer
-    let beyond = *r.get(slope + 1)?;
-    let near: Vec<f64> = samples
-        .map(|s| (depth(s.z), s.r_mean))
-        .skip_while(|s| s.0 - 0.5 * dz < from)
-        .enumerate()
-        .take_while(|(i, s)| *i == 0 || s.0 + 0.5 * dz <= from + h)
-        .map(|(_, s)| s.1)
-        // a wide bin can reach into the next step
-        .take_while(|r| (r - beyond).abs() <= least)
+    let rises: Vec<f64> = r
+        .windows(2)
+        .map(|p| p[1] - p[0])
+        .take_while(|d| *d > least)
         .collect();
-    if near.is_empty() {
-        return Some(beyond);
-    }
-    Some(near.iter().sum::<f64>() / near.len() as f64)
+    let slope = rises.len();
+    let chamfer = slope > 0
+        && slope as f64 * w <= CHAMFER_MM + w
+        && slope + 1 < r.len()
+        && rises.iter().all(|d| *d <= CHAMFER_SLOPE * w);
+    // Where the radius counts, and the first piece of the surface that has it. The slice still
+    // blurs the corner of a chamfer into the first piece that does not rise. Without a chamfer the
+    // first slice can still hide an edge break too small to be told, so it is not used.
+    let behind = |pieces: usize| d0 + pieces as f64 * w;
+    let (at, first, from) = match chamfer {
+        true => (behind(slope + 1), slope + 1, behind(slope + 1)),
+        false => (0.0, 0, behind(2)),
+    };
+    let edges: Vec<(f64, f64, f64)> = edges
+        .iter()
+        .filter(|e| depth(e) >= from)
+        .map(|e| (depth(e) - at, e.r, e.theta))
+        .collect();
+    surface(&edges, min_step, max_gap_rad, h).unwrap_or(r[first])
 }
 
-/// Faces between the bins `samples` (sorted, `dz` apart) from the outer edge `pts` =
-/// (z, x) of every frame, sorted by Z. `min_step` mm is the smallest step looked at;
-/// `contrast` that of the same edges and `scan` the Z range of all lit frames, those without
-/// an edge included.
+/// The radius at depth 0 of the straight surface (cylinder or cone) through `v` = (depth,
+/// radius, spindle angle), nearest first: least squares over its first two slices, with the run-out
+/// (closed form, [`crate::harmonic`]) if the angles go around. The length grows up to
+/// [`CHAMFER_MM`] until they do. `None` when an edge lies more than half of `min_step` off.
+fn surface(v: &[(f64, f64, f64)], min_step: f64, max_gap_rad: f64, h: f64) -> Option<f64> {
+    let start = v.first()?.0;
+    let within = |len: f64| &v[..v.partition_point(|e| e.0 - start <= len)];
+    let around = |v: &[(f64, f64, f64)]| {
+        let theta: Vec<f64> = v.iter().map(|e| e.2).collect();
+        theta.iter().all(|t| t.is_finite()) && max_gap(&theta) <= max_gap_rad
+    };
+    let turn = (4..)
+        .map(|k| 0.5 * h * f64::from(k))
+        .take_while(|len| *len <= CHAMFER_MM)
+        .map(within)
+        .find(|v| around(v));
+    let (v, terms) = match turn {
+        Some(v) => (v, 4),
+        None => (within(2.0 * h), 2),
+    };
+    if v.len() <= terms {
+        return None;
+    }
+    let row = |e: &(f64, f64, f64)| [1.0, e.0, e.2.cos(), e.2.sin()];
+    let a: Vec<f64> = v
+        .iter()
+        .flat_map(|e| row(e).into_iter().take(terms))
+        .collect();
+    let r: Vec<f64> = v.iter().map(|e| e.1).collect();
+    let fit = lstsq(&a, &r, v.len(), terms)?;
+    let off = |e: &(f64, f64, f64)| e.1 - fit.x.iter().zip(row(e)).map(|(c, t)| c * t).sum::<f64>();
+    v.iter()
+        .all(|e| off(e).abs() <= 0.5 * min_step)
+        .then_some(fit.x[0])
+}
+
+/// Faces between the bins `samples` (sorted, `dz` apart) from the outer edge `pts`
+/// of every frame, sorted by Z. `min_step` mm is the smallest step looked at, `max_gap_rad` the
+/// largest gap between spindle angles that go around, and `scan` the Z range of all lit frames,
+/// those without an edge included.
 pub fn find(
-    pts: &[(f64, f64)],
-    contrast: &[f64],
+    pts: &[Edge],
     samples: &[Sample],
     dz: f64,
     min_step: f64,
+    max_gap_rad: f64,
     scan: Option<(f64, f64)>,
     axial: &Axial,
 ) -> Vec<Face> {
@@ -314,30 +338,34 @@ pub fn find(
         }
     };
     let between = |from: f64, to: f64| {
-        let a = pts.partition_point(|p| p.0 < from);
-        &pts[a..pts.partition_point(|p| p.0 <= to).max(a)]
+        let a = pts.partition_point(|p| p.z < from);
+        &pts[a..pts.partition_point(|p| p.z <= to).max(a)]
     };
     // The ends, when lit frames without an edge follow for longer than the slice.
     let (mut start, mut end) = (None, None);
     if let (Some((from, to)), true) = (scan, pts.len() > 1) {
-        let mut d: Vec<f64> = pts.windows(2).map(|w| w[1].0 - w[0].0).collect();
+        let mut d: Vec<f64> = pts.windows(2).map(|w| w[1].z - w[0].z).collect();
         d.sort_by(f64::total_cmp);
         let pitch = d[d.len() / 2];
-        let (first, last) = (&samples[0], &samples[samples.len() - 1]);
         // without the contrast the face is somewhere in the half of the slice that follows
         let place = |d: Option<f64>| match d {
             Some(d) => (d, 0.0),
             None => (0.25 * h, 0.5 * h),
         };
-        let (z0, z1) = (pts[0].0, pts[pts.len() - 1].0);
-        let inwards = |i: usize, from: f64| ((pts[i].0 - from).abs(), contrast[i].abs());
+        let (z0, z1) = (pts[0].z, pts[pts.len() - 1].z);
+        let inwards = |i: usize, from: f64| ((pts[i].z - from).abs(), pts[i].contrast.abs());
         if z0 - from > h {
             let (d, spread) = place(beyond((0..pts.len()).map(|i| inwards(i, z0)), h));
-            start = Some(face(z0 - d, [0.0, first.r_mean], pitch, spread, axial));
+            let z = z0 - d;
+            let r = end_radius(z, pts, min_step, max_gap_rad, h);
+            start = Some(face(z, [0.0, r], pitch, spread, axial));
         }
         if to - z1 > h {
             let (d, spread) = place(beyond((0..pts.len()).rev().map(|i| inwards(i, z1)), h));
-            end = Some(face(z1 + d, [last.r_mean, 0.0], pitch, spread, axial));
+            let z = z1 + d;
+            let inwards: Vec<Edge> = pts.iter().rev().copied().collect();
+            let r = end_radius(z, &inwards, min_step, max_gap_rad, h);
+            end = Some(face(z, [r, 0.0], pitch, spread, axial));
         }
     }
     let mut out = Vec::new();
@@ -386,15 +414,6 @@ pub fn find(
                 out.push(face(z, r, gap, spread, axial));
             }
         }
-    }
-    if let Some(e) = &mut start {
-        let r = end_radius(e.z, pts.iter(), samples.iter(), &out, dz, min_step, h);
-        e.r_after = r.unwrap_or(e.r_after);
-    }
-    if let Some(e) = &mut end {
-        let (edges, bins) = (pts.iter().rev(), samples.iter().rev());
-        let r = end_radius(e.z, edges, bins, &out, dz, min_step, h);
-        e.r_before = r.unwrap_or(e.r_before);
     }
     start.into_iter().chain(out).chain(end).collect()
 }
@@ -540,7 +559,8 @@ mod tests {
 
     // Reference: closed form, radii of a given shaft (issue #225). The end has the radius beyond
     // its chamfer at every bin width, also when a groove follows or the chamfer is longer than
-    // the slice. A cone, a slight taper and a pilot have the radius right at the end.
+    // the slice. A cone, a slight taper (issue #227) and a pilot have the radius
+    // right at the end.
     #[test]
     fn the_radius_of_an_end_does_not_depend_on_the_bins() {
         let ends = |part: &dyn Fn(f64) -> f64, dz: f64| {
@@ -580,16 +600,15 @@ mod tests {
                     assert!((r - 10.0).abs() < 1e-3, "{dz} {len} {high}: {r}");
                 }
             }
-            // 1:20 on the radius: at most one bin of taper, behind the half slice where the
-            // edge is lost
+            // 1:20 on the radius, turning 4 um off centre: 0.8 um for the end found to half a frame
             let taper = |z: f64| match from_end(z) {
                 d if d < 0.0 => 0.0,
-                d => 10.0 + d / 20.0,
+                d => 10.0 + d / 20.0 + 0.004 * ((z + 13.5) / 0.016 * 0.506).cos(),
             };
             let (a, b) = ends(&taper, dz);
             assert!(
-                a.max(b) < 10.0 + (dz + 0.5 * super::SLICE_MM) / 20.0 && a.min(b) >= 10.0,
-                "{a} {b}"
+                (a - 10.0).abs() < 1e-3 && (b - 10.0).abs() < 1e-3,
+                "{dz}: {a} {b}"
             );
         }
         // a 45 deg cone 4 mm long: its radius at the end; the end is found to half a frame (8 um)
@@ -609,7 +628,9 @@ mod tests {
             d if d < 0.3 => 10.0,
             _ => 15.0,
         };
-        assert_eq!(ends(&pilot, 0.1), (10.0, 10.0));
+        for dz in [0.05, 0.1, 0.2, 0.4] {
+            assert_eq!(ends(&pilot, dz), (10.0, 10.0));
+        }
     }
 
     // Reference: closed form. A real face right behind an end stays: a pilot 0.2 mm long, and
