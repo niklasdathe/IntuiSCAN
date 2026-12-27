@@ -881,7 +881,7 @@ fn join_two_scans_from_the_command_line() {
         std::fs::write(
             &p,
             format!(
-                r#"{{"format":"intuiscan-profile-v1","units":"mm","axes":"","calibration":"c","method":"fit","dz":0.1,"source":"sim","u95_excludes":[],"samples":[{}],"shoulders":[],"faces":[],"warnings":[]}}"#,
+                r#"{{"format":"intuiscan-profile-v1","units":"mm","axes":"","calibration":"c","method":"fit","dz":0.1,"source":"sim","u95_excludes":[],"samples":[{}],"shoulders":[],"faces":[],"axial":{{"slice_mm":0.2,"u_per_mm_um":0.0,"excludes":[]}},"warnings":[]}}"#,
                 samples.join(",")
             ),
         )

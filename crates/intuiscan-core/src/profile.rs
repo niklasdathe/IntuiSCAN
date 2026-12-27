@@ -193,6 +193,7 @@ pub mod excludes {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Profile {
     pub format: String,
     pub units: String,
@@ -201,7 +202,7 @@ pub struct Profile {
     pub method: String,
     pub dz: f64,
     /// `sim` when the frames or the calibration were simulated, `sensor` for a real
-    /// capture; absent when unknown (issue #84).
+    /// capture (issue #84).
     pub source: Source,
     /// Slide straightness contained in `u95_um` (issue #83).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -216,8 +217,7 @@ pub struct Profile {
     /// Flat faces with the uncertainty of their Z (issue #212).
     pub faces: Vec<Face>,
     /// What `faces[].u95_z_um` contains.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub axial: Option<Axial>,
+    pub axial: Axial,
     /// Seam, hidden ends and checks of a profile joined from two scans (issue #191).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub join: Option<Join>,
@@ -502,7 +502,7 @@ pub fn build(
         samples,
         shoulders,
         faces,
-        axial: Some(axial),
+        axial,
         join: None,
         extend: None,
         warnings,
@@ -1095,6 +1095,33 @@ mod tests {
         let (sim, sensor) = (Source::Sim, Source::Sensor);
         assert_eq!((sensor.with(sim), sim.with(sensor)), (sim, sim));
         assert_eq!(sensor.with(sensor), sensor);
+    }
+
+    #[test]
+    fn a_profile_that_leaves_something_out_is_refused() {
+        // Reference: docs/formats/edges-v1.md (profile-v1 table): only the keys marked "or
+        // absent" may be missing.
+        let doc = include_str!("../../../docs/formats/edges-v1.md");
+        let rows: Vec<EdgeRow> = (0..8).map(|k| row(k, 0.0, 0.0, 10.0)).collect();
+        let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let good: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
+        assert!(Profile::parse(&good.to_string()).is_ok());
+        for key in good.as_object().unwrap().keys() {
+            let line = doc
+                .lines()
+                .find(|l| l.starts_with('|') && l.contains(&format!("`{key}`")))
+                .unwrap();
+            assert!(!line.contains("or absent"), "{line}");
+            let mut bad = good.clone();
+            bad.as_object_mut().unwrap().remove(key);
+            let e = Profile::parse(&bad.to_string()).unwrap_err();
+            assert!(e.contains(&format!("`{key}`")), "{key}: {e}");
+        }
+        let mut bad = good.clone();
+        bad["axail"] = 1.into();
+        assert!(Profile::parse(&bad.to_string())
+            .unwrap_err()
+            .contains("`axail`"));
     }
 
     #[test]

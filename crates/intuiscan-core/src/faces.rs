@@ -489,7 +489,7 @@ mod tests {
         }
         assert_eq!(p.faces[2].r_after, 0.0);
         assert!((p.faces[0].r_before - 15.0).abs() < 1e-9);
-        let ax = p.axial.as_ref().unwrap();
+        let ax = &p.axial;
         assert_eq!(ax.excludes, ["beam-tilt"]);
         assert!(
             (p.faces[0].u_um - 26.20).abs() < 0.01,
@@ -669,9 +669,6 @@ mod tests {
     fn no_faces_that_were_not_seen() {
         let p = scan(shaft, (-7.0, -1.0), 0.007, ProfileOptions::default());
         assert!(p.faces.is_empty(), "{:?}", p.faces);
-        assert_eq!(
-            p.axial.unwrap().excludes,
-            ["beam-tilt", "z-scale", "temperature"]
-        );
+        assert_eq!(p.axial.excludes, ["beam-tilt", "z-scale", "temperature"]);
     }
 }
