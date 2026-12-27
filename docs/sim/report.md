@@ -854,6 +854,36 @@ part's curve is right within 0.11 µm. Turned by 180° only, every even undulati
 
 ![part and spindle separated](../figures/sim/roundness_tls2.png)
 
+### 10.6 Against a published test of a laser micrometer (issue #211)
+
+Valiño, Wdowik, Misiura and Zapico measured a smooth steel shaft of 4 mm with a Keyence LS-7070 on the turret of a CNC lathe
+(Procedia Manufacturing 13 (2017) 534–541, [doi](https://doi.org/10.1016/j.promfg.2017.09.080)). `sim/e2e/study_micrometer.py`
+simulates our scanner on a perfectly round Ø4 shaft, three builds, with their number of readings: one per degree, 2.28 turns, 5 repeats.
+
+| Ø4 shaft, two edges | Laser micrometer, **measured** | Our scanner, **predicted** |
+|---|---|---|
+| Spread of one reading of D (1 σ) | ±0.1 µm (maker: ±0.2 µm at 2 σ, Table 1) | 0.25 to 0.35 µm |
+| Spread of D over 5 repeats, 95 % of the places | at most 0.9 µm, turned by the spindle (§3.1) | 0.37 to 0.52 µm |
+| (Dmax − Dmin)/2, 95 % of their places | at most 0.4 µm (§3.2) | 0.77 to 1.11 µm |
+| Error of size | not given for the shaft; U = 3.17 µm (k = 2) after calibration (§2.2) | −0.09 to +0.36 µm |
+
+**One frame of ours is 2.5 to 3.5 times noisier than one reading of theirs.** So a round shaft looks about twice as unround
+as theirs did. Averaging helps: with groups of 8 frames the value falls to 0.21 to 0.35 µm. That is slightly flattering,
+because a range over 103 groups is smaller than one over 821 readings. With 8 frames at each of the 821 angles it should be
+0.27 to 0.39 µm (one-frame value divided by √8, not simulated) and take 53 s per place, against their 0.8 s.
+
+![apparent roundness against frames averaged](../figures/sim/micrometer_tls2.png)
+
+**This is not a proof of our accuracy.** The two differ in principle and in what the numbers hold:
+
+- They have a parallel beam from a green LED, a telecentric receiver and up to 2400 readings per second. We have 125 frames per second.
+- They always see both edges. We do so only on thin parts. On thicker ones we see one edge and need the spindle axis, so its error enters D.
+- Their numbers are measured and hold the real shaft's form, the lathe's repeatability and dirt. Ours hold only the errors that the simulation knows.
+  The smaller spread over repeats is therefore not an advantage of our scanner.
+- (Dmax − Dmin)/2 of a diameter over two edges does not see shapes with an odd number of lobes.
+- The paper gives no reference diameter for the shaft, so its test says nothing about our error of size.
+- The Ø6 grinding zone was not simulated. Its readings (2.1 to 11 µm of spread) come from the grains, which our model does not have.
+
 ## 11. Targets
 
 | Target (spec §1) | Predicted | Evidence | Uncertainty of the prediction | Remaining physical test | Status |

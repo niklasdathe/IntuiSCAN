@@ -21,5 +21,6 @@ Report: docs/sim/report.md.  Regenerate: `python3 -m sim.e2e.run_all --quick`.
 | 13 | Chuck band and flange through the runtime (#143) | done | report §8.1, out/reference_tls2.json, reference_band_tls2.png |
 | 14 | L1 ripple and stray light with the 3.10 × 1.60 mm slit, parameters 1.2.0 (#16) | done | report §4.6 and §6.1, out/l1_tls2.json, out/stray.json |
 | 15 | Whole campaign with the double-convex first lens, 30 builds, parameters 1.2.0 (#169) | done, with `study_sweep`, `study_field_end` and `study_tpl` (#206) | report head and §9.1, out/*_tls2.json, lens_change_tls2.png |
+| 16 | Against a published test of a laser micrometer, Ø4 shaft (#211) | done, 3 builds | report §10.6, out/micrometer_tls2.json, micrometer_tls2.png |
 
 Next (not done): `run_all --full` for the finer phase sweep.

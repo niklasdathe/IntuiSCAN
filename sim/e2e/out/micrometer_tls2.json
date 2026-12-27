@@ -1,0 +1,57 @@
+{
+ "paper": {
+  "t_R_um": 0.4,
+  "sigma_D_spindle_um": 0.9,
+  "sigma_D_hand_um": 1.6,
+  "repeatability_2s_um": 0.2,
+  "U_k2_um": 3.17
+ },
+ "D_mm": 4.0,
+ "builds": [
+  {
+   "build": 1,
+   "frames_used": 821,
+   "of": 821,
+   "sigma_frame_um": 0.348,
+   "sigma_repeats_p95_um": 0.522,
+   "t_R_um": {
+    "1": 1.106,
+    "2": 0.762,
+    "4": 0.492,
+    "8": 0.347,
+    "16": 0.253
+   },
+   "mean_error_um": -0.046
+  },
+  {
+   "build": 2,
+   "frames_used": 821,
+   "of": 821,
+   "sigma_frame_um": 0.252,
+   "sigma_repeats_p95_um": 0.368,
+   "t_R_um": {
+    "1": 0.773,
+    "2": 0.513,
+    "4": 0.354,
+    "8": 0.238,
+    "16": 0.137
+   },
+   "mean_error_um": 0.356
+  },
+  {
+   "build": 3,
+   "frames_used": 821,
+   "of": 821,
+   "sigma_frame_um": 0.254,
+   "sigma_repeats_p95_um": 0.39,
+   "t_R_um": {
+    "1": 0.79,
+    "2": 0.517,
+    "4": 0.345,
+    "8": 0.21,
+    "16": 0.138
+   },
+   "mean_error_um": -0.089
+  }
+ ]
+}
