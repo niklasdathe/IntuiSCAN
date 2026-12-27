@@ -53,10 +53,19 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
   "units": "mm",
   "axes": "ISO 841: z along spindle, r = radius",
   "calibration": "<calib id>",
+  "method": "fit",
+  "dz": 0.2,
+  "source": "sensor",
+  "u95_excludes": ["guideway", "datum-drift", "surface"],
   "samples": [
     {"z": -12.30, "r_mean": 9.9985, "r_min": 9.9960, "r_max": 10.0011,
-     "runout": 0.0051, "n": 412, "u95_um": 2.1, "flags": 0}
-  ]
+     "runout": 0.0051, "n": 412, "u95_um": 2.1, "flags": 0,
+     "datum": "centerline", "ecc_phase": 1.78}
+  ],
+  "shoulders": [],
+  "faces": [],
+  "axial": {"slice_mm": 0.2, "u_per_mm_um": 0.0, "excludes": ["beam-tilt", "z-scale"]},
+  "warnings": []
 }
 ```
 
