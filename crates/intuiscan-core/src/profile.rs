@@ -1098,6 +1098,20 @@ mod tests {
     }
 
     #[test]
+    fn the_example_of_the_format_is_a_whole_file() {
+        // Reference: docs/formats/edges-v1.md, the example others write their readers from.
+        let doc = include_str!("../../../docs/formats/edges-v1.md");
+        let start = doc
+            .find("{\n  \"format\": \"intuiscan-profile-v1\"")
+            .unwrap();
+        let text = doc[start..].split("\n```").next().unwrap();
+        let p = Profile::parse(text).unwrap();
+        let written: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
+        let example: serde_json::Value = serde_json::from_str(text).unwrap();
+        assert_eq!(written, example);
+    }
+
+    #[test]
     fn a_profile_that_leaves_something_out_is_refused() {
         // Reference: docs/formats/edges-v1.md (profile-v1 table): only the keys marked "or
         // absent" may be missing.
