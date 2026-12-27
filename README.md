@@ -142,7 +142,7 @@ This uses no receiver optics, so it costs nothing that a failed result would was
 | `docs/references/industrial.md` | HAIMER, Opticline, optoCONTROL 2700, LS-9000 from primary sources |
 | `cad/`, `docs/cad/` | SolidCraft sources, STEP, STL, renders, lathe integration drawing, lens mould |
 | `crates/`, `docs/runtime/` | Rust runtime and CLI `intuiscan` |
-| `docs/bench/` | bench procedure and test sheet |
+| `docs/bench/` | bench procedure, test sheet, and a bench that sets the receiver by itself |
 
 ## Reproduce
 
