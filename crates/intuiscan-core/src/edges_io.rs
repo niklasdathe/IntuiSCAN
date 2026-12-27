@@ -176,7 +176,9 @@ pub fn parse(text: &str) -> Result<Vec<EdgeRow>, String> {
             Ok(EdgeRow {
                 frame: frame.parse().map_err(|_| bad("frame"))?,
                 t_us: num(t_us, "t_us")?,
-                z_mm: num(z, "z_mm")?,
+                z_mm: Some(num(z, "z_mm")?)
+                    .filter(|z| z.is_finite())
+                    .ok_or_else(|| bad("z_mm"))?,
                 theta_rad: num(theta, "theta_rad")?,
                 u_px: num(u, "u_px")?,
                 x_mm: num(x, "x_mm")?,
@@ -250,6 +252,7 @@ mod tests {
             (",8,", ",,"),
             (",-0.9500", ""),
             ("-12.300000", ""),
+            ("-12.300000", "nan"),
             (",fit,", ",erf,"),
         ] {
             let bad = good.replacen(from, to, 1);

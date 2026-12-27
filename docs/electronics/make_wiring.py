@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the TLS-1 electronics block / wiring diagram (docs/electronics/wiring.svg + .png).
+"""Draw the block and wiring diagram of the scanner's electronics (docs/electronics/wiring.svg + .png).
 Drawing only; no numbers here are inputs to anything else."""
 import os
 import matplotlib
@@ -8,47 +8,69 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-fig, ax = plt.subplots(figsize=(14, 8.4), dpi=120)
-ax.set_xlim(0, 140); ax.set_ylim(0, 84); ax.axis("off")
+plt.rcParams["svg.hashsalt"] = "wiring"          # same file for the same drawing
+fig = plt.figure(figsize=(14, 8), dpi=120)
+ax = fig.add_axes([0, 0, 1, 1])
+ax.set_xlim(0, 140)
+ax.set_ylim(0, 80)
+ax.axis("off")
+
+
+def area(x, y, w, h, title):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.4", fc="#f7f7f7", ec="#999", lw=1.0, ls="--"))
+    ax.text(x + 1, y + h - 1, title, ha="left", va="top", fontsize=9.5, color="#555", style="italic")
+
 
 def box(x, y, w, h, title, lines, fc):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.4", fc=fc, ec="#223", lw=1.0))
-    ax.text(x + w / 2, y + h - 2.2, title, ha="center", va="top", fontsize=9.5, weight="bold")
+    ax.text(x + w / 2, y + h - 1, title, ha="center", va="top", fontsize=9.5, weight="bold")
     for i, t in enumerate(lines):
-        ax.text(x + 1.2, y + h - 6.0 - i * 2.5, t, ha="left", va="top", fontsize=7.4)
+        ax.text(x + 1, y + h - 5.2 - i * 2.7, t, ha="left", va="top", fontsize=8)
 
-def wire(p, q, label="", color="#333", style="-", lx=None, ly=None, ha="center"):
-    ax.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="->", color=color, lw=1.2, ls=style))
-    if label:
-        mx = (p[0] + q[0]) / 2 if lx is None else lx
-        my = (p[1] + q[1]) / 2 + 1.0 if ly is None else ly
-        ax.text(mx, my, label, fontsize=6.8, color=color, ha=ha)
 
-box(2, 52, 30, 28, "TCD1304DG + buffer", ["Rossel breakout (BSD) or own", "OS -> emitter follower -> ADC",
-    "fM, SH, ICG via 74HC04 (4 V)", "VDD = VAD = 4.0-5 V", "PD 25 mW typ / 75 mW max", "3694 elements, 8 um pitch"], "#e8f1fb")
-box(44, 52, 32, 28, "CCD MCU: STM32F401", ["WeAct 'black pill', Rossel FW", "fM = 2.0 MHz, pixel = fM/4",
-    "12-bit internal ADC + DMA", "SH = ICG period (t_int = frame)", "USB-FS CDC -> host", "frame = 3694 x u16"], "#eef7e8")
-box(88, 52, 32, 28, "Sync MCU: Pico 2 (RP2350)", ["inputs: ICG, SH (3.3 V side)", "PIO quadrature: spindle, Z",
-    "strobe window -> LED driver", "latch theta, Z at strobe mid", "I2C: 1x TMP117", "USB CDC -> host (aux rows)"], "#fbf3e3")
-box(122, 30, 16, 50, "Host PC", ["Rust runtime", "merges frames", "+ aux by", "frame counter", "-> raw-v1", "(frames.u16,", " aux.csv)"], "#f0f0f0")
-box(88, 14, 32, 26, "LED driver (linear CC sink)", ["op-amp + logic MOSFET +", "1 ohm sense, I_set 350 mA", "EN/strobe in, rise ~us (pred.)",
-    "supply 5-12 V (not USB bus)", "LED: SST-10-G 527 nm, 1 mm2"], "#fde8e8")
-box(44, 14, 32, 26, "Machine signals (proposals)", ["spindle: E6B2-CWZ6C 600 P/R", "  NPN OC, A/B/Z, 5-24 V",
-    "Z: Sino KA300 1 um TTL A/B/Z", "  (or RS422 -> receiver IC)", "level shift / opto to 3.3 V"], "#efe8fb")
-box(2, 14, 30, 26, "Sensors / heat", ["TMP117 on the optics plate,", "beside L2 (0x48)", "optional: PI heater film +",
-    "MOSFET, PWM from Pico", "(closed loop on lens temp)"], "#e8fbf6")
-box(2, 1, 118, 9, "Power", ["USB 5 V: CCD MCU + CCD (<0.5 W) and Pico; separate 12 V 2 A adapter: LED driver, heaters, encoder, scale (5 V buck)"], "#ffffff")
+def wire(points, label, at, ha="center", both=False):
+    x, y = zip(*points)
+    ax.plot(x, y, color="#333", lw=1.4, solid_capstyle="butt")
+    ends = [(points[-2], points[-1])] + ([(points[1], points[0])] if both else [])
+    for p, q in ends:
+        ax.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", color="#333", lw=1.4, shrinkA=0, shrinkB=0))
+    ax.text(*at, label, fontsize=8, color="#333", ha=ha, va="center")
 
-wire((44, 72), (32, 72), "fM, SH, ICG")
-wire((32, 62), (44, 62), "OS (analog)")
-wire((76, 70), (88, 70), "ICG, SH (tap)")
-wire((72, 52), (122, 44), "USB: frames (7.4 Mbit/s at 125 Hz, u16)", lx=100, ly=44.5)
-wire((120, 74), (122, 74), "")
-ax.text(121.5, 76.0, "USB: aux", fontsize=6.8, ha="center")
-wire((104, 52), (104, 40), "STROBE / EN", lx=105, ly=46, ha="left")
-wire((76, 30), (88, 56), "A/B/Z x2", lx=80, ly=44)
-wire((32, 27), (88, 64), "I2C", lx=60, ly=48.5)
-ax.text(70, 82.5, "IntuiSCAN TLS-1 electronics, functional bench / lathe prototype (proposal; nothing built yet)",
-        ha="center", fontsize=11, weight="bold")
-fig.savefig(os.path.join(HERE, "wiring.svg"))
+
+ax.text(70, 77.5, "Electronics of the IntuiSCAN scanner (designed, nothing built yet)", ha="center", va="center",
+        fontsize=13, weight="bold")
+
+area(2, 32, 32, 41, "Receiver")
+box(4, 50, 28, 18, "Sensor board", ["TCD1304DG, 3694 outputs", "clock drivers at 4 V", "output × 4.02 and × 1"], "#e8f1fb")
+box(4, 34, 28, 11, "Temperature board", ["TMP117 on the optics plate"], "#e8fbf6")
+
+area(2, 5, 32, 21, "Illuminator")
+box(4, 7, 28, 13, "Green LED", ["SST-10-G, 527 nm, 1 mm²", "0.35 A, only while it flashes"], "#e9f7dc")
+
+area(56, 5, 32, 68, "Box on the scanner post")
+box(58, 7, 28, 61, "Carrier board", [
+    "Black Pill, STM32F401:", "  clocks the sensor, 2 MHz", "  12-bit converter, 125 frames/s", "  flashes the LED",
+    "  counts spindle and Z", "  copies both counts in the", "  middle of the flash", "  reads the thermometer",
+    "", "LED driver:", "  linear current sink, 0.35 A", "", "Monitors:", "  LED current, 5 V supply", "",
+    "Encoder inputs:", "  filter and 74LVC14A"], "#eef7e8")
+
+area(108, 5, 30, 68, "Cabinet of the lathe")
+box(110, 55, 26, 13, "Computer", ["intuiscan record", "→ raw-v1 capture"], "#ffffff")
+box(110, 30, 26, 18, "Lathe board", ["Z: differential → 5 V", "spindle: buffered copy", "5 V supply, fused"], "#fde8e8")
+box(110, 7, 26, 16, "Encoders", ["spindle: 600 lines + index", "Z servo drive: 5000 counts", "  per turn (1 µm) + index"], "#efe8fb")
+
+wire([(32.4, 62), (57.6, 62)], "", (0, 0), both=True)
+ax.text(45, 64.8, "clocks ICG, SH, φM", fontsize=8, color="#333", ha="center", va="center")
+ax.text(45, 59.2, "pixels, analogue", fontsize=8, color="#333", ha="center", va="center")
+ax.text(45, 50, "one cable, 14 cores", fontsize=8, color="#777", ha="center", va="center", style="italic")
+wire([(32.4, 39), (57.6, 39)], "I²C, 100 kHz", (45, 41), both=True)
+wire([(57.6, 13), (32.4, 13)], "LED current", (45, 15))
+wire([(86.4, 62), (109.6, 62)], "USB: scan-stream-v1", (98, 64.8), both=True)
+ax.text(98, 59.2, "5588 bytes a frame", fontsize=8, color="#333", ha="center", va="center")
+wire([(109.6, 39), (86.4, 39)], "spindle A, B, Z", (98, 44.4))
+ax.text(98, 41.5, "Z axis A, B, Z", fontsize=8, color="#333", ha="center", va="center")
+ax.text(98, 36.5, "5 V", fontsize=8, color="#333", ha="center", va="center")
+wire([(123, 23.4), (123, 29.6)], "", (0, 0))
+
+fig.savefig(os.path.join(HERE, "wiring.svg"), metadata={"Date": None})
 fig.savefig(os.path.join(HERE, "wiring.png"))

@@ -13,7 +13,7 @@ Sources (2026-12-22):
   [LDO]  TI TPS736 datasheet SBVS038: V_FB 1.204 V, R1 || R2 near 19 kohm, C_FB
   [OPA]  Microchip MCP6021/2/3/4 datasheet DS20001685: 10 MHz, 7 V/us, rail-to-rail
   [REF]  TI LM4040 datasheet SLOS456: 3.0 V shunt reference, 82 uA to 15 mA; DBZ package: 1 cathode, 2 anode, 3 open
-  [ROS]  E. Rossel, tcd1304.wordpress.com: firmware pins and its default (inverting) pulse polarity
+  [FW]   docs/electronics/firmware.md and carrier-board.md: the controller's pins and pulse polarity
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ PARTS = {
               "dark level of OS_GAIN"),
     "JP1": _p("Jumper:SolderJumper_3_Bridged12", "INV | NON-INV",
               "Jumper:SolderJumper-3_P1.3mm_Bridged12_Pad1.0x1.5mm", "", (-9.8, 7.0, 0),
-              {"1": "+4V0", "2": "POL", "3": "GND"}, "clk", "bridged 1-2: inverting, as the Rossel firmware expects"),
+              {"1": "+4V0", "2": "POL", "3": "GND"}, "clk", "bridged 1-2: inverting, as our firmware expects [FW]"),
     "R1": _r("63.4k", (2.4, 16.8, 0), "+4V0", "FB", "pwr"),
     "R2": _r("27k", (2.4, 15.2, 0), "FB", "GND", "pwr"),
     "R3": _r("100R", (-1.9, 8.2, 0), "ICG_DRV", "ICG", "clk"),
@@ -126,9 +126,9 @@ PARTS = {
 NC = {"U2": ["11"], "D1": ["3"]}
 POWER_NETS = ("+5V", "+5VA", "+4V0", "GND", "VREF3")
 
-# cable: J1 pin -> name, Black Pill (STM32F401CCU6) pin of the Rossel firmware [ROS]
+# cable: J1 pin -> name, Black Pill (STM32F401CCU6) pin [FW]
 CABLE = [("1", "+5V", "5V"), ("2", "GND", "GND"), ("3", "ICG", "PA2"), ("4", "fM", "PA6"), ("5", "SH", "PA3"),
-         ("6", "GND", "GND"), ("7", "OS unity", "(PA0)"), ("8", "OS x4", "PA0")]
+         ("6", "GND", "GND"), ("7", "OS unity", "PA1"), ("8", "OS x4", "PA0")]
 
 
 def ccd_pin(n):

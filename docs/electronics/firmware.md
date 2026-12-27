@@ -6,7 +6,7 @@ Issue #177. Status: **written and run on a simulated controller, never on hardwa
 
 One Black Pill (STM32F401) on the [carrier board](carrier-board.md) reads the line sensor, flashes the LED, latches spindle and Z
 at the middle of every flash and sends everything as one stream: [scan-stream-v1](../formats/scan-stream-v1.md).
-Pure Rust, our own code, in `firmware/`; Rossel's firmware was not used.
+Pure Rust, our own code, in `firmware/`.
 
 ## First test on hardware: how fast is USB?
 

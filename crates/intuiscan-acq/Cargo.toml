@@ -1,6 +1,6 @@
 [package]
 name = "intuiscan-acq"
-description = "IntuiSCAN acquisition: LineSource trait, TCD1304 USB-serial module, replay source, raw-v1 writer"
+description = "IntuiSCAN acquisition: LineSource trait, the scanner's controller over USB, replay source, raw-v1 writer"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

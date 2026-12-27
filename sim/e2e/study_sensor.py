@@ -1,4 +1,4 @@
-"""Task 3 — sensor model and photon budget (TCD1304DG on the Rossel STM32F401 board).
+"""Task 3 — sensor model and photon budget (TCD1304DG into the 12-bit converter of an STM32F401).
 
 Questions: is there enough light at ~125 Hz, what exposure range, what does the
 12-bit / 745-code read-out cost against a gain stage + 16-bit ADC, what do PRNU/DSNU do

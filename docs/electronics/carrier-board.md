@@ -8,11 +8,10 @@ Bring-up test with limits: [../bench/carrier-board.md](../bench/carrier-board.md
 ![front and back](../figures/electronics/carrier_board_front_back.png)
 ![in the box](../figures/cad/saddle_box_open.png)
 
-## One controller instead of two
+## One controller does everything
 
-The first plan had a Black Pill (STM32F401) for the line sensor, a Pico 2 for spindle and Z, and a USB hub chip to join them.
-One Black Pill can do all of it, so the Pico 2 and the hub are gone. In parts at 100 pieces that saves EUR 11.2:
-EUR 22.62 before, EUR 11.40 now (EUR 3.40 read, 8.00 assumed). The Black Pill is counted separately in both cases.
+One Black Pill (STM32F401) reads the line sensor, counts spindle and Z, flashes the LED and reads the thermometer.
+The board's parts cost EUR 11.40 at 100 pieces (EUR 3.40 read, 8.00 assumed), without the Black Pill.
 
 What had to be true, read in ST's manuals (RM0368 rev. 4 and the datasheet):
 
@@ -21,13 +20,12 @@ What had to be true, read in ST's manuals (RM0368 rev. 4 and the datasheet):
 | Count spindle and Z at the same time | two timers in encoder mode, TIM1 and TIM4. Nothing to do for the processor |
 | Latch both at the exposure midpoint | TIM2 makes the sensor's shutter pulses and the LED strobe. Its trigger output reaches TIM1 and TIM4 and copies both counters in hardware (tables 50 and 54) |
 | Find the index pulse exactly | a third channel of each counter's own timer copies the count on the index edge |
-| Read the sensor as well as before | same converter, same pin PA0 as in Rossel's firmware, so no new converter test is needed |
+| Read the sensor | the 12-bit converter on pin PA0, one conversion per pixel, stored by DMA |
 | Counters must not overrun | 1920 counts per frame at 6000 r/min, 8000 at 1 m/s in Z and 1 µm per count; a 16-bit counter allows 32 767 (calculated) |
 
 **The main risk is USB.** Full 16-bit frames at 125 Hz with the spindle and Z values need 77 % of the largest bulk rate of
 full-speed USB (calculated; the limit is from the USB specification, **unverified**). Packed to 12 bits it is 58 %. If the
-measured rate does not reach that, the firmware sends only the pixels around the edges (`design.md` section 4). A second controller behind a hub
-would share the same 12 Mbit/s, so it would not help.
+measured rate does not reach that, the firmware sends only the pixels around the edges (`design.md` section 4).
 
 ## The two cables in the chain
 
@@ -149,4 +147,4 @@ SOT-23 pin has to stay open (pin 1 or pin 3), so its pinout is not confirmed for
 checks, fabrication files and pictures with KiCad 10 and freerouting 2.2. Change `design.py`, not the KiCad files.
 
 Sources: [STM32F401 manual and datasheet, module drawings](https://github.com/WeActStudio/WeActStudio.MiniSTM32F4x1),
-[SN74LVC14A](https://www.ti.com/lit/gpn/sn74lvc14a), [Rossel's TCD1304 firmware](https://tcd1304.wordpress.com/the-firmware/).
+[SN74LVC14A](https://www.ti.com/lit/gpn/sn74lvc14a).

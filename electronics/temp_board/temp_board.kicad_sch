@@ -1610,7 +1610,7 @@
 			)
 		)
 	)
-	(text "The pull-ups (4.7 k) sit at the Pico 2, away from the sensor. Address 0x48. The chip's thermal pad stays unsoldered."
+	(text "The pull-ups (4.7 k) sit on the carrier board, away from the sensor. Address 0x48. The chip's thermal pad stays unsoldered."
 		(exclude_from_sim no)
 		(at 25 82 0)
 		(effects

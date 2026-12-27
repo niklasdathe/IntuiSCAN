@@ -50,7 +50,7 @@ uncertainty budget.
   (simulation: PRNU bias 1.24 µm without, 0.11 µm with). Re-take after any cleaning, at
   every session start and after the window has been touched.
 - First capture with a new sensor board: a flat of 200 frames without the field-mask foil
-  and the housing. `record` must give no warning: it checks byte order, frame rate and the
+  and the housing. `record` must give no warning: it checks frame rate and the
   first lit pixel (issue #12).
 - Exposure: set for 60–80 % of saturation in the flat (simulation: 0.11–1.1 ms of the 8 ms frame).
 

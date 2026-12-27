@@ -15,6 +15,3 @@ intuiscan-core = { path = "../intuiscan-core" }
 intuiscan-acq = { path = "../intuiscan-acq" }
 intuiscan-wire = { path = "../intuiscan-wire" }
 serde_json.workspace = true
-
-[target.'cfg(unix)'.dev-dependencies]
-libc = "0.2"

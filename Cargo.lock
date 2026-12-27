@@ -19,7 +19,6 @@ dependencies = [
  "intuiscan-acq",
  "intuiscan-core",
  "intuiscan-wire",
- "libc",
  "serde_json",
 ]
 

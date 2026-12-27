@@ -1,7 +1,7 @@
 # Scan stream v1 (`scan-stream-v1`)
 
 What the scanner's controller and the PC say to each other over one USB serial port. Written by the firmware (`firmware/`), read
-by `intuiscan record --port` (`crates/intuiscan-acq/src/scanner.rs`). Both use the same code, `crates/intuiscan-wire`.
+by `intuiscan record` (`crates/intuiscan-acq/src/scanner.rs`). Both use the same code, `crates/intuiscan-wire`.
 
 **Our own definition; nothing has run on hardware yet.** No published standard covers it. All numbers are little-endian.
 

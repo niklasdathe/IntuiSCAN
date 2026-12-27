@@ -141,7 +141,7 @@ def build(symdir):
         power("power:PWR_FLAG", x, y)
         wire((x, y), (x, round(y + G, 4)))
         power("power:GND", x, round(y + G, 4)) if net == "GND" else label(net, x, round(y + G, 4), 270)
-    doc.append(["text", Q("The pull-ups (4.7 k) sit at the Pico 2, away from the sensor. Address 0x48. The chip's thermal pad stays unsoldered."),
+    doc.append(["text", Q("The pull-ups (4.7 k) sit on the carrier board, away from the sensor. Address 0x48. The chip's thermal pad stays unsoldered."),
                 ["exclude_from_sim", "no"], ["at", "25", "82", "0"], font(1.6, "left", "bottom"), ["uuid", uid("note")]])
     doc.append(["sheet_instances", ["path", Q("/"), ["page", Q("1")]]])
 

@@ -28,7 +28,7 @@ The header is exactly this line, and every row has all 13 columns. Lines startin
   tells whether the scan went on past the end of the part.
 - `datum_invalid`: why the chuck band or spindle flange must not be trusted ([reference-v1.md](reference-v1.md));
   absent when every check passed.
-- `z_invalid`: why Z must not be trusted ([raw-v1](raw-v1.md) flag bit 5); absent when no lost count was found.
+- `z_invalid`: why Z must not be trusted ([raw-v1](raw-v1.md) flag bit 4); absent when no lost count was found.
 
 - `u_px`: edge position on the sensor in active-pixel units (0 = centre of first active pixel).
 - `x_mm`: physical radial position X (radius from the spindle axis) after calibration.

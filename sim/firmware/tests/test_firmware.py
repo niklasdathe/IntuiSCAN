@@ -292,6 +292,11 @@ def test_record_from_the_simulated_scanner(tmp_path):
             assert apart(int(row["theta_counts"]), w.spindle.position(t)) <= 1
         assert float(row["temp_head_C"]) == 22.125
     assert w.broken == [] and w.led == 0
+    # A capture is never overwritten; this is checked before the port is opened.
+    again = subprocess.run([CLI, "record", "--port", "/dev/null", "--out", str(out), "--frames", "1", "--exposure-us", "200",
+                            "--z-um-per-count", "1", "--theta-counts-per-rev", "2400"], capture_output=True, text=True)
+    assert again.returncode != 0 and "already holds a capture" in again.stderr
+    assert (out / "frames.u16").read_bytes() == raw
 
 
 def test_record_reports_z_counts_lost_while_the_drive_is_off(tmp_path):

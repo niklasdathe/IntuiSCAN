@@ -175,17 +175,15 @@ pub mod aux_flags {
     pub const LED_NOT_SETTLED: u32 = 1 << 1;
     /// The spindle angle is not referenced to the index: θ is unusable, Z is good.
     pub const ENCODER_INDEX_MISSING: u32 = 1 << 2;
-    /// No θ/Z row arrived for this frame: `z_counts` and `theta_counts` are placeholders.
-    pub const AUX_MISSING: u32 = 1 << 3;
     /// The 5 V supply at the electronics box was low during this frame.
-    pub const SUPPLY_LOW: u32 = 1 << 4;
+    pub const SUPPLY_LOW: u32 = 1 << 3;
     /// Z counts were found to be lost or added: from at most one motor turn before this frame, Z
     /// is off against the frames before.
-    pub const Z_SLIP: u32 = 1 << 5;
+    pub const Z_SLIP: u32 = 1 << 4;
     /// No Z index within the last motor turn: nothing shows that the Z encoder works.
-    pub const Z_UNCONFIRMED: u32 = 1 << 6;
+    pub const Z_UNCONFIRMED: u32 = 1 << 5;
     /// Spindle counts were found to be lost or added: θ is off for up to a turn before this frame.
-    pub const THETA_SLIP: u32 = 1 << 7;
+    pub const THETA_SLIP: u32 = 1 << 6;
 }
 
 pub const AUX_HEADER: &str =
@@ -349,22 +347,17 @@ impl Capture {
         ))
     }
 
-    /// Z in mm (0 without a scale factor), or NaN when the frame's aux row was lost.
+    /// Z in mm (0 without a scale factor).
     pub fn z_mm(&self, i: usize) -> f64 {
-        if self.meta.z_um_per_count.is_some() && self.aux[i].flags & aux_flags::AUX_MISSING != 0 {
-            return f64::NAN;
-        }
         match self.meta.z_um_per_count {
             Some(k) => self.aux[i].z_counts as f64 * k * 1e-3,
             None => 0.0,
         }
     }
 
-    /// Spindle angle in rad, or NaN when no encoder scale is known, the index was missing
-    /// or the frame's aux row was lost.
+    /// Spindle angle in rad, or NaN when no encoder scale is known or the index was missing.
     pub fn theta_rad(&self, i: usize) -> f64 {
-        let bad = aux_flags::ENCODER_INDEX_MISSING | aux_flags::AUX_MISSING;
-        if self.aux[i].flags & bad != 0 {
+        if self.aux[i].flags & aux_flags::ENCODER_INDEX_MISSING != 0 {
             return f64::NAN;
         }
         match self.meta.theta_counts_per_rev {
@@ -382,16 +375,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn frames_without_position_do_not_get_one() {
-        // Reference: docs/formats/raw-v1.md, aux.csv `flags` bits 2 and 3. A lost row must
-        // not put its frame at Z = 0, θ = 0.
+    fn frames_before_the_index_have_z_but_no_angle() {
+        // Reference: docs/formats/raw-v1.md, aux.csv `flags` bit 2.
         let mut meta = Meta::tcd1304(Source::Sensor);
         meta.z_um_per_count = Some(1.0);
         meta.theta_counts_per_rev = Some(4.0);
-        let frames = vec![0u8; 3 * TCD1304_ELEMENTS * 2];
-        let aux = format!(
-            "{AUX_HEADER}\n0,0,-5000,1,1,1,20,20,0\n1,1,-5000,1,1,1,20,20,4\n2,2,0,0,1,1,20,20,8\n"
-        );
+        let frames = vec![0u8; 2 * TCD1304_ELEMENTS * 2];
+        let aux = format!("{AUX_HEADER}\n0,0,-5000,1,1,1,20,20,0\n1,1,-5000,1,1,1,20,20,4\n");
         let (c, w) = Capture::from_parts(&meta.to_json(), &frames, &aux).unwrap();
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(
@@ -399,7 +389,6 @@ mod tests {
             (-5.0, core::f64::consts::FRAC_PI_2)
         );
         assert!(c.z_mm(1) == -5.0 && c.theta_rad(1).is_nan());
-        assert!(c.z_mm(2).is_nan() && c.theta_rad(2).is_nan());
     }
 
     #[test]
@@ -437,7 +426,7 @@ mod tests {
 
     #[test]
     fn a_saved_capture_says_that_counts_were_lost() {
-        // Reference: docs/formats/raw-v1.md, aux.csv `flags` bits 5 to 7.
+        // Reference: docs/formats/raw-v1.md, aux.csv `flags` bits 4 to 6.
         let meta = Meta::tcd1304(Source::Sensor).to_json();
         let frames = vec![0u8; 4 * TCD1304_ELEMENTS * 2];
         let read = |flags: [u32; 4]| {
@@ -446,13 +435,13 @@ mod tests {
                 .collect();
             Capture::from_parts(&meta, &frames, &format!("{AUX_HEADER}\n{rows}")).unwrap()
         };
-        let (c, w) = read([64, 64, 32, 32 + 128]);
+        let (c, w) = read([32, 32, 16, 16 + 64]);
         assert_eq!(w.len(), 3, "{w:?}");
         assert_eq!(Some(&w[0]), c.z_invalid().as_ref());
         assert!(w[0].contains("2x, first seen at frame 12"), "{w:?}");
         assert!(w[1].starts_with("2 frames without a Z index"), "{w:?}");
         assert!(w[2].starts_with("1 times spindle"), "{w:?}");
-        let (c, w) = read([0, 1, 2, 16]);
+        let (c, w) = read([0, 1, 2, 8]);
         assert!(c.z_invalid().is_none() && w.is_empty());
     }
 
