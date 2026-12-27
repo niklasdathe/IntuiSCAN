@@ -116,11 +116,12 @@ a chamfer that makes up most of the step; a small chamfer or corner radius does 
 The chamfer at an end of the part belongs to that end and is not listed (issue #223): a step within
 1.5 slices of the end that rises inwards no steeper than 2 mm of radius per mm of Z. A real step under about
 0.1 mm so close to the end can look the same through the slice and is then left out too.
-The radius given for an end is the one beyond its chamfer (issue #225), averaged over one slice height
-or one bin, so it does not depend on `dz`. This holds for chamfers up to 2 mm long along Z, steeper than about 10° and no
-steeper than 63° (limits **assumed**). A longer cone has the radius right at the end, from a straight line
-through the edges of the first two slices. Any other end has the mean radius of its outermost bin; on a taper
-flatter than 10° that is up to about 0.18 of the bin width too large or too small.
+The radius given for an end comes from the single frames, so it does not depend on `dz` (issues #225, #227).
+It is the radius right behind the chamfer, for chamfers up to 2 mm long along Z, steeper than about 10° and no
+steeper than 63° (limits **assumed**). An end without one, also a taper or a longer cone, has the radius right at the end.
+Both come from a straight line through the edges of two slices, with the run-out taken out when the angles go
+around. Where the surface there is not straight (a groove, a pilot or a rounding close by), it is the median of the
+edges in half a slice, with their run-out.
 
 The uncertainty has these parts. Each bound is the half-width of a rectangular distribution
 (GUM, JCGM 100:2008, 4.3.7):

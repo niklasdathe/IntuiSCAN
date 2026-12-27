@@ -490,14 +490,21 @@ pub fn build_with(
     } else {
         let mut by_z: Vec<&FrameSample> = frames.iter().collect();
         by_z.sort_by(|a, b| a.z.total_cmp(&b.z));
-        let pts: Vec<(f64, f64)> = by_z.iter().map(|f| (f.z, f.x_top)).collect();
-        let contrast: Vec<f64> = by_z.iter().map(|f| f.contrast).collect();
+        let pts: Vec<faces::Edge> = (by_z.iter())
+            .map(|f| faces::Edge {
+                z: f.z,
+                x: f.x_top,
+                r: f.x_bot.map_or(f.x_top, |b| 0.5 * (f.x_top - b)),
+                theta: f.theta,
+                contrast: f.contrast,
+            })
+            .collect();
         faces::find(
             &pts,
-            &contrast,
             &samples,
             opts.dz_mm,
             thr,
+            opts.max_gap_rad,
             info.z_range_mm,
             &axial,
         )
