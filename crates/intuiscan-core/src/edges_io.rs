@@ -1,19 +1,18 @@
 //! edges-v1 CSV (`docs/formats/edges-v1.md`).
 //!
-//! The first ten columns are the v1 columns in the documented order; three optional
-//! diagnostic columns follow (`sigma_px, width_px, contrast`). Readers find columns by
-//! header name, so older files without the extra columns are read as well.
-//! Non-finite numbers are written as `nan`.
+//! The header is always [`EDGES_HEADER`]. Non-finite numbers are written as `nan`.
 //!
 //! Lines before the header that start with `#` are `# key=value` comments ([`EdgesInfo`]):
-//! where the frames came from and the Z of the X datum. Readers that do not know them
-//! must skip them.
+//! where the frames came from and the Z of the X datum.
+
+use crate::edge::Method;
+use crate::raw::Source;
 
 /// Capture-wide facts carried with the edges (`# key=value` lines).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EdgesInfo {
-    /// raw-v1 `source` of the frames: `sim` or `sensor`; `None` when unknown.
-    pub source: Option<String>,
+    /// raw-v1 `source` of the frames.
+    pub source: Source,
     /// Z (mm) at which the X datum was measured on a re-zero (`replay --rezero`).
     pub datum_z_mm: Option<f64>,
     /// Change of the centerline between the reference readings before and after the scan
@@ -29,12 +28,19 @@ pub struct EdgesInfo {
 }
 
 impl EdgesInfo {
-    fn encode(&self) -> String {
-        let mut s = String::new();
-        if let Some(v) = &self.source {
-            // One line per key: line breaks in a hand-written meta.json must not add rows.
-            s.push_str(&format!("# source={}\n", v.replace(['\r', '\n'], " ")));
+    pub fn new(source: Source) -> Self {
+        EdgesInfo {
+            source,
+            datum_z_mm: None,
+            datum_drift_um: None,
+            datum_invalid: None,
+            z_range_mm: None,
+            z_invalid: None,
         }
+    }
+
+    fn encode(&self) -> String {
+        let mut s = format!("# source={}\n", self.source.as_str());
         if let Some(z) = self.datum_z_mm {
             s.push_str(&format!("# datum_z_mm={z:.6}\n"));
         }
@@ -56,41 +62,34 @@ impl EdgesInfo {
     }
 }
 
-/// Read the `# key=value` lines; unknown keys are ignored.
+/// Read the `# key=value` lines.
 pub fn parse_info(text: &str) -> Result<EdgesInfo, String> {
-    let mut info = EdgesInfo::default();
+    let mut source = None;
+    let mut info = EdgesInfo::new(Source::Sim);
     for l in text.lines().filter_map(|l| l.strip_prefix('#')) {
-        let Some((k, v)) = l.split_once('=') else {
-            continue;
+        let bad = || format!("edges csv: bad line #{l}");
+        let num = |s: &str| {
+            s.parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(bad)
         };
+        let (k, v) = l.split_once('=').ok_or_else(bad)?;
         let v = v.trim();
         match k.trim() {
-            "source" if !v.is_empty() => info.source = Some(v.into()),
-            "datum_z_mm" => {
-                let z: f64 = v
-                    .parse()
-                    .map_err(|_| format!("edges csv: bad datum_z_mm {v:?}"))?;
-                info.datum_z_mm = z.is_finite().then_some(z);
-            }
-            "datum_drift_um" => {
-                let d: f64 = v
-                    .parse()
-                    .map_err(|_| format!("edges csv: bad datum_drift_um {v:?}"))?;
-                info.datum_drift_um = d.is_finite().then_some(d);
-            }
+            "source" => source = Some(Source::parse(v).map_err(|e| format!("edges csv: {e}"))?),
+            "datum_z_mm" => info.datum_z_mm = Some(num(v)?),
+            "datum_drift_um" => info.datum_drift_um = Some(num(v)?),
             "z_range_mm" => {
-                let bad = || format!("edges csv: bad z_range_mm {v:?}");
-                let mut it = v.split_whitespace().map(str::parse::<f64>);
-                let (Some(Ok(a)), Some(Ok(b)), None) = (it.next(), it.next(), it.next()) else {
-                    return Err(bad());
-                };
-                info.z_range_mm = (a.is_finite() && b.is_finite()).then_some((a, b));
+                let (a, b) = v.split_once(' ').ok_or_else(bad)?;
+                info.z_range_mm = Some((num(a)?, num(b)?));
             }
-            "datum_invalid" if !v.is_empty() => info.datum_invalid = Some(v.into()),
-            "z_invalid" if !v.is_empty() => info.z_invalid = Some(v.into()),
-            _ => {}
+            "datum_invalid" => info.datum_invalid = Some(v.into()),
+            "z_invalid" => info.z_invalid = Some(v.into()),
+            _ => return Err(bad()),
         }
     }
+    info.source = source.ok_or("edges csv: no `# source=` line")?;
     Ok(info)
 }
 
@@ -104,7 +103,7 @@ pub struct EdgeRow {
     pub x_mm: f64,
     pub sigma_um: f64,
     pub polarity: i8,
-    pub method: String,
+    pub method: Method,
     pub flags: u32,
     pub sigma_px: f64,
     pub width_px: f64,
@@ -133,7 +132,7 @@ pub fn row_csv(r: &EdgeRow) -> String {
         num(r.x_mm, 6),
         num(r.sigma_um, 4),
         r.polarity,
-        r.method,
+        r.method.as_str(),
         r.flags,
         num(r.sigma_px, 5),
         num(r.width_px, 4),
@@ -141,12 +140,8 @@ pub fn row_csv(r: &EdgeRow) -> String {
     )
 }
 
-pub fn encode(rows: &[EdgeRow]) -> String {
-    encode_with(rows, &EdgesInfo::default())
-}
-
-/// As [`encode`], with the `# key=value` lines of `info` first.
-pub fn encode_with(rows: &[EdgeRow], info: &EdgesInfo) -> String {
+/// The `# key=value` lines of `info`, the header and the rows.
+pub fn encode(rows: &[EdgeRow], info: &EdgesInfo) -> String {
     let mut s = info.encode();
     s.push_str(EDGES_HEADER);
     s.push('\n');
@@ -160,65 +155,49 @@ pub fn encode_with(rows: &[EdgeRow], info: &EdgesInfo) -> String {
 pub fn parse(text: &str) -> Result<Vec<EdgeRow>, String> {
     let mut lines = text
         .lines()
-        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'));
-    let header = lines.next().ok_or("edges csv: empty")?;
-    let cols: Vec<&str> = header.split(',').map(|s| s.trim()).collect();
-    let idx = |n: &str| cols.iter().position(|c| *c == n);
-    let need = |n: &str| idx(n).ok_or(format!("edges csv: missing column {n}"));
-    let (i_f, i_z, i_th, i_x) = (
-        need("frame")?,
-        need("z_mm")?,
-        need("theta_rad")?,
-        need("x_mm")?,
-    );
-    let opt = [
-        "t_us", "u_px", "sigma_um", "polarity", "method", "flags", "sigma_px", "width_px",
-        "contrast",
-    ]
-    .map(idx);
-    let mut out = Vec::new();
-    for (ln, line) in lines.enumerate() {
-        let f: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
-        let getf = |i: Option<usize>| -> Result<f64, String> {
-            match i.and_then(|i| f.get(i)) {
-                None => Ok(f64::NAN),
-                Some(s) if s.is_empty() || s.eq_ignore_ascii_case("nan") => Ok(f64::NAN),
-                Some(s) => s
-                    .parse()
-                    .map_err(|_| format!("edges csv line {}: bad number {s:?}", ln + 2)),
-            }
-        };
-        out.push(EdgeRow {
-            frame: getf(Some(i_f))? as u64,
-            t_us: getf(opt[0])?,
-            z_mm: getf(Some(i_z))?,
-            theta_rad: getf(Some(i_th))?,
-            u_px: getf(opt[1])?,
-            x_mm: getf(Some(i_x))?,
-            sigma_um: getf(opt[2])?,
-            polarity: getf(opt[3]).map(|v| if v.is_finite() { v as i8 } else { 0 })?,
-            method: opt[4]
-                .and_then(|i| f.get(i))
-                .map(|s| s.to_string())
-                .unwrap_or_default(),
-            flags: getf(opt[5]).map(|v| if v.is_finite() { v as u32 } else { 0 })?,
-            sigma_px: getf(opt[6])?,
-            width_px: getf(opt[7])?,
-            contrast: getf(opt[8])?,
-        });
+        .enumerate()
+        .filter(|(_, l)| !l.starts_with('#'));
+    let header = lines.next().map_or("", |(_, l)| l);
+    if header != EDGES_HEADER {
+        return Err(format!(
+            "edges csv: header {header:?}, expected {EDGES_HEADER:?}"
+        ));
     }
-    Ok(out)
+    lines
+        .map(|(ln, line)| {
+            let bad = |what: &str| format!("edges csv line {}: {what}: {line:?}", ln + 1);
+            let f: Vec<&str> = line.split(',').collect();
+            let &[frame, t_us, z, theta, u, x, sigma_um, polarity, method, flags, sigma_px, width, contrast] =
+                f.as_slice()
+            else {
+                return Err(bad("not 13 columns"));
+            };
+            let num = |s: &str, name: &str| s.parse::<f64>().map_err(|_| bad(name));
+            Ok(EdgeRow {
+                frame: frame.parse().map_err(|_| bad("frame"))?,
+                t_us: num(t_us, "t_us")?,
+                z_mm: num(z, "z_mm")?,
+                theta_rad: num(theta, "theta_rad")?,
+                u_px: num(u, "u_px")?,
+                x_mm: num(x, "x_mm")?,
+                sigma_um: num(sigma_um, "sigma_um")?,
+                polarity: polarity.parse().map_err(|_| bad("polarity"))?,
+                method: Method::parse(method).ok_or_else(|| bad("method"))?,
+                flags: flags.parse().map_err(|_| bad("flags"))?,
+                sigma_px: num(sigma_px, "sigma_px")?,
+                width_px: num(width, "width_px")?,
+                contrast: num(contrast, "contrast")?,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn round_trip_and_v1_minimal_header() {
-        // Reference: docs/formats/edges-v1.md column list
-        // `frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags`.
-        let r = EdgeRow {
+    fn example() -> EdgeRow {
+        EdgeRow {
             frame: 3,
             t_us: 24000.0,
             z_mm: -12.3,
@@ -227,38 +206,63 @@ mod tests {
             x_mm: 9.998512,
             sigma_um: 0.4321,
             polarity: -1,
-            method: "fit".into(),
+            method: Method::Fit,
             flags: 8,
             sigma_px: 0.027,
             width_px: 2.1,
             contrast: -0.95,
-        };
-        let back = parse(&encode(std::slice::from_ref(&r))).unwrap();
-        assert_eq!(back, vec![r.clone()]);
-        // The `#` lines of the same document (issues #83, #84) do not disturb the rows.
+        }
+    }
+
+    #[test]
+    fn round_trip() {
+        // Reference: docs/formats/edges-v1.md, column list and `#` lines.
+        let doc = include_str!("../../../docs/formats/edges-v1.md");
+        assert!(doc.contains(&format!("```\n{EDGES_HEADER}\n```")));
+        let r = example();
         let info = EdgesInfo {
-            source: Some("sim".into()),
             datum_z_mm: Some(-10.0),
-            ..Default::default()
-        };
-        let text = encode_with(std::slice::from_ref(&r), &info);
-        assert!(text.starts_with("# source=sim\n# datum_z_mm=-10.000000\nframe,"));
-        let bad = EdgesInfo {
             datum_drift_um: Some(-1.25),
             datum_invalid: Some("dirt = 3 um".into()),
+            z_range_mm: Some((-60.0, 2.0)),
             z_invalid: Some("counts lost".into()),
-            ..info.clone()
+            ..EdgesInfo::new(Source::Sensor)
         };
-        let back = parse_info(&encode_with(std::slice::from_ref(&r), &bad)).unwrap();
-        assert_eq!(back, bad);
+        let text = encode(std::slice::from_ref(&r), &info);
+        assert!(text.starts_with("# source=sensor\n# datum_z_mm=-10.000000\n"));
         assert_eq!(parse(&text).unwrap(), vec![r]);
         assert_eq!(parse_info(&text).unwrap(), info);
-        let v1 = "frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags\n0,0,0,nan,10.5,1.25,0.3,1,thr,0\n";
-        let rows = parse(v1).unwrap();
-        assert_eq!(parse_info(v1).unwrap(), EdgesInfo::default());
-        assert_eq!(rows[0].x_mm, 1.25);
-        assert!(rows[0].theta_rad.is_nan());
-        assert_eq!(rows[0].method, "thr");
-        assert!(rows[0].sigma_px.is_nan());
+        let a = doc.find("```\n# source=").unwrap() + 4;
+        let b = a + doc[a..].find("```").unwrap();
+        let info = parse_info(&doc[a..b]).unwrap();
+        assert_eq!((info.source, info.datum_z_mm), (Source::Sim, Some(-10.0)));
+        assert!(info.z_range_mm.is_some() && info.z_invalid.is_some());
+    }
+
+    #[test]
+    fn damaged_files_are_refused() {
+        // Reference: docs/formats/edges-v1.md: every column and `source` are always there.
+        // A missing `flags` read as 0 would turn a bad edge into a good one.
+        let good = encode(&[example()], &EdgesInfo::new(Source::Sim));
+        for (from, to) in [
+            (",flags", ""),
+            (",8,", ",nan,"),
+            (",8,", ",,"),
+            (",-0.9500", ""),
+            ("-12.300000", ""),
+            (",fit,", ",erf,"),
+        ] {
+            let bad = good.replacen(from, to, 1);
+            assert_ne!(bad, good);
+            assert!(parse(&bad).is_err(), "{from:?} -> {to:?}");
+        }
+        for bad in [
+            "# source=\n",
+            "",
+            "# source=sim\n# datum_z=1\n",
+            "# source=sim\n# datum_z_mm=x\n",
+        ] {
+            assert!(parse_info(bad).is_err(), "{bad:?}");
+        }
     }
 }

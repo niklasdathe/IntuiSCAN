@@ -146,7 +146,7 @@ def main(argv=None):
     ap.add_argument("--quick", action="store_true")
     a = ap.parse_args(argv)
     p = P.load()
-    res = {"backend": PL._backend()}
+    res = {}
     kinematic(p, res)
     rod_mapping(p, res, a.quick)
     (OUT / f"datum{TAG}.json").write_text(json.dumps(res, indent=1, default=float))

@@ -28,10 +28,16 @@ capture/
   "dark_ref_pixels": [16, 28],     // half-open range of light-shielded pixels (optical black)
   "frame_rate_hz": 125.0,
   "params_version": "0.1.0",       // params/tls1.yaml version used
-  "source": "sim" | "sensor",
+  "source": "sim",                 // "sim" or "sensor"
+  "kind": "measure",               // "measure", "dark" or "flat"
   "notes": "free text"
 }
 ```
+
+All of these keys are required. A capture can also have `z_um_per_count` and `theta_counts_per_rev`
+(without them no Z and no θ), `dark_capture` and `flat_capture` (paths of these captures) and
+`artifact_id` (the pin in a calibration capture). Any other key is refused, so that a mistyped one
+is noticed.
 
 ## aux.csv
 
@@ -40,9 +46,11 @@ frame,t_us,z_counts,theta_counts,exposure_us,led_mA,temp_head_C,temp_lens_C,flag
 0,0,0,0,200,350.0,22.10,22.05,0
 ```
 
+- The header is exactly this line, with one row per frame and a number in every column (`nan` only for a
+  temperature that was not read). Anything else is refused.
 - `t_us`: time of the exposure midpoint (µs since capture start).
 - `z_counts`: Z scale count latched at the exposure midpoint; scale factor
-  `z_um_per_count` in meta.json (add the field when Z is present).
+  `z_um_per_count` in meta.json.
 - `theta_counts`: spindle encoder count latched at the exposure midpoint, modulo
   `theta_counts_per_rev` (meta.json).
 - `flags`: bit 0 = saturated pixel present, bit 1 = LED not settled, bit 2 = encoder
@@ -57,4 +65,4 @@ frame,t_us,z_counts,theta_counts,exposure_us,led_mA,temp_head_C,temp_lens_C,flag
 ## Dark and flat frames
 
 Dark (LED off) and flat (LED on, no object) captures use the same format with
-`"kind": "dark"` / `"kind": "flat"` in meta.json (default `"kind": "measure"`).
+`"kind": "dark"` / `"kind": "flat"` in meta.json.

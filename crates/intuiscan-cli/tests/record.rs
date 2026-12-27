@@ -7,7 +7,7 @@
 
 use intuiscan_acq::capture_io::read_capture;
 use intuiscan_acq::pico::encode_line;
-use intuiscan_core::raw::{aux_flags, AuxRow};
+use intuiscan_core::raw::{aux_flags, AuxRow, Source};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::os::fd::FromRawFd;
@@ -105,7 +105,7 @@ fn records_two_streams_and_marks_the_lost_row() {
     assert_eq!(&cmd[..6], &[0x45, 0x52, 0xD0, 0x07, 0, 0]);
     let (cap, warn) = read_capture(&out).unwrap();
     assert!(warn.is_empty(), "{warn:?}");
-    assert_eq!(cap.meta.source, "sensor");
+    assert_eq!(cap.meta.source, Source::Sensor);
     assert_eq!(cap.frames.len(), N as usize);
     for f in 0..N as usize {
         let ok = (0..3694u16).all(|i| cap.frames[f][i as usize] == i.wrapping_mul(17) ^ f as u16);

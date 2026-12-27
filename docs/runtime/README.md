@@ -83,7 +83,7 @@ intuiscan reference band|check <dir> --flange DIR --ref ref.json --calib calib.j
 intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                  [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
                  [--thermal DIR,DIR[,...]] [--sweep DIR[,DIR...]]
-intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method ...]
+intuiscan profile <edges.csv> --out profile.json [--calib calib.json]
                  [--dz MM] [--min-n N] [--shoulder-um UM]
                  [--guideway UM/MM [--datum-z MM]] [--surface-ra UM]
                  [--z-scale UM/MM] [--part-temp K]
@@ -119,7 +119,7 @@ intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json -
 * Light (issue #152): each frame is referred to its own open beam before the edge search, so
   a fading LED or a dirty window costs noise, not edges, down to 10 % of the flat. `replay`
   warns about frames without an open beam, and when the light is more than 15 % off the
-  calibration's (`signal_counts` in calib-v1; the flat's for older files). Both limits are assumed.
+  calibration's (`signal_counts` in calib-v1). Both limits are assumed.
 * Chuck band (issue #143): `replay --ref --band` takes the axis from the reference band on
   the chuck rim, read for one turn before (and with `--band-after` also after) the scan:
   `X_c(theta) = X_band(theta) - R_band(theta)`. `reference` records the tables, checks how
@@ -159,17 +159,16 @@ intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json -
   diameter without empty-beam frames leaves those pixels unchecked.
 * Without a flat, t is normalised by the frame's smooth bright envelope (running median
   of the bright pixels), which follows vignetting and the LED profile.
-* `calibrate` assigns an artifact to each capture through `artifacts.json`
-  (`captures`: dir name -> artifact id) or `meta.json` `artifact_id`. It runs `fit` and
+* `calibrate` finds the artifact of each capture through its `artifact_id` in `meta.json`
+  (`record --artifact`). It runs `fit` and
   `thr`, builds the ESF template from the pooled fits (if the samples cover enough
   subpixel phases) and then also calibrates `tpl`.
 * `artifacts.json`: `{"format":"intuiscan-artifacts-v1","artifacts":[{"id","kind":"pin",
-  "diameter_mm","u_diameter_um","center_x_mm","certificate"}], "captures":{...}}`.
+  "diameter_mm","u_diameter_um","center_x_mm","certificate"}]}`.
 * Exit status is non-zero on any error; warnings go to stderr.
 
-Formats: `docs/formats/{scan-stream-v1,raw-v1,edges-v1,calib-v1,reference-v1,artifacts-v1,aux-stream-v1}.md`. edges-v1 has three extra diagnostic
-columns after the documented ten (`sigma_px,width_px,contrast`); readers find columns by
-name. Flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
+Formats: `docs/formats/{scan-stream-v1,raw-v1,edges-v1,calib-v1,reference-v1,artifacts-v1,aux-stream-v1}.md`. Files that lack a key or a
+column are refused, and so are options that the program does not know. Edge flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
 4 too many edges, 5 outside calibrated range, 6 contamination.
 
 ## profile-v1.json for IntuiCAM

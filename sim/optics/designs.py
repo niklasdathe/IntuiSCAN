@@ -265,60 +265,45 @@ def ffl_of(surfs, lam):
 def _cfg_from_params(params, option):
     cfg = copy.deepcopy(DESIGN)
     if params:
-        r = lambda k, d=None: pv(params, "receiver", k, d)
-        cfg["lam_um"] = pv(params, "source", "wavelength_nm", 525) * 1e-3
-        cfg["X_axis"] = float(r("optical_axis_X_mm", 25.0))
-        cfg["L1"]["f"] = float(r("L1_focal_mm", 150.0))
-        cfg["L1"]["CA"] = float(r("L1_clear_aperture_mm", 72.0))
-        cfg["L1"]["y"] = float(r("L1_y_mm", 70.0))
-        cfg["L2"]["f"] = float(r("L2_focal_mm", 75.0))
-        cfg["L2"]["CA"] = float(r("L2_clear_aperture_mm", 38.0))
-        cfg["NA"] = float(r("NA_object", 0.003))
-        cfg["stop_x"] = float(r("stop_x_mm", 2 * cfg["NA"] * cfg["L1"]["f"]))
-        cfg["stop_z"] = float(r("stop_z_mm", cfg["stop_x"]))
-        if r("L2_shift_mm") is not None:
-            cfg["L2"]["shift"] = float(r("L2_shift_mm"))
-        for key in ("L1_kind", "L1_tc_mm", "L2_tc_mm", "stop_shift_mm", "L1_orient", "L2_orient"):
-            v = r(key)
-            if v is not None:
-                if key == "L1_kind":
-                    cfg["L1"]["kind"] = v
-                elif key == "L1_tc_mm":
-                    cfg["L1"]["tc"] = float(v)
-                elif key == "L2_tc_mm":
-                    cfg["L2"]["tc"] = float(v)
-                elif key == "stop_shift_mm":
-                    cfg["stop"]["shift"] = float(v)
-                elif key == "L1_orient":
-                    cfg["L1"]["orient"] = v
-                elif key == "L2_orient":
-                    cfg["L2"]["orient"] = v
-        # TLS-2 keys (params/tls2.yaml): pair layout, unequal L1 pair, sensor focus
+        r = lambda k: pv(params, "receiver", k)
+        cfg["lam_um"] = pv(params, "source", "wavelength_nm") * 1e-3
+        cfg["X_axis"] = float(r("optical_axis_X_mm"))
+        cfg["L1"]["f"] = float(r("L1_focal_mm"))
+        cfg["L1"]["CA"] = float(r("L1_clear_aperture_mm"))
+        cfg["L1"]["y"] = float(r("L1_y_mm"))
+        cfg["L2"]["f"] = float(r("L2_focal_mm"))
+        cfg["L2"]["CA"] = float(r("L2_clear_aperture_mm"))
+        cfg["NA"] = float(r("NA_object"))
+        cfg["stop_x"] = float(r("stop_x_mm"))
+        cfg["stop_z"] = float(r("stop_z_mm"))
+        cfg["L2"]["shift"] = float(r("L2_shift_mm"))
+        cfg["L1"]["tc"] = float(r("L1_tc_mm"))
+        cfg["L2"]["tc"] = float(r("L2_tc_mm"))
+        cfg["stop"]["shift"] = float(r("stop_shift_mm"))
+        cfg["L1"]["orient"] = r("L1_orient")
+        cfg["L2"]["kind"] = r("L2_kind")
+        # Keys that only some layouts have: pairs, rows of singlets, a shifted sensor
         for key, el, field, conv in (
-                ("L2_kind", "L2", "kind", str), ("L1_pair_gap_mm", "L1", "pair_gap", float),
+                ("L1_kind", "L1", "kind", str), ("L2_orient", "L2", "orient", str), ("sensor_shift_mm", "sensor", "shift", float),
+                ("L1_pair_gap_mm", "L1", "pair_gap", float),
                 ("L2_pair_gap_mm", "L2", "pair_gap", float), ("L1_f_ratio_b", "L1", "f_ratio_b", float),
                 ("L2_f_ratio_b", "L2", "f_ratio_b", float), ("L1_tc_b_mm", "L1", "tc_b", float),
                 ("L2_tc_b_mm", "L2", "tc_b", float), ("L1_D_mm", "L1", "D", float),
                 ("L2_D_mm", "L2", "D", float)):
-            v = r(key)
-            if v is not None:
-                cfg[el][field] = conv(v)
+            if key in params["receiver"]:
+                cfg[el][field] = conv(r(key))
         # rows of commodity singlets (kind "train"): [[shape, focal, centre thickness], ...] from the
         # object side, shapes as in lens_surfaces; all air gaps of the row equal L?_pair_gap_mm
         for el in ("L1", "L2"):
-            rows = r(el + "_elements")
-            if rows:
+            if el + "_elements" in params["receiver"]:
+                rows = r(el + "_elements")
                 cfg[el].update(kind="train", elements=[(str(a), float(f), float(t)) for a, f, t in rows],
                                gaps=[cfg[el]["pair_gap"]] * (len(rows) - 1))
-        if r("sensor_shift_mm") is not None:
-            cfg["sensor"]["shift"] = float(r("sensor_shift_mm"))
-        mat1 = r("L1_material")
-        if mat1:
-            cfg["L1"]["material"] = "PMMA" if "PMMA" in str(mat1).upper().split("(")[0] else \
-                ("EPOXY" if "EPOX" in str(mat1).upper().split("(")[0] else "K9")
-        cfg["pitch"] = pv(params, "sensor", "pitch_um", 8.0) * 1e-3
-        cfg["npx"] = int(pv(params, "sensor", "pixels_active", 3648))
-        arch = str(r("architecture", "bi-telecentric"))
+        mat1 = r("L1_material").upper().split("(")[0]
+        cfg["L1"]["material"] = "PMMA" if "PMMA" in mat1 else "EPOXY" if "EPOX" in mat1 else "K9"
+        cfg["pitch"] = pv(params, "sensor", "pitch_um") * 1e-3
+        cfg["npx"] = int(pv(params, "sensor", "pixels_active"))
+        arch = str(r("architecture"))
     else:
         cfg.update(NA=0.003, stop_x=0.9, stop_z=0.9, pitch=0.008, npx=3648)
         arch = "bi-telecentric"

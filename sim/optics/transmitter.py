@@ -47,14 +47,14 @@ def tx_cfg(params=None, kind="lens"):
     c = copy.deepcopy(TX_DESIGN)
     c["type"] = kind
     if params:
-        c["lam_um"] = pv(params, "source", "wavelength_nm", 525) * 1e-3
-        c["X_axis"] = float(pv(params, "receiver", "optical_axis_X_mm", 25.0))
-        c["collimator"]["f"] = float(pv(params, "collimator", "focal_mm", 150.0))
-        c["collimator"]["CA"] = float(pv(params, "collimator", "clear_aperture_mm", 72.0))
-        c["collimator"]["tc"] = float(pv(params, "collimator", "center_thickness_mm", 12.7))
-        c["collimator"]["y"] = -float(pv(params, "collimator", "y_mm", -70.0))
-        c["source"]["ax"] = float(pv(params, "source", "aperture_x_mm", 3.2))
-        c["source"]["az"] = float(pv(params, "source", "aperture_z_mm", 2.7))
+        c["lam_um"] = pv(params, "source", "wavelength_nm") * 1e-3
+        c["X_axis"] = float(pv(params, "receiver", "optical_axis_X_mm"))
+        c["collimator"]["f"] = float(pv(params, "collimator", "focal_mm"))
+        c["collimator"]["CA"] = float(pv(params, "collimator", "clear_aperture_mm"))
+        c["collimator"]["tc"] = float(pv(params, "collimator", "center_thickness_mm"))
+        c["collimator"]["y"] = -float(pv(params, "collimator", "y_mm"))
+        c["source"]["ax"] = float(pv(params, "source", "aperture_x_mm"))
+        c["source"]["az"] = float(pv(params, "source", "aperture_z_mm"))
     return c
 
 

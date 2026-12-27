@@ -7,8 +7,7 @@ sim/e2e/out) in dependency order.
 Results of the adopted design are named *_tls2; run with the TLS-1 parameter file to get the
 TLS-1 record (figstyle.TAG).
 
-Needs the Rust CLI (`cargo build --release` at the repo root) or builds the fallback
-bridge sim/e2e/rust_bridge; scratch captures go to /tmp/e2e.
+Needs the Rust CLI (`cargo build --release` at the repo root); scratch captures go to /tmp/e2e.
 """
 from __future__ import annotations
 
@@ -29,8 +28,6 @@ def main(argv=None):
     ap.add_argument("--only", nargs="*", default=None)
     a = ap.parse_args(argv)
     flag = [] if a.full else ["--quick"]
-    from . import pipeline as PL
-    print(f"[run_all] estimator backend: {PL._backend()}")
     for s in STEPS:
         if a.only and s not in a.only:
             continue

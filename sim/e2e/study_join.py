@@ -10,7 +10,6 @@ import dataclasses
 import json
 import multiprocessing as mp
 import shutil
-import subprocess
 import time
 from pathlib import Path
 
@@ -77,13 +76,6 @@ def make(which):
     return part, c["face"], inner
 
 
-def cli(*args):
-    r = subprocess.run([str(PL.CLI), *map(str, args)], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(r.stderr)
-    return r.stdout
-
-
 _SCENE: tuple = ()     # what the forked processes inherit; the traced optics cannot be sent
 
 
@@ -143,7 +135,7 @@ def one(b, straight_um, calp, rng, t0):
         shutil.rmtree(path)
         out.append(ROOT / f"{which}.json")
         print(f"  {which} scan ({time.time() - t0:.0f} s)", flush=True)
-    text = cli("join", *out, "--out", ROOT / "joined.json")
+    text = PL.run("join", *out, "--out", ROOT / "joined.json")
     print(text)
     p = json.loads((ROOT / "joined.json").read_text())
     g = {k: np.array([s[k] for s in p["samples"]]) for k in ("z", "r_mean", "flags")}

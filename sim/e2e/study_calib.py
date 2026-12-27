@@ -68,7 +68,7 @@ def main(argv=None):
     K.write_cal_set(b, m, root / "cal", rng)
     cal = K.calibrate(root / "cal")
     calp = root / "cal" / "calib.json"
-    out = {"backend": PL._backend(), "build_seed": a.seed, "optics_model": b.rx.model,
+    out = {"build_seed": a.seed, "optics_model": b.rx.model,
            "exposure_us": b.exposure_us, "cg_uV_per_e": b.sensor.cg_uV_per_e,
            "calibration": {k: dict(degree=v["degree"], x_c_mm=v["x_c_mm"], side_bias_um=v["side_bias_mm"] * 1e3,
                                    n_obs=len(v["observations"]),

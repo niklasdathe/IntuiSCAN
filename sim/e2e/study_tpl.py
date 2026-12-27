@@ -53,7 +53,7 @@ def write_build(p, seed, tag="tls1"):
 
 
 def score(root, cli, tag):
-    PL.CLI, PL.BACKEND = Path(cli), "cli"
+    PL.CLI = Path(cli)
     cal = root / f"calib_{tag}.json"
     cj = PL.calibrate(root / "cal" / "artifacts.json", [root / "cal" / f"pin{D:g}" for D in K.CAL_D], cal)
     out = {"degree": {m: cj["maps"][m]["degree"] for m in cj["maps"]}, "template": cj.get("template")}

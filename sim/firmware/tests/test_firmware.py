@@ -12,18 +12,11 @@ import threading
 
 import pytest
 
-pytest.importorskip("unicorn")
-pytest.importorskip("elftools")
+from sim.firmware import bench as B
+from sim.firmware.mcu import MS, Axis, Machine, Reset
+from sim.firmware.usb_host import UsbHost
+from sim.firmware.world import DARK, World
 
-from sim.firmware import bench as B                                 # noqa: E402
-from sim.firmware.mcu import MS, Axis, Machine, Reset                   # noqa: E402
-from sim.firmware.usb_host import UsbHost                           # noqa: E402
-from sim.firmware.world import DARK, World                          # noqa: E402
-
-if not os.path.exists(B.ELF):
-    if os.environ.get("CI"):
-        raise FileNotFoundError(B.ELF)
-    pytest.skip("firmware not built", allow_module_level=True)
 CLI = os.path.join(B.ROOT, "target", "release", "intuiscan")
 
 
@@ -252,9 +245,6 @@ def test_bootloader_command():
     third.run(50, until=lambda: third.usb.configured)
 
 
-needs_cli = pytest.mark.skipif(not os.path.exists(CLI) and not os.environ.get("CI"), reason="intuiscan not built")
-
-
 def with_port(b, *args):
     """Run the command-line program on the simulated scanner; returns its result."""
     master, slave = os.openpty()
@@ -276,7 +266,6 @@ def with_port(b, *args):
     return out[0]
 
 
-@needs_cli
 def test_record_from_the_simulated_scanner(tmp_path):
     # Reference: docs/formats/raw-v1.md; positions and pixels as above. Both programs are the ones that ship.
     b = B.Bench(moving()).boot()
@@ -305,7 +294,6 @@ def test_record_from_the_simulated_scanner(tmp_path):
     assert w.broken == [] and w.led == 0
 
 
-@needs_cli
 def test_record_reports_z_counts_lost_while_the_drive_is_off(tmp_path):
     # Reference: closed form: Z runs at 250 counts per ms, one index per 5000 counts (docs/electronics/lathe-board.md), and
     # the drive is off for 3 ms: 750 counts are lost. Without that, record must not complain.
@@ -338,7 +326,6 @@ def test_record_reports_z_counts_lost_while_the_drive_is_off(tmp_path):
         assert 10 <= int(frame) <= 14
 
 
-@needs_cli
 def test_linktest_program():
     # Reference: scan-stream-v1.md. The rate it prints here is the simulation's speed, not USB's.
     r = with_port(B.Bench(World(bare=True)).boot(), "linktest", "--port", "PORT", "--seconds", "1")

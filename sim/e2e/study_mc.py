@@ -51,7 +51,6 @@ def one_build(p, seed, quick, rng):
     arts = _j.loads((root / "cal" / "artifacts.json").read_text())
     calA, calB = root / "cal" / "calA.json", root / "cal" / "calB.json"
     sub = dict(arts, artifacts=[a for a in arts["artifacts"] if float(a["diameter_mm"]) in K.CAL_D])
-    sub["captures"] = {a["id"]: a["id"] for a in sub["artifacts"]}
     (root / "cal" / "artA.json").write_text(_j.dumps(sub))
     PL.calibrate(root / "cal" / "artA.json", [root / "cal" / f"pin{D:g}" for D in K.CAL_D], calA)
     PL.calibrate(root / "cal" / "artifacts.json", [root / "cal" / f"pin{D:g}" for D in DENSE], calB)
@@ -172,10 +171,10 @@ def main(argv=None):
         for b in pool.imap(_job, [(p, seed, a.quick, a.resume) for seed in range(1, n + 1)]):
             builds.append(b)
             print(f"[mc] build {b['seed']} done ({b['runtime_s']:.0f} s)", flush=True)
-            (OUT / f"{TAG}.json").write_text(json.dumps({"backend": PL._backend(), "builds": builds,
+            (OUT / f"{TAG}.json").write_text(json.dumps({"builds": builds,
                                                          "summary": summarise(builds)}, indent=1, default=float))
     summ = summarise(builds)
-    (OUT / f"{TAG}.json").write_text(json.dumps({"backend": PL._backend(), "builds": builds, "summary": summ,
+    (OUT / f"{TAG}.json").write_text(json.dumps({"builds": builds, "summary": summ,
                                                  "tests": TESTS, "times_min": TIMES_MIN, "cal_A": K.CAL_D,
                                                  "cal_B": DENSE}, indent=1, default=float))
     plot(builds, summ, n)

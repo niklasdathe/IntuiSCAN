@@ -5,7 +5,7 @@ import pytest
 from sim.e2e import params as P
 from sim.optics import designs as dz
 from sim.optics import materials as mat
-from sim.optics.receiver import load_params
+from sim.optics.receiver import build_system, load_params
 
 LAM = 0.527
 
@@ -156,3 +156,15 @@ def test_cad_layout_uses_the_parameter_file(p):
     assert -lay["source_y"] == pytest.approx(-p["source"]["aperture_y_mm"]["value"], abs=0.1)
     # needed: 3.1002 mm since issue #167; rounded to the foil's cutting tolerance
     assert lay["slit_needed_mm"][0] + 0.9 <= lay["source_aperture_x_mm"] + p["source"]["aperture_tol_um"]["value"] * 1e-3
+
+
+@pytest.mark.parametrize("model", ["paraxial", "trace"])
+@pytest.mark.parametrize("key", ["receiver.L1_focal_mm", "receiver.L2_focal_mm", "receiver.stop_x_mm", "sensor.pitch_um"])
+def test_a_missing_parameter_is_an_error(model, key):
+    # Reference: CLAUDE.md, one parameter set drives the optics. A renamed key of tls2.yaml must
+    # not bring back the 150 mm and 75 mm lenses of TLS-1.
+    p = load_params()
+    section, name = key.split(".")
+    del p[section][name]
+    with pytest.raises(KeyError, match=name):
+        build_system(p, model=model)

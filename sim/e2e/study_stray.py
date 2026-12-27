@@ -21,13 +21,13 @@ import argparse
 import json
 
 import numpy as np
+from scipy import optimize, special
 
 from sim.optics import designs as DS
 
 from . import imaging as im
 from . import params as P
 from .figstyle import C, OUT, TEXT2, plt, save
-from .ref_estimator import refine_fit
 from .sensor import integrate_pixels
 
 R_SI = 0.35             # bare silicon at 527 nm, assumed (n ~ 4.1 gives 0.37)
@@ -38,6 +38,25 @@ GAP_COVER = 1.0         # mm between glass and chip, assumed
 R_FOIL = {"bare steel": 0.6, "blackened": 0.05}   # field-mask foil, assumed
 LIT_Z = 8.0             # half height of the light sheet at the object, mm (16 mm lens strips)
 LIT_X = 36.0            # half width of the collimated beam, mm (collimator clear aperture 72)
+
+
+def _G(x):
+    return x * special.ndtr(x) + np.exp(-0.5 * x * x) / np.sqrt(2 * np.pi)
+
+
+def erf_model(u, c, a, u0, s):
+    return c + a * s * (_G((u + 0.5 - u0) / s) - _G((u - 0.5 - u0) / s))
+
+
+def refine_fit(t, u_c, half=10, s0=2.0):
+    """Edge position (px) by a least-squares fit of the pixel-integrated erf edge."""
+    i = int(round(u_c))
+    u = np.arange(max(0, i - half), min(len(t), i + half + 1)).astype(float)
+    y = t[u.astype(int)]
+    a0 = (y[-3:].mean() - y[:3].mean())
+    p0 = [y[:3].mean(), a0, u_c, s0]
+    p, _ = optimize.curve_fit(erf_model, u, y, p0=p0, maxfev=200)
+    return p[2]
 
 
 # ---------------------------------------------------------------- paraxial system
@@ -201,8 +220,8 @@ def edge_shift(g_edge, g_open, x_um, E, m_px_per_um):
     X = lambda uu: uu / m_px_per_um
     I = integrate_pixels(lambda q: np.interp(q, x_um, E), lambda uu: X(uu - 40.0), 81)
     ge, go = np.interp(X(u), x_um, g_edge), np.interp(X(u), x_um, g_open)
-    a = refine_fit(I, 40.0, 1)[0]
-    b = refine_fit((I + ge) / (1 + go), 40.0, 1)[0]
+    a = refine_fit(I, 40.0)
+    b = refine_fit((I + ge) / (1 + go), 40.0)
     return (b - a) / m_px_per_um
 
 

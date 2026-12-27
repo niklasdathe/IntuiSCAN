@@ -110,12 +110,12 @@ fn check_layout(cap: &Capture) -> Option<String> {
 mod tests {
     use super::*;
     use crate::{record, ReplaySource};
-    use intuiscan_core::raw::AuxRow;
+    use intuiscan_core::raw::{AuxRow, Source};
 
     /// A flat as the sensor sends it: dark level 3000 up to the first signal output, 1000
     /// (inverted output, bright) from there.
     fn flat(begin: usize, order: fn(u16) -> u16) -> Capture {
-        let mut meta = Meta::tcd1304("sensor");
+        let mut meta = Meta::tcd1304(Source::Sensor);
         meta.kind = "flat".into();
         let line: Vec<u16> = (0..3694)
             .map(|i| order(if i < begin { 3000 } else { 1000 }))

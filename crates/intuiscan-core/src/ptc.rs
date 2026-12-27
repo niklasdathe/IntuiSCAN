@@ -17,7 +17,7 @@
 
 use crate::math::lstsq;
 use crate::preprocess::light;
-use crate::raw::{combine_sources, Capture};
+use crate::raw::{Capture, Source};
 use serde::{Deserialize, Serialize};
 
 pub const PTC_FORMAT: &str = "intuiscan-ptc-v1";
@@ -49,8 +49,7 @@ pub struct Level {
 pub struct Ptc {
     pub format: String,
     /// `sim` or `sensor`, as in raw-v1.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
+    pub source: Source,
     /// System gain K, counts per electron, and its standard uncertainty.
     pub gain_dn_per_e: f64,
     pub u_gain_dn_per_e: f64,
@@ -66,11 +65,11 @@ pub struct Ptc {
     /// of the mean pixel than `full_well_e`, because with uneven light the first pixels
     /// fill, and lower the variance, before the mean one. Absent when the series does not
     /// reach it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub plateau_e: Option<f64>,
     /// Largest deviation of the signal from a straight line in exposure between 5 % and
     /// 70 % of saturation, in % of the fitted value; absent with fewer than 3 levels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub linearity_error_pct: Option<f64>,
     pub levels: Vec<Level>,
     pub warnings: Vec<String>,
@@ -281,7 +280,10 @@ pub fn analyse(darks: &[Capture], flats: &[Capture]) -> Result<Ptc, String> {
         .then_some(last.signal_dn / gain);
     Ok(Ptc {
         format: PTC_FORMAT.into(),
-        source: combine_sources(darks.iter().chain(flats).map(|c| c.meta.source())),
+        source: darks
+            .iter()
+            .chain(flats)
+            .fold(Source::Sensor, |s, c| s.with(c.meta.source)),
         gain_dn_per_e: gain,
         u_gain_dn_per_e: u_gain,
         read_noise_e: read,
@@ -340,7 +342,7 @@ mod tests {
             })
             .collect();
         Capture {
-            meta: Meta::tcd1304("sim"),
+            meta: Meta::tcd1304(Source::Sim),
             frames,
             aux,
         }
@@ -385,7 +387,7 @@ mod tests {
             "{p:?}"
         );
         assert!(p.linearity_error_pct.unwrap() < 0.5, "{p:?}");
-        assert_eq!(p.source.as_deref(), Some("sim"));
+        assert_eq!(p.source, Source::Sim);
     }
 
     // Reference: Poisson light, a full pixel stops fluctuating (EMVA 1288 R4.0 finds

@@ -16,8 +16,8 @@ X  −= k · (T_head − temp_ref_head_c)           only when `thermal` is prese
 ```
 
 `X` is the radius in mm from the spindle axis (ISO 841: X radial, positive away from the
-axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls back to the
-`fit` map when absent.
+axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. A method
+without a map cannot be used with this calibration.
 
 ## Top level
 
@@ -32,13 +32,13 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `orientation` | ±1 | sign of dX/du |
 | `u_range` | [number, number] | calibrated span of u (px): observed span ± 2 % of N |
 | `maps` | object | method name → map (below) |
-| `template` | object or absent | measured ESF for `tpl`: `step_px`, `d0_px` (sample grid), `esf` (values, a P-spline fit of the calibration ESF samples rescaled to width `sigma_px`), `sigma_px` (median erf σ of the calibration edges), `n_edges` (edges it was built from), and the width table `width_u_px` / `width_px` (erf σ per calibration field position, ascending u; absent when fewer than two positions): at u the template is used as `E(d · sigma_px / w(u))` with `w` interpolated linearly, held constant beyond the ends (issue #42) |
+| `template` | object or absent | measured ESF for `tpl`: `step_px`, `d0_px` (sample grid), `esf` (values, a P-spline fit of the calibration ESF samples rescaled to width `sigma_px`), `sigma_px` (median erf σ of the calibration edges), `n_edges` (edges it was built from), and the width table `width_u_px` / `width_px` (erf σ per calibration field position, ascending u, same length; both empty when fewer than two positions): at u the template is used as `E(d · sigma_px / w(u))` with `w` interpolated linearly, held constant beyond the ends (issue #42) |
 | `noise` | object or absent | photon-transfer model `{read_var, gain}`: var(L) = read_var + gain·L, counts (EMVA 1288 R4.0 eq. 15) |
 | `artifacts` | array | copy of the artifacts-v1 entries used (`docs/formats/artifacts-v1.md`) |
 | `warnings` | array of strings | problems found while calibrating (e.g. side bias not estimable) |
-| `source` | string or absent | origin of the calibration captures: `sim` when any of them was simulated, `sensor` when all are real; absent when unknown or in files before issue #84 |
-| `signal_counts` | number or absent | open-beam signal of the calibration captures (counts, dark subtracted, median over the line and the captures); `replay` warns when the light later differs by more than 15 %; absent in files before issue #152 |
-| `thermal` | object or absent | head temperature term (below); absent in files before issue #7 |
+| `source` | string | origin of the calibration captures: `sim` when any of them was simulated, `sensor` when all are real |
+| `signal_counts` | number or null | open-beam signal of the calibration captures (counts, dark subtracted, median over the line and the captures); `replay` warns when the light later differs by more than 15 %; null when no capture had a flat |
+| `thermal` | object or absent | head temperature term (below); absent without `calibrate --thermal` |
 
 ## `maps.<method>`
 
@@ -53,7 +53,7 @@ axis). Edges with `u` outside `u_range` get edges-v1 flag bit 5. `tpl` falls bac
 | `fit_rms_um`, `cv_rms_um` | number | residual and cross-validation RMS (µm) |
 | `chi2_red` | number | reduced χ² of the weighted fit |
 | `degree_scan` | array | `{degree, cv_rms_um, fit_rms_um}` for each degree tried |
-| `observations` | array | the averaged observations: `capture`, `artifact`, `edge` (`top`/`bottom`), `u_px`, `u_se_px`, `x_mm` (certified X), `u_x_um`, `n_frames`, `ecc_px` (first-harmonic amplitude, `null` without encoder), `temp_head_c`, `temp_lens_c`, `z_mm` (mean Z of the capture, where the centerline was measured; absent in files before issue #83), `resid_um` |
+| `observations` | array | the averaged observations: `capture`, `artifact`, `edge` (`top`/`bottom`), `u_px`, `u_se_px`, `x_mm` (certified X), `u_x_um`, `n_frames`, `ecc_px` (first-harmonic amplitude, `null` without encoder), `temp_head_c`, `temp_lens_c`, `z_mm` (mean Z of the capture, where the centerline was measured; `null` without Z), `resid_um` |
 
 The X uncertainty of the map at u is `sqrt(gᵀ·cov·g)` with g = (ũ¹..ũᵈ, −1[, −s]).
 
