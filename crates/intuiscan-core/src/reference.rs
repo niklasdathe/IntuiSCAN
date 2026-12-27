@@ -27,6 +27,7 @@ use crate::edge::{flags as ef, Method};
 use crate::harmonic::max_gap;
 use crate::math::lstsq;
 use crate::pipeline::FrameEdges;
+use crate::raw::Source;
 use core::f64::consts::{PI, TAU};
 use serde::{Deserialize, Serialize};
 
@@ -237,17 +238,16 @@ pub struct Reference {
     pub calibration: String,
     pub method: String,
     pub flange: Table,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub band: Option<Table>,
     /// Mean axis position at the last accepted reading of band or flange (mm).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub last_x_c_mm: Option<f64>,
     /// Mean band radius minus mean flange radius as seen at the last check (mm).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub last_step_mm: Option<f64>,
     /// `sim` when a capture or the calibration was simulated.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
+    pub source: Source,
 }
 
 /// How the band sits against the flange ([`Reference::check`]).
@@ -342,7 +342,7 @@ impl Reference {
             band: None,
             last_x_c_mm: None,
             last_step_mm: None,
-            source: None,
+            source: calib.source,
         }
     }
 
@@ -527,7 +527,7 @@ mod tests {
             band: None,
             last_x_c_mm: None,
             last_step_mm: None,
-            source: None,
+            source: Source::Sim,
         };
         // the axis stands elsewhere when the band is recorded; the flange tells
         r.record_band(

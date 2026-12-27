@@ -74,7 +74,6 @@ def test_sigma_from_source_aperture():
     assert P.sigma_ill(p) == pytest.approx(expected, rel=1e-12)
 
 
-@pytest.mark.slow
 def test_rust_estimator_on_capture_closed_form_scale(tmp_path):
     # Reference: paraxial magnification of the nominal 4f receiver, |m| = f2/f1 (paraxial
     # ABCD, Hecht §6.2): two pins of diameter D1, D2 centred on the axis give top edges

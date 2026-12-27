@@ -16,103 +16,81 @@ pub const TCD1304_ACTIVE: usize = 3648;
 
 /// `meta.json` of a raw-v1 capture.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Meta {
     pub format: String,
-    #[serde(default = "default_sensor")]
     pub sensor: String,
     pub pixels: usize,
-    #[serde(default = "default_active_first")]
     pub active_first: usize,
-    #[serde(default = "default_active_count")]
     pub active_count: usize,
-    #[serde(default = "default_pitch")]
     pub pitch_um: f64,
-    #[serde(default = "default_adc_bits")]
     pub adc_bits: u32,
-    #[serde(default = "default_polarity")]
     pub polarity: String,
-    #[serde(default = "default_dark_ref")]
     pub dark_ref_pixels: [usize; 2],
-    #[serde(default)]
     pub frame_rate_hz: f64,
-    #[serde(default)]
     pub params_version: String,
-    #[serde(default)]
-    pub source: String,
-    #[serde(default = "default_kind")]
+    pub source: Source,
     pub kind: String,
     /// Z scale factor (µm per count); absent → Z = 0.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub z_um_per_count: Option<f64>,
     /// Spindle encoder counts per revolution; absent → θ unavailable.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub theta_counts_per_rev: Option<f64>,
     /// Optional relative paths to the dark / flat captures of this measurement.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dark_capture: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub flat_capture: Option<String>,
     /// Optional id of the certified artifact in a calibration capture.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub artifact_id: Option<String>,
-    #[serde(default)]
     pub notes: String,
-    /// Unknown fields are kept so that a read-modify-write does not lose them.
-    #[serde(flatten)]
-    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
-fn default_sensor() -> String {
-    "TCD1304DG".into()
-}
-fn default_active_first() -> usize {
-    TCD1304_ACTIVE_FIRST
-}
-fn default_active_count() -> usize {
-    TCD1304_ACTIVE
-}
-fn default_pitch() -> f64 {
-    8.0
-}
-fn default_adc_bits() -> u32 {
-    12
-}
-fn default_polarity() -> String {
-    "inverted".into()
-}
-fn default_dark_ref() -> [usize; 2] {
-    [16, 28]
-}
-fn default_kind() -> String {
-    "measure".into()
+/// Where frames come from (raw-v1 `source`). A result made from several captures is
+/// simulated as soon as one of them was, so that a simulated part of the chain is never
+/// presented as measured (issue #84).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    Sim,
+    Sensor,
 }
 
-/// Origin of a result made from several captures: `sim` as soon as one was simulated,
-/// so that a simulated part of the chain is never presented as measured (issue #84);
-/// otherwise the common origin, `None` when any is unknown or they differ.
-pub fn combine_sources<'a>(sources: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
-    let v: Vec<Option<&str>> = sources.into_iter().collect();
-    if v.contains(&Some(SOURCE_SIM)) {
-        return Some(SOURCE_SIM.into());
+impl Source {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Source::Sim => "sim",
+            Source::Sensor => "sensor",
+        }
     }
-    let first = (*v.first()?)?;
-    v.iter().all(|s| *s == Some(first)).then(|| first.into())
-}
 
-/// `meta.json` `source` of synthetic captures (docs/formats/raw-v1.md).
-pub const SOURCE_SIM: &str = "sim";
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s {
+            "sim" => Ok(Source::Sim),
+            "sensor" => Ok(Source::Sensor),
+            _ => Err(format!("source {s:?}, expected \"sim\" or \"sensor\"")),
+        }
+    }
+
+    /// Origin of a result that also uses data from `other`.
+    #[must_use]
+    pub fn with(self, other: Source) -> Self {
+        if self == Source::Sim {
+            self
+        } else {
+            other
+        }
+    }
+}
 
 impl Meta {
-    /// `source`, or `None` when the file does not say.
-    pub fn source(&self) -> Option<&str> {
-        Some(self.source.trim()).filter(|s| !s.is_empty())
-    }
-
     /// A TCD1304 default meta block.
-    pub fn tcd1304(source: &str) -> Self {
+    pub fn tcd1304(source: Source) -> Self {
         Meta {
             format: RAW_FORMAT.into(),
-            sensor: default_sensor(),
+            sensor: "TCD1304DG".into(),
             pixels: TCD1304_ELEMENTS,
             active_first: TCD1304_ACTIVE_FIRST,
             active_count: TCD1304_ACTIVE,
@@ -122,7 +100,7 @@ impl Meta {
             dark_ref_pixels: [16, 28],
             frame_rate_hz: 0.0,
             params_version: String::new(),
-            source: source.into(),
+            source,
             kind: "measure".into(),
             z_um_per_count: None,
             theta_counts_per_rev: None,
@@ -130,7 +108,6 @@ impl Meta {
             flat_capture: None,
             artifact_id: None,
             notes: String::new(),
-            extra: Default::default(),
         }
     }
 
@@ -214,49 +191,42 @@ pub mod aux_flags {
 pub const AUX_HEADER: &str =
     "frame,t_us,z_counts,theta_counts,exposure_us,led_mA,temp_head_C,temp_lens_C,flags";
 
-/// Parse `aux.csv`. Columns are found by header name, so extra or reordered columns are
-/// accepted; missing optional columns default to 0 (temperatures to NaN).
+/// Parse `aux.csv`: the header is [`AUX_HEADER`], and every row has a number in every
+/// column (`nan` only for a temperature that was not read).
 pub fn parse_aux(text: &str) -> Result<Vec<AuxRow>, String> {
-    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let header = lines.next().ok_or("aux.csv: empty")?;
-    let cols: Vec<String> = header.split(',').map(|s| s.trim().to_string()).collect();
-    let idx = |name: &str| cols.iter().position(|c| c.eq_ignore_ascii_case(name));
-    let i_frame = idx("frame");
-    let i_t = idx("t_us");
-    let i_z = idx("z_counts");
-    let i_th = idx("theta_counts");
-    let i_exp = idx("exposure_us");
-    let i_led = idx("led_mA");
-    let i_th_c = idx("temp_head_C");
-    let i_tl_c = idx("temp_lens_C");
-    let i_fl = idx("flags");
-    let mut out = Vec::new();
-    for (ln, line) in lines.enumerate() {
-        let f: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
-        let num = |i: Option<usize>, def: f64| -> Result<f64, String> {
-            match i {
-                Some(i) => match f.get(i) {
-                    Some(s) if !s.is_empty() => s
-                        .parse::<f64>()
-                        .map_err(|_| format!("aux.csv line {}: bad number {s:?}", ln + 2)),
-                    _ => Ok(def),
-                },
-                None => Ok(def),
-            }
-        };
-        out.push(AuxRow {
-            frame: num(i_frame, out.len() as f64)? as u64,
-            t_us: num(i_t, 0.0)?,
-            z_counts: num(i_z, 0.0)?.round() as i64,
-            theta_counts: num(i_th, 0.0)?.round() as i64,
-            exposure_us: num(i_exp, 0.0)?,
-            led_ma: num(i_led, 0.0)?,
-            temp_head_c: num(i_th_c, f64::NAN)?,
-            temp_lens_c: num(i_tl_c, f64::NAN)?,
-            flags: num(i_fl, 0.0)? as u32,
-        });
+    let mut lines = text.lines();
+    let header = lines.next().unwrap_or_default();
+    if header != AUX_HEADER {
+        return Err(format!(
+            "aux.csv: header {header:?}, expected {AUX_HEADER:?}"
+        ));
     }
-    Ok(out)
+    lines
+        .enumerate()
+        .map(|(ln, line)| {
+            let bad = |what: &str| format!("aux.csv line {}: {what}: {line:?}", ln + 2);
+            let f: Vec<&str> = line.split(',').collect();
+            let &[frame, t_us, z, theta, exposure, led, head, lens, flags] = f.as_slice() else {
+                return Err(bad("not 9 columns"));
+            };
+            fn int<T: core::str::FromStr>(s: &str) -> Option<T> {
+                s.parse().ok()
+            }
+            let num = |s: &str| s.parse::<f64>().ok().filter(|v| v.is_finite());
+            let temp = |s: &str| s.parse::<f64>().ok();
+            Ok(AuxRow {
+                frame: int(frame).ok_or(bad("frame"))?,
+                t_us: num(t_us).ok_or(bad("t_us"))?,
+                z_counts: int(z).ok_or(bad("z_counts"))?,
+                theta_counts: int(theta).ok_or(bad("theta_counts"))?,
+                exposure_us: num(exposure).ok_or(bad("exposure_us"))?,
+                led_ma: num(led).ok_or(bad("led_mA"))?,
+                temp_head_c: temp(head).ok_or(bad("temp_head_C"))?,
+                temp_lens_c: temp(lens).ok_or(bad("temp_lens_C"))?,
+                flags: int(flags).ok_or(bad("flags"))?,
+            })
+        })
+        .collect()
 }
 
 /// Encode one aux row as CSV (no newline).
@@ -326,47 +296,24 @@ pub struct Capture {
 }
 
 impl Capture {
-    /// Build from the three file contents. Extra aux rows are ignored; missing aux rows
-    /// are synthesised (frame index only) and reported in the returned warnings.
+    /// Build from the three file contents: one aux row per frame. What the flags of the
+    /// rows say is reported in the returned warnings.
     pub fn from_parts(
         meta_json: &str,
         frames: &[u8],
-        aux_csv: Option<&str>,
+        aux_csv: &str,
     ) -> Result<(Self, Vec<String>), String> {
         let meta = Meta::parse(meta_json)?;
         let frames = decode_frames(frames, meta.pixels)?;
-        let mut warnings = Vec::new();
-        let mut aux = match aux_csv {
-            Some(t) => parse_aux(t)?,
-            None => {
-                warnings.push("aux.csv missing: Z, θ and timing set to 0".into());
-                Vec::new()
-            }
-        };
-        if aux.len() < frames.len() {
-            if aux_csv.is_some() {
-                warnings.push(format!(
-                    "aux.csv has {} rows for {} frames; missing rows synthesised",
-                    aux.len(),
-                    frames.len()
-                ));
-            }
-            for i in aux.len()..frames.len() {
-                aux.push(AuxRow {
-                    frame: i as u64,
-                    temp_head_c: f64::NAN,
-                    temp_lens_c: f64::NAN,
-                    // A file without any aux.csv is a stationary capture at Z = 0.
-                    flags: if aux_csv.is_some() {
-                        aux_flags::AUX_MISSING
-                    } else {
-                        0
-                    },
-                    ..Default::default()
-                });
-            }
+        let aux = parse_aux(aux_csv)?;
+        if aux.len() != frames.len() {
+            return Err(format!(
+                "aux.csv has {} rows for {} frames",
+                aux.len(),
+                frames.len()
+            ));
         }
-        aux.truncate(frames.len());
+        let mut warnings = Vec::new();
         let cap = Capture { meta, frames, aux };
         warnings.extend(cap.z_invalid());
         for (flag, what) in [
@@ -438,36 +385,66 @@ mod tests {
     fn frames_without_position_do_not_get_one() {
         // Reference: docs/formats/raw-v1.md, aux.csv `flags` bits 2 and 3. A lost row must
         // not put its frame at Z = 0, θ = 0.
-        let mut meta = Meta::tcd1304("sensor");
+        let mut meta = Meta::tcd1304(Source::Sensor);
         meta.z_um_per_count = Some(1.0);
         meta.theta_counts_per_rev = Some(4.0);
-        let frames = vec![0u8; 4 * TCD1304_ELEMENTS * 2];
+        let frames = vec![0u8; 3 * TCD1304_ELEMENTS * 2];
         let aux = format!(
             "{AUX_HEADER}\n0,0,-5000,1,1,1,20,20,0\n1,1,-5000,1,1,1,20,20,4\n2,2,0,0,1,1,20,20,8\n"
         );
-        let (c, w) = Capture::from_parts(&meta.to_json(), &frames, Some(&aux)).unwrap();
-        assert_eq!(w.len(), 1);
+        let (c, w) = Capture::from_parts(&meta.to_json(), &frames, &aux).unwrap();
+        assert!(w.is_empty(), "{w:?}");
         assert_eq!(
             (c.z_mm(0), c.theta_rad(0)),
             (-5.0, core::f64::consts::FRAC_PI_2)
         );
         assert!(c.z_mm(1) == -5.0 && c.theta_rad(1).is_nan());
-        // Row 2 was marked by the recorder, row 3 is not in the file.
-        for i in [2, 3] {
-            assert!(c.z_mm(i).is_nan() && c.theta_rad(i).is_nan());
+        assert!(c.z_mm(2).is_nan() && c.theta_rad(2).is_nan());
+    }
+
+    #[test]
+    fn damaged_captures_are_refused() {
+        // Reference: docs/formats/raw-v1.md: every key and column is always there, one row
+        // per frame, `source` is `sim` or `sensor`.
+        let meta = Meta::tcd1304(Source::Sensor).to_json();
+        let frames = vec![0u8; TCD1304_ELEMENTS * 2];
+        let row = "0,8000,-5000,1,200,350.0,20.0,nan,0";
+        let aux = format!("{AUX_HEADER}\n{row}\n");
+        assert!(Capture::from_parts(&meta, &frames, &aux).is_ok());
+        for bad in [
+            String::new(),
+            format!("{AUX_HEADER}\n"),
+            format!("{AUX_HEADER}\n{row}\n{row}\n"),
+            aux.replace(",flags", "").replace("nan,0", "nan"),
+            aux.replace("nan,0", "nan"),
+            aux.replace("nan,0", "nan,"),
+            aux.replace("-5000", "-5000.5"),
+        ] {
+            assert!(Capture::from_parts(&meta, &frames, &bad).is_err(), "{bad}");
+        }
+        let v: serde_json::Value = serde_json::from_str(&meta).unwrap();
+        for k in v.as_object().unwrap().keys() {
+            let mut w = v.clone();
+            w.as_object_mut().unwrap().remove(k);
+            assert!(Meta::parse(&w.to_string()).is_err(), "without {k}");
+        }
+        for (k, x) in [("source", "camera"), ("theta_counts_per_turn", "2400")] {
+            let mut w = v.clone();
+            w[k] = x.into();
+            assert!(Meta::parse(&w.to_string()).is_err(), "{k}: {x}");
         }
     }
 
     #[test]
     fn a_saved_capture_says_that_counts_were_lost() {
         // Reference: docs/formats/raw-v1.md, aux.csv `flags` bits 5 to 7.
-        let meta = Meta::tcd1304("sensor").to_json();
+        let meta = Meta::tcd1304(Source::Sensor).to_json();
         let frames = vec![0u8; 4 * TCD1304_ELEMENTS * 2];
         let read = |flags: [u32; 4]| {
             let rows: String = (0..4)
                 .map(|k| format!("{},0,0,0,1,1,20,20,{}\n", 10 + k, flags[k]))
                 .collect();
-            Capture::from_parts(&meta, &frames, Some(&format!("{AUX_HEADER}\n{rows}"))).unwrap()
+            Capture::from_parts(&meta, &frames, &format!("{AUX_HEADER}\n{rows}")).unwrap()
         };
         let (c, w) = read([64, 64, 32, 32 + 128]);
         assert_eq!(w.len(), 3, "{w:?}");
@@ -481,14 +458,17 @@ mod tests {
 
     #[test]
     fn meta_example_from_format_doc_parses() {
-        // Reference: docs/formats/raw-v1.md, meta.json example (comments removed,
-        // `source` set to one of the two documented values).
-        let j = r#"{
-          "format": "intuiscan-raw-v1", "sensor": "TCD1304DG", "pixels": 3694,
-          "active_first": 32, "active_count": 3648, "pitch_um": 8.0, "adc_bits": 12,
-          "polarity": "inverted", "dark_ref_pixels": [16, 28], "frame_rate_hz": 125.0,
-          "params_version": "0.1.0", "source": "sim", "notes": "free text" }"#;
-        let m = Meta::parse(j).unwrap();
+        // Reference: docs/formats/raw-v1.md, meta.json example without its `//` comments.
+        let doc = include_str!("../../../docs/formats/raw-v1.md");
+        let j = doc.split("```json").nth(1).unwrap();
+        let j: String = j
+            .split("```")
+            .next()
+            .unwrap()
+            .lines()
+            .map(|l| l.split("//").next().unwrap())
+            .collect();
+        let m = Meta::parse(&j).unwrap();
         // Reference: Toshiba TCD1304DG datasheet — 3648 active elements, 8 µm pitch.
         assert_eq!(m.active_count, 3648);
         assert_eq!(m.pixels, 3694);
@@ -526,7 +506,7 @@ mod tests {
     fn theta_wraps_modulo_counts_per_rev() {
         // Reference: raw-v1.md — theta_counts modulo theta_counts_per_rev; closed form
         // θ = 2π·(c mod N)/N, N = 2400 (params/tls1.yaml machine.spindle_encoder…).
-        let mut m = Meta::tcd1304("sim");
+        let mut m = Meta::tcd1304(Source::Sim);
         m.theta_counts_per_rev = Some(2400.0);
         let cap = Capture {
             meta: m,

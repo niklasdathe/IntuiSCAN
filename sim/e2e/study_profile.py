@@ -74,7 +74,7 @@ def main(argv=None):
         K.write_cal_set(b, m, root / "cal", rng)
         K.calibrate(root / "cal")
     S.write_dark_flat(b, root, rng, n=64)
-    res = {"backend": PL._backend()}
+    res = {}
     slot = P.v(p, "receiver.field_mask_slot_um") / abs(P.v(p, "receiver.magnification"))
     res["slice_um"] = slot
     vz0, rpm0 = 0.5, 300.0

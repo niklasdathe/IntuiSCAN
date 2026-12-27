@@ -12,7 +12,7 @@
 //!                  [--dark DIR] [--flat DIR]
 //! intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
 //!                  [--dark DIR] [--flat DIR] [--created ISO8601] [--sweep DIR,DIR[,...]]
-//! intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
+//! intuiscan profile <edges.csv> --out profile.json [--calib calib.json]
 //!                  [--dz MM] [--min-n N] [--shoulder-um UM] [--guideway UM/MM [--datum-z MM]]
 //!                  [--z-scale UM/MM] [--part-temp K]
 //!                  [--surface-ra UM]
@@ -34,7 +34,7 @@ use intuiscan_core::pipeline::{median_light, process_capture, to_rows_datum, Fra
 use intuiscan_core::preprocess::{estimate_noise, mean_light, Corrector, NoiseModel, MIN_LIGHT};
 use intuiscan_core::profile::{self, Profile, ProfileOptions};
 use intuiscan_core::ptc;
-use intuiscan_core::raw::{aux_flags, combine_sources, Capture};
+use intuiscan_core::raw::{aux_flags, Capture, Source};
 use intuiscan_core::reference::{self, Reference};
 use intuiscan_core::roundness;
 use std::collections::BTreeMap;
@@ -79,12 +79,13 @@ USAGE:
   intuiscan reference check <BAND-DIR> --flange DIR --ref ref.json --calib calib.json
                    [--minutes T] [--out ref.json]      seating, and warm enough to scan? T: time
                                                        since the last check
+                   All three: [--method fit|thr|tpl] [--dark DIR] [--flat DIR] [--max-edges N]
   intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
                    [--dark DIR] [--flat DIR] [--created ISO8601] [--max-edges N]
                    [--thermal DATUM-DIR,DATUM-DIR[,...]]
                    [--sweep PIN-DIR,PIN-DIR[,...]]     certified pins moved across the field:
                                                        fine map, positions need not be known
-  intuiscan profile <edges.csv> --out profile.json [--calib calib.json] [--method fit|thr|tpl]
+  intuiscan profile <edges.csv> --out profile.json [--calib calib.json]
                    [--dz MM] [--min-n N] [--shoulder-um UM]
                    [--guideway UM/MM [--datum-z MM]]   straightness of the Z slide, e.g. 10/300
                    [--z-scale UM/MM]   largest error of the Z axis over a length, e.g. 10/300
@@ -106,6 +107,7 @@ USAGE:
   intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json --out roundness.json
                    roundness of a part without the spindle's error, from one section read with
                    the part turned in the chuck; 0,20,320 is a good set
+                   [--method fit|thr|tpl] [--dark DIR] [--flat DIR] [--max-edges N]
 ";
 
 struct Args {
@@ -131,6 +133,28 @@ fn parse_args(a: &[String]) -> Res<Args> {
 }
 
 impl Args {
+    /// Every option must stand in the usage of `cmd`: a mistyped one would otherwise be
+    /// left out without a word.
+    fn only_known(&self, cmd: &str) -> Res<()> {
+        let head = format!("intuiscan {cmd}");
+        let known: Vec<&str> = USAGE
+            .split("\n  ")
+            .scan(false, |on, l| {
+                if l.starts_with("intuiscan ") {
+                    *on = l
+                        .strip_prefix(&head)
+                        .is_some_and(|r| r.is_empty() || r.starts_with([' ', '\n']));
+                }
+                Some(if *on { l } else { "" })
+            })
+            .flat_map(|l| l.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')))
+            .filter_map(|w| w.strip_prefix("--"))
+            .collect();
+        match self.opt.keys().find(|k| !known.contains(&k.as_str())) {
+            Some(k) => Err(format!("{cmd}: unknown option --{k}")),
+            None => Ok(()),
+        }
+    }
     fn get(&self, k: &str) -> Option<&str> {
         self.opt.get(k).map(|s| s.as_str())
     }
@@ -203,7 +227,10 @@ fn cmd_info(a: &Args) -> Res<()> {
     println!("capture      {dir}");
     println!(
         "format       {} ({} / {} source, kind {})",
-        m.format, m.sensor, m.source, m.kind
+        m.format,
+        m.sensor,
+        m.source.as_str(),
+        m.kind
     );
     println!(
         "frames       {} x {} px (active {}..{})",
@@ -516,6 +543,26 @@ fn read_calib(p: &str) -> Res<Calibration> {
     Calibration::parse(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?)
 }
 
+/// `calib` can turn the edges of `method` into X.
+fn has_map(calib: &Calibration, method: Method) -> Res<()> {
+    match calib.map(method) {
+        Some(_) => Ok(()),
+        None => Err(format!("--calib has no map for method {}", method.as_str())),
+    }
+}
+
+/// Thermal offset (mm) of a datum capture `dir` with mean head temperature `t`.
+fn thermal(calib: &Calibration, m: Method, t: f64, dir: &str) -> Res<f64> {
+    let th = calib.thermal_offset_mm(m, t);
+    if th.is_finite() {
+        Ok(th)
+    } else {
+        Err(format!(
+            "{dir}: no head temperature, which the calibration's thermal term needs"
+        ))
+    }
+}
+
 /// Edges of a further capture (gauge pin, band, flange), found as those of the scan are.
 fn aux_edges(
     a: &Args,
@@ -524,7 +571,7 @@ fn aux_edges(
     noise: Option<NoiseModel>,
     opts: &DetectOptions,
     warns: &mut Vec<String>,
-) -> Res<(Vec<FrameEdges>, Option<String>)> {
+) -> Res<(Vec<FrameEdges>, Source)> {
     let dd = Path::new(dir);
     let (cap, mut w) = load(dd)?;
     let (mut corr, own) = corrector_for(dd, &cap, a.get("dark"), a.get("flat"), &mut w)?;
@@ -536,16 +583,14 @@ fn aux_edges(
         ..opts.clone()
     };
     let frames = process_capture(&cap, &corr, &opts, calib.template.as_ref(), None);
-    Ok((frames, cap.meta.source().map(String::from)))
+    Ok((frames, cap.meta.source))
 }
 
 fn cmd_roundness(a: &Args) -> Res<()> {
     let out = a.need("out")?;
     let calib = read_calib(a.need("calib")?)?;
     let method = a.method()?.unwrap_or(Method::Fit);
-    if calib.map(method).is_none() {
-        return Err(format!("--calib has no map for method {}", method.as_str()));
-    }
+    has_map(&calib, method)?;
     let turned = a
         .need("turned")?
         .split(',')
@@ -555,17 +600,16 @@ fn cmd_roundness(a: &Args) -> Res<()> {
     let max_edges = a.num::<usize>("max-edges")?.unwrap_or(2);
     let opts = detect_opts(calib.noise, method, max_edges);
     let mut warns = Vec::new();
-    let mut sources = vec![calib.source.clone()];
+    let mut source = calib.source;
     let mut readings = Vec::new();
     for d in &a.pos {
         let (f, s) = aux_edges(a, d, &calib, calib.noise, &opts, &mut warns)?;
-        sources.push(s);
+        source = source.with(s);
         readings.push(reference::read(&f, &calib, method).map_err(|e| format!("{d}: {e}"))?);
     }
-    let mut r = roundness::separate(&readings, &turned)?;
+    let mut r = roundness::separate(&readings, &turned, source)?;
     r.calibration = calib.id.clone();
     r.method = method.as_str().into();
-    r.source = combine_sources(sources.iter().map(Option::as_deref));
     warns.append(&mut r.warnings);
     r.warnings = warns;
     println!(
@@ -590,16 +634,14 @@ fn cmd_reference(a: &Args) -> Res<()> {
     };
     let calib = read_calib(a.need("calib")?)?;
     let method = a.method()?.unwrap_or(Method::Fit);
-    if calib.map(method).is_none() {
-        return Err(format!("--calib has no map for method {}", method.as_str()));
-    }
+    has_map(&calib, method)?;
     let max_edges = a.num::<usize>("max-edges")?.unwrap_or(2);
     let opts = detect_opts(calib.noise, method, max_edges);
     let mut warns = Vec::new();
-    let mut sources = vec![calib.source.clone()];
+    let mut source = calib.source;
     let mut read = |d: &str, warns: &mut Vec<String>| -> Res<reference::Reading> {
         let (f, s) = aux_edges(a, d, &calib, calib.noise, &opts, warns)?;
-        sources.push(s);
+        source = source.with(s);
         let r = reference::read(&f, &calib, method).map_err(|e| format!("{d}: {e}"))?;
         eprintln!(
             "reference: {d}: Z {:.2} mm, mean X {:.5} mm, runout up to {:.2} um, {} frames ({} left out), rest {:.2} um rms",
@@ -632,13 +674,12 @@ fn cmd_reference(a: &Args) -> Res<()> {
                 }
                 Some(d) => {
                     let (f, s) = aux_edges(a, d, &calib, calib.noise, &opts, &mut warns)?;
-                    sources.push(s);
+                    source = source.with(s);
                     let (mid, t, _) = calib
                         .capture_midpoint(method, &f)
                         .ok_or(format!("--pin {d}: no frame with two clean edges"))?;
-                    let th = calib.thermal_offset_mm(method, t);
-                    mid - if th.is_finite() { th } else { 0.0 }
-                        - a.num::<f64>("pin-center")?.unwrap_or(0.0)
+                    let th = thermal(&calib, method, t, d)?;
+                    mid - th - a.num::<f64>("pin-center")?.unwrap_or(0.0)
                 }
             };
             eprintln!("reference: axis at {:+.2} um", x_c * 1e3);
@@ -687,8 +728,7 @@ fn cmd_reference(a: &Args) -> Res<()> {
         }
         _ => return Err(WHAT.into()),
     };
-    sources.push(r.source.clone());
-    r.source = combine_sources(sources.iter().map(|s| s.as_deref()));
+    r.source = r.source.with(source);
     if let Some(p) = out {
         std::fs::write(p, r.to_json()).map_err(|e| format!("{p}: {e}"))?;
         eprintln!("reference: -> {p}");
@@ -743,10 +783,10 @@ fn cmd_replay(a: &Args) -> Res<()> {
     let noise = calib.as_ref().and_then(|c| c.noise).or(noise);
     corr.noise = noise;
     let template = calib.as_ref().and_then(|c| c.template.clone());
-    if method == Method::Tpl && template.is_none() {
-        warns.push(
-            "--method tpl without a template in the calibration: falls back to the erf fit".into(),
-        );
+    if let Some(c) = &calib {
+        has_map(c, method)?;
+    } else if method == Method::Tpl {
+        return Err("--method tpl needs --calib: the template is part of the calibration".into());
     }
     let opts = detect_opts(noise, method, max_edges);
     let frames = process_capture(&cap, &corr, &opts, template.as_ref(), None);
@@ -758,7 +798,6 @@ fn cmd_replay(a: &Args) -> Res<()> {
     light_warnings(&frames, calib.as_ref(), corr.has_flat(), &mut warns);
     // Re-zero on a datum pin (issue #7): its two-edge mid-point gives the centerline now.
     let mut info = edges_io::EdgesInfo {
-        source: cap.meta.source().map(String::from),
         z_invalid: cap.z_invalid(),
         z_range_mm: frames
             .iter()
@@ -768,7 +807,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
                 let (a, b) = r.unwrap_or((z, z));
                 Some((z.min(a), z.max(b)))
             }),
-        ..Default::default()
+        ..edges_io::EdgesInfo::new(cap.meta.source)
     };
     if a.get("rezero").is_some() && a.get("ref").is_some() {
         return Err("--rezero and --ref both set the centerline: use one".into());
@@ -781,13 +820,13 @@ fn cmd_replay(a: &Args) -> Res<()> {
             let (mid, t, nf) = c
                 .capture_midpoint(method, &df)
                 .ok_or(format!("--rezero {d}: no frame with two clean edges"))?;
-            let th = c.thermal_offset_mm(method, t);
+            let th = thermal(c, method, t, d)?;
             let centre = a.num::<f64>("rezero-center")?.unwrap_or(0.0);
             let z: f64 = df.iter().map(|f| f.z_mm).sum::<f64>() / df.len() as f64;
             info.datum_z_mm = z.is_finite().then_some(z);
             // The datum pin takes part in every X: a simulated one makes the edges simulated.
-            info.source = combine_sources([info.source.as_deref(), source.as_deref()]);
-            let off = mid - if th.is_finite() { th } else { 0.0 } - centre;
+            info.source = info.source.with(source);
+            let off = mid - th - centre;
             eprintln!(
                 "replay: re-zero on {d}: mid-point {mid:.5} mm over {nf} frames, offset {:.2} um",
                 off * 1e3
@@ -805,7 +844,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
             r.belongs_to(c, method)?;
             let mut read = |d: &str| -> Res<reference::Reading> {
                 let (f, s) = aux_edges(a, d, c, noise, &opts, &mut warns)?;
-                info.source = combine_sources([info.source.as_deref(), s.as_deref()]);
+                info.source = info.source.with(s);
                 reference::read(&f, c, method).map_err(|e| format!("{d}: {e}"))
             };
             let (on, name) = match (a.get("flange"), a.get("band")) {
@@ -815,7 +854,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
             };
             let before = read(a.need(name)?)?;
             let after = a.get(&format!("{name}-after")).map(read).transpose()?;
-            info.source = combine_sources([info.source.as_deref(), r.source.as_deref()]);
+            info.source = info.source.with(r.source);
             let ax = r.axis(on, &before, after.as_ref())?;
             info.datum_z_mm = Some(ax.z_mm);
             info.datum_drift_um = ax.drift_mm.map(|d| d * 1e3);
@@ -849,7 +888,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
     let rows = to_rows_datum(&frames, calib.as_ref(), method, &|th| {
         axis.as_ref().map_or(rezero, |ax| ax.at(th))
     });
-    std::fs::write(out, edges_io::encode_with(&rows, &info)).map_err(|e| format!("{out}: {e}"))?;
+    std::fs::write(out, edges_io::encode(&rows, &info)).map_err(|e| format!("{out}: {e}"))?;
     let n_edges: usize = frames.iter().map(|f| f.edges.len()).sum();
     eprintln!(
         "replay: {} frames, {} edges -> {out} (method {})",
@@ -928,14 +967,11 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             .unwrap_or_else(|| d.clone());
         let (cap, w) = load(dir)?;
         warns.extend(w.into_iter().map(|x| format!("{name}: {x}")));
-        let id = set
-            .captures
-            .get(&name)
-            .cloned()
-            .or_else(|| cap.meta.artifact_id.clone())
-            .ok_or(format!(
-                "{name}: no artifact id (artifacts.json `captures` or meta.json `artifact_id`)"
-            ))?;
+        let id = cap
+            .meta
+            .artifact_id
+            .clone()
+            .ok_or(format!("{name}: no artifact_id in meta.json"))?;
         let art = set
             .artifacts
             .iter()
@@ -1005,13 +1041,12 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
         template,
         noise,
         &m0.params_version,
+        items
+            .iter()
+            .fold(Source::Sensor, |s, it| s.with(it.cap.meta.source)),
         &created,
         warns,
     )?;
-    let mut sources: Vec<Option<String>> = items
-        .iter()
-        .map(|it| it.cap.meta.source().map(String::from))
-        .collect();
     if let Some(list) = a.get("thermal") {
         // Thermal step (issue #7): one datum pin at two or more head temperatures.
         let mut steps = Vec::new();
@@ -1019,7 +1054,7 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             let dir = Path::new(d);
             let (cap, w) = load(dir)?;
             warns_print(d, &w);
-            sources.push(cap.meta.source().map(String::from));
+            cal.source = cal.source.with(cap.meta.source);
             let mut cw = Vec::new();
             let (mut corr, _) = corrector_for(dir, &cap, a.get("dark"), a.get("flat"), &mut cw)?;
             warns_print(d, &cw);
@@ -1055,7 +1090,6 @@ fn cmd_calibrate(a: &Args) -> Res<()> {
             }
         }
     }
-    cal.source = combine_sources(sources.iter().map(|s| s.as_deref()));
     std::fs::write(out, cal.to_json()).map_err(|e| format!("{out}: {e}"))?;
     eprintln!(
         "calibrate: {} captures -> {out} (id {}, methods: {})",
@@ -1121,12 +1155,8 @@ fn cmd_profile(a: &Args) -> Res<()> {
     o.axial.part_temp_k = a.num("part-temp")?;
     o.datum_z_mm = a.num("datum-z")?;
     o.surface_ra_um = a.num("surface-ra")?;
-    let method = a.method()?.unwrap_or_else(|| {
-        rows.first()
-            .and_then(|r| Method::parse(&r.method))
-            .unwrap_or(Method::Fit)
-    });
-    let p = profile::build_with(&rows, &info, &o, calib.as_ref(), method)?;
+    let method = rows.first().ok_or("profile: no edges")?.method;
+    let p = profile::build(&rows, &info, &o, calib.as_ref(), method)?;
     std::fs::write(out, p.to_json()).map_err(|e| format!("{out}: {e}"))?;
     eprintln!(
         "profile: {} samples, {} shoulders, {} faces -> {out}",
@@ -1267,6 +1297,7 @@ fn run() -> Res<()> {
         return Ok(());
     }
     let a = parse_args(&argv[1..])?;
+    a.only_known(cmd)?;
     match cmd.as_str() {
         "info" => cmd_info(&a),
         "record" => cmd_record(&a),

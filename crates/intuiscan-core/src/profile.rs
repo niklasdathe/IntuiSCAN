@@ -23,7 +23,7 @@ use crate::edges_io::{EdgeRow, EdgesInfo};
 use crate::faces::{self, Axial, AxialOptions, Face};
 use crate::harmonic::{fit_first_harmonic, max_gap};
 use crate::join::{Extend, Join};
-use crate::raw::{combine_sources, SOURCE_SIM};
+use crate::raw::Source;
 use serde::{Deserialize, Serialize};
 
 pub const PROFILE_FORMAT: &str = "intuiscan-profile-v1";
@@ -80,10 +80,9 @@ pub struct Sample {
     /// "centerline" (X_top − 0, calibrated X_c) or "two-edge" ((X_top − X_bot)/2).
     pub datum: String,
     /// Eccentricity phase (rad) of the first-harmonic fit, NaN → null.
-    #[serde(default)]
     pub ecc_phase: Option<f64>,
     /// The form of the section, when θ was good enough for the harmonic fit.
-    #[serde(default, flatten, skip_serializing_if = "Option::is_none")]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub form: Option<Form>,
 }
 
@@ -203,33 +202,29 @@ pub struct Profile {
     pub dz: f64,
     /// `sim` when the frames or the calibration were simulated, `sensor` for a real
     /// capture; absent when unknown (issue #84).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
+    pub source: Source,
     /// Slide straightness contained in `u95_um` (issue #83).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub guideway: Option<Guideway>,
     /// Offset to a contact measurement, when the roughness was given (issue #15).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub surface: Option<Surface>,
     /// Known error sources that `u95_um` does not contain ([`excludes`]).
-    #[serde(default)]
     pub u95_excludes: Vec<String>,
     pub samples: Vec<Sample>,
     pub shoulders: Vec<Shoulder>,
     /// Flat faces with the uncertainty of their Z (issue #212).
-    #[serde(default)]
     pub faces: Vec<Face>,
     /// What `faces[].u95_z_um` contains.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub axial: Option<Axial>,
     /// Seam, hidden ends and checks of a profile joined from two scans (issue #191).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub join: Option<Join>,
     /// How a part longer than the reach was put together from the scanner's two places on the
     /// slide (IntuiLATHE issue #164).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub extend: Option<Extend>,
-    #[serde(default)]
     pub warnings: Vec<String>,
 }
 
@@ -322,16 +317,6 @@ fn frames_of(rows: &[EdgeRow]) -> Vec<FrameSample> {
     out
 }
 
-/// Build the profile.
-pub fn build(
-    rows: &[EdgeRow],
-    opts: &ProfileOptions,
-    calib: Option<&Calibration>,
-    method: Method,
-) -> Result<Profile, String> {
-    build_with(rows, &EdgesInfo::default(), opts, calib, method)
-}
-
 fn guideway_of(
     info: &EdgesInfo,
     opts: &ProfileOptions,
@@ -359,8 +344,8 @@ fn guideway_of(
     }))
 }
 
-/// As [`build`], with what the edges file says about its capture.
-pub fn build_with(
+/// Build the profile. `info` is what the edges file says about its capture.
+pub fn build(
     rows: &[EdgeRow],
     info: &EdgesInfo,
     opts: &ProfileOptions,
@@ -408,14 +393,8 @@ pub fn build_with(
     // The axis moved by d between the two readings and their mean was used: it is off by at
     // most d/2, rectangular distribution, u = d/(2√3) (GUM, JCGM 100:2008, 4.3.7).
     let u_drift = info.datum_drift_um.unwrap_or(0.0).abs() * 1e-3 / (2.0 * 3f64.sqrt());
-    let source = match calib {
-        // A calibration from before issue #84 does not say; the frames still do.
-        Some(c) if c.source.is_some() => {
-            combine_sources([info.source.as_deref(), c.source.as_deref()])
-        }
-        _ => info.source.clone(),
-    };
-    if source.as_deref() == Some(SOURCE_SIM) {
+    let source = calib.map_or(info.source, |c| info.source.with(c.source));
+    if source == Source::Sim {
         warnings.push("made from simulated data: not a measurement".into());
     }
     // Bin by Z.
@@ -733,6 +712,10 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sim() -> EdgesInfo {
+        EdgesInfo::new(Source::Sim)
+    }
     use core::f64::consts::TAU;
 
     fn row(frame: u64, z: f64, th: f64, x: f64) -> EdgeRow {
@@ -745,7 +728,7 @@ mod tests {
             x_mm: x,
             sigma_um: 0.5,
             polarity: 1,
-            method: "fit".into(),
+            method: Method::Fit,
             flags: 0,
             sigma_px: 0.03,
             width_px: 2.0,
@@ -767,7 +750,7 @@ mod tests {
                     row(i, 0.0, t, x)
                 })
                 .collect();
-            let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+            let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
             // it survives the file
             let q = Profile::parse(&p.to_json()).unwrap();
             assert_eq!(q.samples[0].form.is_some(), p.samples[0].form.is_some());
@@ -790,7 +773,14 @@ mod tests {
         let third: Vec<EdgeRow> = (0..50)
             .map(|i| row(i, 0.0, TAU / 150.0 * i as f64, 10.0))
             .collect();
-        let p = build(&third, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let p = build(
+            &third,
+            &sim(),
+            &ProfileOptions::default(),
+            None,
+            Method::Fit,
+        )
+        .unwrap();
         assert_eq!(p.samples[0].form, None);
         assert!(!p.to_json().contains("form_min"));
     }
@@ -826,7 +816,7 @@ mod tests {
         let off = 15f64.to_radians();
         for both in [false, true] {
             let rows = hexagon_scan(625.0, 17.0, off, both);
-            let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+            let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
             for s in &p.samples {
                 assert!((2.0 * s.r_mean - 18.9606).abs() < 1e-3, "{s:?}");
                 assert!(s.r_max - s.r_min < 1e-9);
@@ -838,7 +828,8 @@ mod tests {
         for rpm in (200..=900).step_by(5) {
             for corner in [0.0, 5.0, 10.0, 15.0, 20.0, 30.0f64] {
                 let rows = hexagon_scan(rpm as f64, 17.0, corner.to_radians(), false);
-                let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+                let p =
+                    build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
                 assert!(!p.samples.iter().any(round), "{rpm} /min, {corner} deg");
             }
         }
@@ -851,7 +842,7 @@ mod tests {
         // gap over 15 deg. At 600 /min 25 frames make exactly 2 turns: gaps of 14.4 deg.
         for rpm in [604.0, 600.0, 300.0, 120.0] {
             let rows = hexagon_scan(rpm, 17.0, 0.0, false);
-            let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+            let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
             assert!(p
                 .samples
                 .iter()
@@ -861,7 +852,7 @@ mod tests {
         // Without an encoder nothing is known about the angles: NO_RUNOUT_FIT says so.
         let mut rows = hexagon_scan(625.0, 17.0, 0.0, false);
         rows.iter_mut().for_each(|r| r.theta_rad = f64::NAN);
-        let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
         let f = p.samples[5].flags;
         assert!(f & flags::NO_RUNOUT_FIT != 0 && f & flags::COARSE_ANGLES == 0);
     }
@@ -883,7 +874,7 @@ mod tests {
                 fr += 1;
             }
         }
-        let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
         assert_eq!(p.samples.len(), 20);
         for s in &p.samples {
             let r = if s.z < -1.0 { 10.0 } else { 8.0 };
@@ -924,11 +915,11 @@ mod tests {
         let info = EdgesInfo {
             datum_drift_um: Some(-1.5),
             datum_invalid: Some("axis moved".into()),
-            ..Default::default()
+            ..sim()
         };
         let o = ProfileOptions::default();
-        let one = build_with(&rows(false), &info, &o, None, Method::Fit).unwrap();
-        let two = build_with(&rows(true), &info, &o, None, Method::Fit).unwrap();
+        let one = build(&rows(false), &info, &o, None, Method::Fit).unwrap();
+        let two = build(&rows(true), &info, &o, None, Method::Fit).unwrap();
         assert!((one.samples[0].u95_um - 2.0 * 1.5 / 3f64.sqrt()).abs() < 1e-6);
         assert!(two.samples[0].u95_um < 1e-6);
         assert!(one.warnings.iter().any(|w| w.ends_with("axis moved")));
@@ -943,11 +934,11 @@ mod tests {
             .collect();
         let info = EdgesInfo {
             z_invalid: Some("counts lost".into()),
-            ..Default::default()
+            ..sim()
         };
         let o = ProfileOptions::default();
-        let good = build(&rows, &o, None, Method::Fit).unwrap();
-        let mut bad = build_with(&rows, &info, &o, None, Method::Fit).unwrap();
+        let good = build(&rows, &sim(), &o, None, Method::Fit).unwrap();
+        let mut bad = build(&rows, &info, &o, None, Method::Fit).unwrap();
         assert_eq!(bad.samples.len(), 2);
         assert!(bad.warnings.iter().any(|w| w.ends_with("counts lost")));
         for s in &mut bad.samples {
@@ -964,13 +955,20 @@ mod tests {
         let mut rows: Vec<EdgeRow> = (0..40)
             .map(|k| row(k, -5.0, k as f64 * TAU / 40.0, 10.0))
             .collect();
-        let clean = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let clean = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
         rows.push(row(40, f64::NAN, f64::NAN, 10.0));
         rows.push(row(41, -5.0, f64::NAN, 10.0));
-        let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
         assert_eq!(p.samples, clean.samples);
         assert!(p.warnings.iter().any(|w| w.starts_with("2 of 42 frames")));
-        assert!(build(&rows[40..41], &ProfileOptions::default(), None, Method::Fit).is_err());
+        assert!(build(
+            &rows[40..41],
+            &sim(),
+            &ProfileOptions::default(),
+            None,
+            Method::Fit
+        )
+        .is_err());
     }
 
     #[test]
@@ -983,7 +981,7 @@ mod tests {
             rows.push(row(k, 0.0, th, -1.0 + 0.003));
             rows.push(row(k, 0.0, th, 1.0 + 0.003));
         }
-        let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
         assert_eq!(p.samples.len(), 1);
         assert!((p.samples[0].r_mean - 1.0).abs() < 1e-12);
         assert_eq!(p.samples[0].datum, "two-edge");
@@ -1021,7 +1019,7 @@ mod tests {
             datum_z_mm: Some(-10.0),
             ..Default::default()
         };
-        let p = build(&rows, &o, None, Method::Fit).unwrap();
+        let p = build(&rows, &sim(), &o, None, Method::Fit).unwrap();
         assert!((p.samples[0].u95_um - 20.0 / 3f64.sqrt()).abs() < 1e-6);
         assert_eq!(p.guideway, Some(g));
         assert!(!p.u95_excludes.iter().any(|e| e == excludes::GUIDEWAY));
@@ -1032,22 +1030,22 @@ mod tests {
                 [row(k, -60.0, th, -1.0), row(k, -60.0, th, 1.0)]
             })
             .collect();
-        let p = build(&two, &o, None, Method::Fit).unwrap();
+        let p = build(&two, &sim(), &o, None, Method::Fit).unwrap();
         assert!(p.samples[0].u95_um < 1e-6);
         // Without the term the profile says so; without a datum Z it is refused.
-        let p = build(&rows, &ProfileOptions::default(), None, Method::Fit).unwrap();
+        let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
         assert_eq!(p.u95_excludes[0], excludes::GUIDEWAY);
         let no_z = ProfileOptions {
             datum_z_mm: None,
             ..o
         };
-        assert!(build(&rows, &no_z, None, Method::Fit).is_err());
+        assert!(build(&rows, &sim(), &no_z, None, Method::Fit).is_err());
         // A re-zero recorded in the edges file supplies the Z.
         let info = EdgesInfo {
             datum_z_mm: Some(-60.0),
-            ..Default::default()
+            ..sim()
         };
-        let p = build_with(&rows, &info, &no_z, None, Method::Fit).unwrap();
+        let p = build(&rows, &info, &no_z, None, Method::Fit).unwrap();
         assert!(p.samples[0].u95_um < 1e-6);
     }
 
@@ -1072,7 +1070,7 @@ mod tests {
             surface_ra_um: Some(1.6),
             ..Default::default()
         };
-        let p = build(&rows, &o, None, Method::Fit).unwrap();
+        let p = build(&rows, &sim(), &o, None, Method::Fit).unwrap();
         assert!((p.samples[0].r_mean - 10.0).abs() < 1e-9);
         assert_eq!(p.surface, Some(Surface::turned(1.6)));
         assert!(p.u95_excludes.iter().any(|e| e == excludes::SURFACE));
@@ -1084,27 +1082,19 @@ mod tests {
         // as measured) and docs/formats/edges-v1.md `source` (issue #84). No outside
         // reference: regression test.
         let rows = [row(0, 0.0, 0.0, 10.0)];
-        let of = |s: Option<&str>| {
-            let info = EdgesInfo {
-                source: s.map(String::from),
-                ..Default::default()
-            };
-            build_with(&rows, &info, &ProfileOptions::default(), None, Method::Fit).unwrap()
+        let of = |s: Source| {
+            let info = EdgesInfo::new(s);
+            build(&rows, &info, &ProfileOptions::default(), None, Method::Fit).unwrap()
         };
-        let p = of(Some("sim"));
-        assert_eq!(p.source.as_deref(), Some("sim"));
+        let p = of(Source::Sim);
+        assert_eq!(p.source, Source::Sim);
         assert!(p.warnings.iter().any(|w| w.contains("simulated")));
-        assert_eq!(of(Some("sensor")).source.as_deref(), Some("sensor"));
-        assert!(!of(None).to_json().contains("\"source\""));
-        let c = |v: &[Option<&str>]| combine_sources(v.iter().copied());
-        assert_eq!(c(&[Some("sensor"), Some("sim")]).as_deref(), Some("sim"));
-        assert_eq!(c(&[None, Some("sim")]).as_deref(), Some("sim"));
-        assert_eq!(
-            c(&[Some("sensor"), Some("sensor")]).as_deref(),
-            Some("sensor")
-        );
-        assert_eq!(c(&[Some("sensor"), None]), None);
-        assert_eq!(c(&[]), None);
+        let p = of(Source::Sensor);
+        assert_eq!(p.source, Source::Sensor);
+        assert!(!p.warnings.iter().any(|w| w.contains("simulated")));
+        let (sim, sensor) = (Source::Sim, Source::Sensor);
+        assert_eq!((sensor.with(sim), sim.with(sensor)), (sim, sim));
+        assert_eq!(sensor.with(sensor), sensor);
     }
 
     #[test]
@@ -1123,13 +1113,12 @@ mod tests {
             ..Default::default()
         };
         let info = EdgesInfo {
-            source: Some("sim".into()),
             z_range_mm: Some((0.0, 1.0)),
-            ..Default::default()
+            ..sim()
         };
         let mut rows: Vec<EdgeRow> = (0..8).map(|k| row(k, 0.0, 0.0, 10.0)).collect();
         rows.extend((8..16).map(|k| row(k, 0.1, 0.0, 9.0)));
-        let p = build_with(&rows, &info, &o, None, Method::Fit).unwrap();
+        let p = build(&rows, &info, &o, None, Method::Fit).unwrap();
         let j: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
         for v in [
             &j,

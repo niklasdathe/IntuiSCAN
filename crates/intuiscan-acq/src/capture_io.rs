@@ -22,12 +22,9 @@ pub fn read_capture(dir: &Path) -> Result<(Capture, Vec<String>), AcqError> {
     let meta = String::from_utf8(rd(META_FILE)?)
         .map_err(|e| AcqError::Format(format!("meta.json: {e}")))?;
     let frames = rd(FRAMES_FILE)?;
-    let aux = match fs::read_to_string(dir.join(AUX_FILE)) {
-        Ok(t) => Some(t),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => return Err(e.into()),
-    };
-    Capture::from_parts(&meta, &frames, aux.as_deref()).map_err(AcqError::Format)
+    let aux = String::from_utf8(rd(AUX_FILE)?)
+        .map_err(|e| AcqError::Format(format!("{AUX_FILE}: {e}")))?;
+    Capture::from_parts(&meta, &frames, &aux).map_err(AcqError::Format)
 }
 
 /// Write a capture directory (creates it). Never writes `truth.json`.
@@ -46,12 +43,12 @@ pub fn write_capture(dir: &Path, cap: &Capture) -> Result<(), AcqError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use intuiscan_core::raw::{AuxRow, Meta};
+    use intuiscan_core::raw::{AuxRow, Meta, Source};
 
     #[test]
     fn write_read_round_trip() {
         // Reference: docs/formats/raw-v1.md (LE u16 row-major, aux.csv header).
-        let mut meta = Meta::tcd1304("sim");
+        let mut meta = Meta::tcd1304(Source::Sim);
         meta.pixels = 6;
         meta.active_first = 1;
         meta.active_count = 4;

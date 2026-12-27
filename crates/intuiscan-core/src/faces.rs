@@ -83,11 +83,11 @@ pub struct Axial {
     /// Standard uncertainty (k = 1) that grows with the length, µm per mm: scale and
     /// temperature. The same for every face, so only the distance of two faces counts.
     pub u_per_mm_um: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub z_scale_um: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub z_scale_over_mm: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub part_temp_k: Option<f64>,
     /// Known sources that are not contained ([`excludes`]).
     pub excludes: Vec<String>,
@@ -422,7 +422,8 @@ pub fn find(
 mod tests {
     use crate::edge::Method;
     use crate::edges_io::{EdgeRow, EdgesInfo};
-    use crate::profile::{build_with, Profile, ProfileOptions};
+    use crate::profile::{build, Profile, ProfileOptions};
+    use crate::raw::Source;
 
     /// A scan of radius `r(z)` seen through an evenly lit slice: the reading is the radius that
     /// has the larger share of the light for steps, and the mean for `blend`.
@@ -448,7 +449,7 @@ mod tests {
                 x_mm: r(z),
                 sigma_um: 0.4,
                 polarity: 1,
-                method: "fit".into(),
+                method: Method::Fit,
                 flags: 0,
                 sigma_px: 0.02,
                 width_px: 2.0,
@@ -457,9 +458,9 @@ mod tests {
             .collect();
         let info = EdgesInfo {
             z_range_mm: Some(z),
-            ..Default::default()
+            ..EdgesInfo::new(Source::Sim)
         };
-        build_with(&rows, &info, &opts, None, Method::Fit).unwrap()
+        build(&rows, &info, &opts, None, Method::Fit).unwrap()
     }
 
     fn shaft(z: f64) -> f64 {

@@ -86,7 +86,7 @@ slit edges show burrs; fiducials none; quantity 1. Expect an engineering questio
 "irregular" apertures (label segments) — answer: cut all paste-layer features as drawn.
 
 Regenerate after changing a size: `python3 stencil/make_stencil.py` (needs matplotlib for
-the preview); test: `python -m pytest stencil/test_make_stencil.py` (gerbonara optional).
+the preview); test: `python -m pytest stencil/test_make_stencil.py` (needs gerbonara).
 
 ## 3. Owner's existing SolidCraft test strips (inspected)
 

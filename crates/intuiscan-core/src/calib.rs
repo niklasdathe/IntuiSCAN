@@ -34,6 +34,7 @@ use crate::harmonic::fit_first_harmonic;
 use crate::math::{lstsq, median};
 use crate::pipeline::{median_light, FrameEdges};
 use crate::preprocess::NoiseModel;
+use crate::raw::Source;
 use crate::sweep::fit_sweep_map;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -47,40 +48,52 @@ pub const CV_TOL_UM: f64 = 0.01;
 /// Noise floor added to every observation σ (mm): 0.1 µm. Assumed.
 pub const SIGMA_FLOOR_MM: f64 = 1e-4;
 
-/// A certified artifact (gauge pin per DIN 2269 / ISO 286 class, or a knife edge at a
-/// known position).
+/// A certified artifact: every value is given, nothing is assumed.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Artifact {
     pub id: String,
-    /// "pin" or "edge".
-    #[serde(default = "default_kind")]
-    pub kind: String,
-    /// Certified diameter of a pin (mm).
-    #[serde(default)]
-    pub diameter_mm: f64,
-    /// Standard uncertainty (k = 1) of the diameter, µm.
-    #[serde(default)]
-    pub u_diameter_um: f64,
-    /// Radial position of the pin centre (mm); 0 = on the spindle axis.
-    #[serde(default)]
-    pub center_x_mm: f64,
-    /// For kind = "edge": the known X of the edge (mm) and its standard uncertainty.
-    #[serde(default)]
-    pub x_mm: f64,
-    #[serde(default)]
-    pub u_x_um: f64,
-    /// For kind = "edge": +1 top-type (bright at larger X), −1 bottom-type.
-    #[serde(default = "one")]
-    pub side: i8,
-    #[serde(default)]
+    #[serde(flatten)]
+    pub shape: Shape,
+    /// Certificate or traceability record.
     pub certificate: String,
 }
 
-fn default_kind() -> String {
-    "pin".into()
+/// `kind` of an [`Artifact`].
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Shape {
+    Pin(Pin),
+    Edge(KnifeEdge),
 }
-fn one() -> i8 {
-    1
+
+/// Gauge pin (DIN 2269 / ISO 286 class).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct Pin {
+    /// Certified diameter (mm).
+    pub diameter_mm: f64,
+    /// Standard uncertainty (k = 1) of the diameter, µm.
+    pub u_diameter_um: f64,
+    /// Radial position of the pin centre (mm); 0 = on the spindle axis.
+    pub center_x_mm: f64,
+}
+
+/// Straight edge at a known position.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct KnifeEdge {
+    /// X of the edge (mm) and its standard uncertainty (µm).
+    pub x_mm: f64,
+    pub u_x_um: f64,
+    /// +1 top-type (bright at larger X), −1 bottom-type.
+    pub side: i8,
+}
+
+impl Artifact {
+    pub fn pin(&self) -> Option<&Pin> {
+        match &self.shape {
+            Shape::Pin(p) => Some(p),
+            Shape::Edge(_) => None,
+        }
+    }
 }
 
 /// `artifacts.json`.
@@ -88,12 +101,7 @@ fn one() -> i8 {
 pub struct ArtifactSet {
     pub format: String,
     pub artifacts: Vec<Artifact>,
-    /// Capture directory name (last path component) → artifact id. Captures not listed
-    /// fall back to `meta.json` `artifact_id`.
-    #[serde(default)]
-    pub captures: BTreeMap<String, String>,
     /// Sign of dX/du (+1: X grows with u). Determined from the data when absent.
-    #[serde(default)]
     pub orientation: Option<i8>,
 }
 
@@ -138,10 +146,9 @@ pub struct Observation {
     #[serde(deserialize_with = "nan_if_null")]
     pub temp_lens_c: f64,
     /// Mean Z of the capture (mm): where the centerline was measured (issue #83).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub z_mm: Option<f64>,
+    #[serde(deserialize_with = "nan_if_null")]
+    pub z_mm: f64,
     /// Residual of the frozen fit (µm).
-    #[serde(default)]
     pub resid_um: f64,
 }
 
@@ -171,7 +178,7 @@ pub struct MethodMap {
     pub degree_scan: Vec<DegreeScore>,
     pub observations: Vec<Observation>,
     /// Fine map from swept pins, added to the polynomial (issue #103).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<FieldMap>,
 }
 
@@ -201,9 +208,7 @@ pub struct FieldMap {
 pub struct Calibration {
     pub format: String,
     pub id: String,
-    #[serde(default)]
     pub created: String,
-    #[serde(default)]
     pub params_version: String,
     pub active_count: usize,
     pub u_ref: f64,
@@ -213,24 +218,18 @@ pub struct Calibration {
     /// Calibrated range of u (px): outside → edges-v1 bit 5.
     pub u_range: [f64; 2],
     pub maps: BTreeMap<String, MethodMap>,
-    #[serde(default)]
     pub template: Option<Template>,
-    #[serde(default)]
     pub noise: Option<NoiseModel>,
     pub artifacts: Vec<Artifact>,
-    #[serde(default)]
     pub warnings: Vec<String>,
-    /// Head temperature coefficient of the centerline (issue #7); absent in older files.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Head temperature coefficient of the centerline (issue #7), with a thermal step.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub thermal: Option<Thermal>,
-    /// raw-v1 `source` of the calibration captures: `sim` as soon as one of them was
-    /// simulated (issue #84); absent in older files or when no capture says.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
+    /// Origin of the calibration captures (issue #84).
+    pub source: Source,
     /// Open-beam signal of the calibration captures (counts, median): the sensor's charge
-    /// transfer loss shifts edges when the light later differs (issues #141, #152). Absent
-    /// in older files.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// transfer loss shifts edges when the light later differs (issues #141, #152); `None`
+    /// when no capture had a flat.
     pub signal_counts: Option<f64>,
 }
 
@@ -259,7 +258,6 @@ pub struct ThermalCoef {
     /// dX_mid/dT_head (mm/K).
     pub k_mm_per_k: f64,
     /// Standard uncertainty of k (mm/K); absent with only two captures.
-    #[serde(default)]
     pub u_k_mm_per_k: Option<f64>,
     /// Per capture: mean head temperature (°C) and mean two-edge mid-point (mm).
     pub temps_c: Vec<f64>,
@@ -272,11 +270,11 @@ pub const THERMAL_MIN_SPAN_K: f64 = 1.0;
 
 impl Calibration {
     /// Z (mm) of the calibrated centerline: the mean over the observations of `m`.
-    /// `None` for files written before issue #83.
+    /// `None` when a capture had no Z.
     pub fn datum_z_mm(&self, m: Method) -> Option<f64> {
-        let z: Option<Vec<f64>> = self.map(m)?.observations.iter().map(|o| o.z_mm).collect();
-        let z = z.filter(|z| !z.is_empty())?;
-        Some(z.iter().sum::<f64>() / z.len() as f64)
+        let obs = &self.map(m)?.observations;
+        let z = obs.iter().map(|o| o.z_mm).sum::<f64>() / obs.len() as f64;
+        z.is_finite().then_some(z)
     }
 
     /// Centerline correction (mm) to subtract from X at head temperature `temp_c`:
@@ -285,15 +283,7 @@ impl Calibration {
         let Some(th) = &self.thermal else {
             return 0.0;
         };
-        let key = if th.coeffs.contains_key(m.as_str()) {
-            m.as_str()
-        } else {
-            "fit"
-        };
-        match th.coeffs.get(key) {
-            Some(c) => c.k_mm_per_k * (temp_c - th.temp_ref_head_c),
-            None => 0.0,
-        }
+        th.coeffs[m.as_str()].k_mm_per_k * (temp_c - th.temp_ref_head_c)
     }
 
     /// Mean two-edge mid-point X (mm) of a capture under this calibration, and its mean
@@ -429,6 +419,13 @@ impl Calibration {
                 c.format
             ));
         }
+        if let Some(t) = &c.template {
+            if t.width_u_px.len() != t.width_px.len() {
+                return Err(
+                    "calib.json: template: width_u_px and width_px differ in length".into(),
+                );
+            }
+        }
         Ok(c)
     }
 
@@ -437,13 +434,7 @@ impl Calibration {
     }
 
     pub fn map(&self, m: Method) -> Option<&MethodMap> {
-        self.maps.get(m.as_str()).or_else(|| {
-            if m == Method::Tpl {
-                self.maps.get("fit")
-            } else {
-                None
-            }
-        })
+        self.maps.get(m.as_str())
     }
 
     fn basis(&self, u: f64, d: usize) -> (Vec<f64>, f64) {
@@ -523,7 +514,7 @@ pub fn infer_orientation(caps: &[CalCapture]) -> Option<i8> {
     let mut votes = 0i64;
     for c in caps {
         // a swept pin may leave the field on either side, so its lone edges say nothing
-        if c.artifact.kind != "pin" || c.sweep {
+        if c.artifact.pin().is_none() || c.sweep {
             continue;
         }
         if let Some(fr) = c
@@ -552,7 +543,7 @@ fn axis_side(caps: &[CalCapture], u_ref: f64) -> Option<i8> {
     let mut s = 0.0;
     for c in caps
         .iter()
-        .filter(|c| !c.sweep && c.artifact.kind == "pin" && c.artifact.center_x_mm == 0.0)
+        .filter(|c| !c.sweep && c.artifact.pin().is_some_and(|p| p.center_x_mm == 0.0))
     {
         for f in c.edges.values().next()? {
             if f.edges.len() == 2 {
@@ -641,21 +632,18 @@ pub fn observations(caps: &[CalCapture], m: Method, o: i8) -> Vec<Observation> {
         }
         let th_c = mean_finite(frames.iter().map(|f| f.temp_head_c));
         let tl_c = mean_finite(frames.iter().map(|f| f.temp_lens_c));
-        let z = Some(mean_finite(frames.iter().map(|f| f.z_mm))).filter(|z| z.is_finite());
-        let (x_top, x_bot, ux) = if a.kind == "edge" {
-            let x = a.x_mm;
-            if a.side >= 0 {
-                (Some(x), None, a.u_x_um)
-            } else {
-                (None, Some(x), a.u_x_um)
+        let z = mean_finite(frames.iter().map(|f| f.z_mm));
+        let (x_top, x_bot, ux) = match a.shape {
+            Shape::Edge(e) if e.side >= 0 => (Some(e.x_mm), None, e.u_x_um),
+            Shape::Edge(e) => (None, Some(e.x_mm), e.u_x_um),
+            Shape::Pin(p) => {
+                let r = 0.5 * p.diameter_mm;
+                (
+                    Some(p.center_x_mm + r),
+                    Some(p.center_x_mm - r),
+                    0.5 * p.u_diameter_um,
+                )
             }
-        } else {
-            let r = 0.5 * a.diameter_mm;
-            (
-                Some(a.center_x_mm + r),
-                Some(a.center_x_mm - r),
-                0.5 * a.u_diameter_um,
-            )
         };
         // At least half of the frames must show the edge.
         let min_n = (frames.len() / 2).max(1);
@@ -1012,6 +1000,7 @@ pub fn calibrate(
     template: Option<Template>,
     noise: Option<NoiseModel>,
     params_version: &str,
+    source: Source,
     created: &str,
     mut warnings: Vec<String>,
 ) -> Result<Calibration, String> {
@@ -1022,10 +1011,11 @@ pub fn calibrate(
         None => match infer_orientation(caps).or_else(|| axis_side(caps, u_ref)) {
             Some(o) => o,
             None => {
-                warnings.push(
-                    "orientation not determinable from single-edge frames; +1 assumed".into(),
-                );
-                1
+                return Err(
+                    "calibrate: the captures do not show which way X grows on the sensor: \
+                     give `orientation` in artifacts.json"
+                        .into(),
+                )
             }
         },
     };
@@ -1089,7 +1079,7 @@ pub fn calibrate(
         artifacts: set.artifacts.clone(),
         warnings,
         thermal: None,
-        source: None,
+        source,
         signal_counts,
     })
 }
@@ -1111,7 +1101,7 @@ mod tests {
             ecc_px: f64::NAN,
             temp_head_c: 20.0,
             temp_lens_c: 20.0,
-            z_mm: Some(-10.0),
+            z_mm: -10.0,
             resid_um: 0.0,
         }
     }
@@ -1326,7 +1316,7 @@ mod tests {
             artifacts: vec![],
             warnings: vec![],
             thermal: None,
-            source: Some("sim".into()),
+            source: Source::Sim,
             signal_counts: None,
         };
         assert_eq!(cal.datum_z_mm(Method::Fit), Some(-10.0));
@@ -1389,12 +1379,22 @@ mod tests {
         assert_eq!(set.artifacts.len(), 2);
         let p = set.get("p4.5").unwrap();
         assert_eq!(
-            (p.kind.as_str(), p.diameter_mm, p.center_x_mm),
-            ("pin", 4.5012, 0.0)
+            p.shape,
+            Shape::Pin(Pin {
+                diameter_mm: 4.5012,
+                u_diameter_um: 0.5,
+                center_x_mm: 0.0
+            })
         );
         let e = set.get("blade1").unwrap();
-        assert_eq!((e.kind.as_str(), e.x_mm, e.side), ("edge", 41.25, 1));
-        assert_eq!(set.captures["cal_p4.5"], "p4.5");
+        assert_eq!(
+            e.shape,
+            Shape::Edge(KnifeEdge {
+                x_mm: 41.25,
+                u_x_um: 1.0,
+                side: 1
+            })
+        );
         assert_eq!(set.orientation, Some(1));
     }
 

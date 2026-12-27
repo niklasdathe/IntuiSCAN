@@ -33,9 +33,9 @@ def profile(rpm, tmp, n=600):
     at = np.arange(n) * rpm / 60 / FPS          # turns
     t = 2 * np.pi * at
     x = radius(t)
-    rows = [f"{i},0,{-6 + DZ * at[i]:.6f},{t[i]:.9f},2000,{x[i]:.6f},0.5,1,fit,0" for i in range(n)]
+    rows = [f"{i},0,{-6 + DZ * at[i]:.6f},{t[i]:.9f},2000,{x[i]:.6f},0.5,1,fit,0,nan,nan,nan" for i in range(n)]
     e, o = Path(tmp) / f"{rpm}.csv", Path(tmp) / f"{rpm}.json"
-    e.write_text("frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags\n" + "\n".join(rows) + "\n")
+    e.write_text("# source=sim\nframe,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags,sigma_px,width_px,contrast\n" + "\n".join(rows) + "\n")
     subprocess.run([CLI, "profile", e, "--out", o], check=True, capture_output=True)
     return json.loads(o.read_text())["samples"]
 

@@ -83,10 +83,7 @@ part geometry + machine kinematics ──► physical-optics edge image ──�
 
 * **Estimator used.** All accuracy numbers come from the real Rust runtime: the
   `intuiscan` CLI (`target/release/intuiscan`, subcommands `replay`, `calibrate`,
-  `profile`) called by `sim/e2e/pipeline.py`. While the CLI was still a stub, a thin
-  driver over the same library functions (`sim/e2e/rust_bridge`, `process_capture`,
-  `to_rows`, `calibrate`) was used; it stays as a fallback. The Python port
-  `ref_estimator.py` is only a cross-check and produced no reported number.
+  `profile`) called by `sim/e2e/pipeline.py`.
 * **Optics map.** `sim/optics/receiver.py` `build_system(params, seed, model="trace")`:
   real ray trace of the v0.2 bi-telecentric receiver with the `cheap_k9` tolerance set,
   its thermal model `perturb_thermal`, and `map(X, Y)` → `u_px`, telecentricity,
@@ -979,9 +976,8 @@ samples against a CMM or micrometer; T7 dust on the window before and after the 
 
 - Code: `sim/e2e/` — `imaging.py` (edge optics), `sensor.py`, `scenes.py` (parts, machine,
   builds, raw-v1 writer), `optics_model.py` (adapter to `sim/optics`), `campaign.py`
-  (calibration sets, scoring), `pipeline.py` (Rust CLI / bridge), `study_*.py`,
-  `run_all.py`, `rust_bridge/` (fallback driver over intuiscan-core), `ref_estimator.py`
-  (Python cross-check only), `tests/`.
+  (calibration sets, scoring), `pipeline.py` (runs the Rust CLI), `study_*.py`,
+  `run_all.py`, `tests/`.
 - Numbers: `sim/e2e/out/{imaging,thick_bias,l1,sensor,calib_b1,datum,profile,mc,stray,ptc,surface,field_end,transfer}.json`,
   TLS-2e: `*_tls2.json`.
 - Figures: `docs/figures/sim/*.png` (all labelled "simulation (prediction)").

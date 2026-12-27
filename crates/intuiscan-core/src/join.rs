@@ -28,7 +28,6 @@
 
 use crate::math::{lstsq, median};
 use crate::profile::{flags::Z_INVALID, Profile, Sample, Shoulder};
-use crate::raw::combine_sources;
 use serde::{Deserialize, Serialize};
 
 /// How closely a given length has to agree with the shape (mm): a calliper reading, and the
@@ -364,7 +363,7 @@ pub fn join(first: &Profile, second: &Profile, opts: &JoinOptions) -> Result<Pro
         calibration,
         method,
         dz: slack,
-        source: combine_sources([first.source.as_deref(), second.source.as_deref()]),
+        source: first.source.with(second.source),
         // each scan has its own datum Z; the term is in every sample's u95_um already
         guideway: None,
         surface: first.surface.filter(|_| first.surface == second.surface),
@@ -584,7 +583,7 @@ pub fn extend(first: &Profile, second: &Profile, shift_mm: f64) -> Result<Profil
         }
     }
     out.dz = first.dz.max(second.dz);
-    out.source = combine_sources([first.source.as_deref(), second.source.as_deref()]);
+    out.source = first.source.with(second.source);
     out.surface = first.surface.filter(|_| first.surface == second.surface);
     // each scan has its own slide position; the term is in every sample's u95_um already
     out.guideway = None;
@@ -873,6 +872,7 @@ fn clamping(c: &Curve) -> Option<Clamping> {
 mod tests {
     use super::*;
     use crate::profile::{excludes, flags, PROFILE_FORMAT};
+    use crate::raw::Source;
 
     /// How a part of length `l` stands in one scan.
     struct Setup {
@@ -949,7 +949,7 @@ mod tests {
             calibration: "cal-x".into(),
             method: "fit".into(),
             dz,
-            source: Some("sim".into()),
+            source: Source::Sim,
             guideway: None,
             surface: None,
             u95_excludes: vec![excludes::SURFACE.into()],

@@ -7,10 +7,11 @@
 
 use intuiscan_acq::capture_io::{read_capture, write_capture};
 use intuiscan_core::calib::Calibration;
+use intuiscan_core::edge::Method;
 use intuiscan_core::edges_io;
 use intuiscan_core::math::{norm_cdf_integral as g, SplitMix64};
 use intuiscan_core::profile::Profile;
-use intuiscan_core::raw::{AuxRow, Capture, Meta};
+use intuiscan_core::raw::{AuxRow, Capture, Meta, Source};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -47,7 +48,7 @@ fn tmp(tag: &str) -> PathBuf {
 }
 
 fn meta(kind: &str) -> Meta {
-    let mut m = Meta::tcd1304("sim");
+    let mut m = Meta::tcd1304(Source::Sim);
     m.kind = kind.into();
     m.z_um_per_count = Some(1.0);
     m.theta_counts_per_rev = Some(4096.0);
@@ -303,8 +304,8 @@ fn calibrate_then_measure_unseen_pin_and_shaft() {
     let p = Profile::parse(&std::fs::read_to_string(&prof).unwrap()).unwrap();
     // The synthetic frames say `"source": "sim"` (raw-v1): so must every file made from
     // them (issue #84). The pins stood at z = 0, the datum of the slide term (#83).
-    assert_eq!(cal.source.as_deref(), Some("sim"));
-    assert_eq!(p.source.as_deref(), Some("sim"));
+    assert_eq!(cal.source, Source::Sim);
+    assert_eq!(p.source, Source::Sim);
     assert_eq!(p.guideway.unwrap().datum_z_mm, 0.0);
     let clean: Vec<_> = p.samples.iter().filter(|x| x.flags == 0).collect();
     assert!(clean[0].u95_um > clean[clean.len() - 1].u95_um + 2.0);
@@ -371,7 +372,7 @@ fn threshold_method_is_selectable_and_biased_by_construction_only_slightly() {
     ]);
     assert!(ok, "{out}");
     let rows = edges_io::parse(&std::fs::read_to_string(&edges).unwrap()).unwrap();
-    assert!(rows.iter().all(|r| r.method == "thr"));
+    assert!(rows.iter().all(|r| r.method == Method::Thr));
     // Diameter = x_top − x_bot per frame.
     let mut d = Vec::new();
     for pair in rows.chunks(2) {
@@ -872,7 +873,7 @@ fn join_two_scans_from_the_command_line() {
                 let z = -(k as f64) / 10.0;
                 let r = r(-z);
                 format!(
-                    r#"{{"z":{z},"r_mean":{r},"r_min":{r},"r_max":{r},"runout":0.0,"n":12,"u95_um":1.0,"flags":0,"datum":"centerline"}}"#
+                    r#"{{"z":{z},"r_mean":{r},"r_min":{r},"r_max":{r},"runout":0.0,"n":12,"u95_um":1.0,"flags":0,"datum":"centerline","ecc_phase":null}}"#
                 )
             })
             .collect();
@@ -880,7 +881,7 @@ fn join_two_scans_from_the_command_line() {
         std::fs::write(
             &p,
             format!(
-                r#"{{"format":"intuiscan-profile-v1","units":"mm","axes":"","calibration":"c","method":"fit","dz":0.1,"samples":[{}],"shoulders":[]}}"#,
+                r#"{{"format":"intuiscan-profile-v1","units":"mm","axes":"","calibration":"c","method":"fit","dz":0.1,"source":"sim","u95_excludes":[],"samples":[{}],"shoulders":[],"faces":[],"warnings":[]}}"#,
                 samples.join(",")
             ),
         )
@@ -910,4 +911,57 @@ fn join_two_scans_from_the_command_line() {
     // the same scan twice is no part turned around
     assert!(!run(&[&a, &a]).status.success());
     let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn what_is_not_understood_is_refused() {
+    // Reference: the usage text of the program: an option that is not in it does nothing, so
+    // a mistyped --guideway would leave its error out of u95_um without a word.
+    let d = tmp("refused");
+    let cap = d.join("cap");
+    write_capture(&cap, &ref_capture("measure", true, 4, 5)).unwrap();
+    let edges = d.join("e.csv");
+    let run = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_intuiscan"))
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            o.status.success(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    let (c, e) = (cap.to_str().unwrap(), edges.to_str().unwrap());
+    assert!(run(&["replay", c, "--out", e]).0);
+    let (ok, err) = run(&["replay", c, "--out", e, "--max-edge", "4"]);
+    assert!(!ok && err.contains("unknown option --max-edge"), "{err}");
+    let (ok, err) = run(&["profile", e, "--out", e, "--guidway", "10/300"]);
+    assert!(!ok && err.contains("unknown option --guidway"), "{err}");
+    // The template of method tpl is part of a calibration.
+    let (ok, err) = run(&["replay", c, "--out", e, "--method", "tpl"]);
+    assert!(!ok && err.contains("needs --calib"), "{err}");
+    std::fs::remove_file(cap.join("aux.csv")).unwrap();
+    assert!(!run(&["replay", c, "--out", e]).0);
+}
+
+#[test]
+fn the_example_capture_reads_with_its_calibration() {
+    // Reference: docs/sim/report.md §13: the simulated Ø20 mm pin comes back within 2 µm.
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sim/e2e/examples/build1");
+    let out = tmp("example").join("e.csv");
+    let r = Command::new(env!("CARGO_BIN_EXE_intuiscan"))
+        .arg("replay")
+        .arg(ex.join("pin20"))
+        .arg("--calib")
+        .arg(ex.join("calib.json"))
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let rows = edges_io::parse(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    let top: Vec<f64> = rows.iter().map(|r| r.x_mm).filter(|x| *x > 0.0).collect();
+    assert_eq!(top.len(), 16);
+    let d = 2.0 * top.iter().sum::<f64>() / 16.0;
+    assert!((d - 20.0).abs() < 2e-3, "{d}");
 }

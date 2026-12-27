@@ -3,11 +3,11 @@
 ## edges-v1.csv (one row per detected edge per frame)
 
 ```
-frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags
+frame,t_us,z_mm,theta_rad,u_px,x_mm,sigma_um,polarity,method,flags,sigma_px,width_px,contrast
 ```
 
-Lines starting with `#` may stand before the header. These keys are defined, readers skip
-any other:
+The header is exactly this line, and every row has all 13 columns. Lines starting with `#` stand before it.
+`source` is required; any other key than these is refused:
 
 ```
 # source=sim
@@ -34,7 +34,8 @@ any other:
 - `x_mm`: physical radial position X (radius from the spindle axis) after calibration.
 - `sigma_um`: 1-σ statistical uncertainty of this single reading from the fit (noise only).
 - `polarity`: `+1` dark→bright with increasing u, `-1` bright→dark.
-- `method`: `fit` (edge-spread model fit) or `thr` (interpolated 50 % threshold).
+- `method`: `fit` (edge-spread model fit), `thr` (interpolated 50 % threshold) or `tpl` (measured edge template).
+- `sigma_px`, `width_px`, `contrast`: uncertainty and width σ of the edge on the sensor (px), and its height (−1 to 1).
 - `flags`: bit 0 saturated, bit 1 low contrast, bit 2 fit did not converge, bit 3 edge
   within 8 px of the field end, bit 4 more edges than expected, bit 5 outside
   calibrated field, bit 6 contamination suspected (flat-field deviation near the edge, a dip of the open beam next to it in the frame, or a fixed dip found across the frames of the capture).
@@ -63,14 +64,14 @@ on: see [calib-v1.md](calib-v1.md). Its artifacts input: [artifacts-v1.md](artif
 |---|---|---|
 | `format`, `units`, `axes`, `dz` | | file format, mm, ISO 841, bin width in Z (mm) |
 | `calibration`, `method` | string | calib-v1 `id` (`none` without one), edge method |
-| `source` | string or absent | **`sim`: made from simulated frames or with a simulated calibration, not a measurement.** `sensor`: real capture. Absent: unknown (files before issue #84) |
+| `source` | string | **`sim`: made from simulated frames or with a simulated calibration, not a measurement.** `sensor`: real capture. |
 | `guideway` | object or absent | the slide straightness contained in `u95_um`: `straightness_um` over `over_mm`, X datum at `datum_z_mm` |
 | `surface` | object or absent | with `profile --surface-ra UM`: `ra_um`, `contact_minus_optical_um` (add it to the diameter to compare with a micrometer) and its standard uncertainty `u_um`; **not** applied to the samples |
-| `u95_excludes` | array | known error sources that `u95_um` does **not** contain (below); absent in files before issue #83, which contain none of them |
+| `u95_excludes` | array | known error sources that `u95_um` does **not** contain (below) |
 | `samples` | array | `z`, `r_mean`, `r_min`, `r_max`, `runout` (mm), `n` (frames), `u95_um`, `flags`, `datum` (`centerline` or `two-edge`), `ecc_phase` (rad); with enough angles also the section's form: `form_min`, `form_max` (mm), `u_ecc_um`, `sigma_um`, `theta_gap` (below) |
 | `shoulders` | array | `z`, `r_before`, `r_after` (mm) |
 | `faces` | array | flat faces: `z`, `r_before`, `r_after` (mm; 0 beyond an end of the part), `u_um` (k = 1, this face alone), `u95_z_um` (k = 2, against Z = 0) (below) |
-| `axial` | object or absent | what `u95_z_um` contains: `slice_mm`, `u_per_mm_um`, `z_scale_um` over `z_scale_over_mm`, `part_temp_k`, and in `excludes` what it does not; absent in files before issue #212 |
+| `axial` | object | what `u95_z_um` contains: `slice_mm`, `u_per_mm_um`, `z_scale_um` over `z_scale_over_mm`, `part_temp_k`, and in `excludes` what it does not |
 | `join` | object or absent | only in a profile made by `intuiscan join` from two scans of a part turned around (below) |
 | `extend` | object or absent | only in a profile made by `intuiscan extend` from two places of the scanner (below) |
 | `warnings` | array of strings | |

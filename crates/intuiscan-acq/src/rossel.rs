@@ -11,7 +11,7 @@
 //! 3694 values are dummies (raw-v1 assumes active pixels 32…3679).
 
 use crate::{AcqError, Frame, LineSource};
-use intuiscan_core::raw::{AuxRow, Meta, TCD1304_ELEMENTS};
+use intuiscan_core::raw::{AuxRow, Meta, Source, TCD1304_ELEMENTS};
 use std::io::{Read, Write};
 
 pub const MAGIC: [u8; 2] = [0x45, 0x52];
@@ -159,7 +159,7 @@ impl<T: Read + Write> RosselSource<T> {
         pix_order: ByteOrder,
     ) -> Result<Self, AcqError> {
         cmd.validate()?;
-        let mut meta = Meta::tcd1304("sensor");
+        let mut meta = Meta::tcd1304(Source::Sensor);
         meta.frame_rate_hz = cmd.frame_rate_hz();
         meta.notes =
             "Rossel protocol; byte orders and active-pixel range unverified on hardware".into();

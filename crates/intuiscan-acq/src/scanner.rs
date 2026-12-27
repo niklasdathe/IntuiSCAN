@@ -5,7 +5,7 @@
 //! and records from it with this code.
 
 use crate::{AcqError, Frame, LineSource};
-use intuiscan_core::raw::{aux_flags, AuxRow, Meta};
+use intuiscan_core::raw::{aux_flags, AuxRow, Meta, Source};
 use intuiscan_wire::packet::{
     command_flags, errors, frame_flags, parse, test_pixel, unpack12, Parsed, FRAME_LEN, NO_TEMP,
 };
@@ -255,7 +255,7 @@ pub struct ScannerSource<T: Read + Write> {
 impl<T: Read + Write> ScannerSource<T> {
     pub fn new(io: T, set: Settings) -> Result<Self, AcqError> {
         let cmd = set.command()?;
-        let mut meta = Meta::tcd1304("sensor");
+        let mut meta = Meta::tcd1304(Source::Sensor);
         meta.frame_rate_hz = rate_hz(&cmd);
         meta.polarity = if set.unity { "inverted" } else { "normal" }.into();
         meta.z_um_per_count = Some(set.z_um_per_count);

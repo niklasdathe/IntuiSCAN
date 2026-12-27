@@ -20,7 +20,7 @@
 //! field for smooth, so the stated uncertainty does **not** contain it. The set of pins is
 //! therefore checked by itself ([`blind_pitches`]) and a gap is reported as a warning.
 
-use crate::calib::{Artifact, CalCapture, FieldMap, MethodMap, Observation, SIGMA_FLOOR_MM};
+use crate::calib::{Artifact, CalCapture, FieldMap, MethodMap, Observation, Pin, SIGMA_FLOOR_MM};
 use crate::edge::{Edge, Method};
 use crate::math::{cholesky_solve, median, spd_inverse};
 
@@ -202,9 +202,11 @@ pub fn fit_sweep_map(
 ) -> Option<MethodMap> {
     let label = m.as_str();
     let mut ids: Vec<&Artifact> = Vec::new();
-    for c in caps.iter().filter(|c| c.artifact.kind == "pin") {
-        if !ids.iter().any(|a| a.id == c.artifact.id) {
-            ids.push(c.artifact);
+    let mut pins: Vec<&Pin> = Vec::new();
+    for a in caps.iter().map(|c| c.artifact) {
+        if let (Some(p), false) = (a.pin(), ids.iter().any(|b| b.id == a.id)) {
+            ids.push(a);
+            pins.push(p);
         }
     }
     let ps = pairs(caps, m, o, &ids);
@@ -217,7 +219,7 @@ pub fn fit_sweep_map(
     // Straight line: scale from the pins, zero at u_ref.
     let k0 = median(
         &ps.iter()
-            .map(|p| ids[p.artifact].diameter_mm / (p.top - p.bottom))
+            .map(|p| pins[p.artifact].diameter_mm / (p.top - p.bottom))
             .collect::<Vec<_>>(),
     );
     let all_u = || {
@@ -247,7 +249,7 @@ pub fn fit_sweep_map(
         let mut row = spline(p.top, 1.0).to_vec();
         row.extend(spline(p.bottom, -1.0));
         row.extend([(ib, -2.0), (id + p.artifact, -1.0)]);
-        let y = ids[p.artifact].diameter_mm - k0 * (p.top - p.bottom);
+        let y = pins[p.artifact].diameter_mm - k0 * (p.top - p.bottom);
         h.add(
             &row,
             y,
@@ -272,11 +274,11 @@ pub fn fit_sweep_map(
     // x_h(u_ref) = 0 only fixes how a constant is shared with X_c.
     h.add(&spline(u_ref, 1.0), 0.0, 1e-5);
     h.add(&[(ib, 1.0)], 0.0, SIGMA_BIAS_MM);
-    for (k, a) in ids.iter().enumerate() {
+    for (k, p) in pins.iter().enumerate() {
         h.add(
             &[(id + k, 1.0)],
             0.0,
-            (a.u_diameter_um * 1e-3).max(SIGMA_FLOOR_MM * 0.1),
+            (p.u_diameter_um * 1e-3).max(SIGMA_FLOOR_MM * 0.1),
         );
     }
 
@@ -320,7 +322,7 @@ pub fn fit_sweep_map(
         let mut row = spline(p.top, 1.0).to_vec();
         row.extend(spline(p.bottom, -1.0));
         row.extend([(ib, -2.0), (id + p.artifact, -1.0)]);
-        let r = ids[p.artifact].diameter_mm - k0 * (p.top - p.bottom) - dot(&row);
+        let r = pins[p.artifact].diameter_mm - k0 * (p.top - p.bottom) - dot(&row);
         ss += r * r;
         chi2 += (r / (k0 * p.sigma_px).hypot(SIGMA_FLOOR_MM * core::f64::consts::SQRT_2)).powi(2);
     }
@@ -361,7 +363,7 @@ pub fn fit_sweep_map(
             "{label}: the map is uncertain by up to {worst:.2} um (k = 1): sweep more frames"
         ));
     }
-    let mut swept: Vec<f64> = ps.iter().map(|p| ids[p.artifact].diameter_mm).collect();
+    let mut swept: Vec<f64> = ps.iter().map(|p| pins[p.artifact].diameter_mm).collect();
     swept.sort_by(f64::total_cmp);
     swept.dedup();
     let blind = blind_pitches(&swept);
@@ -407,9 +409,11 @@ pub fn fit_sweep_map(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::calib::Shape;
     use crate::calib::{calibrate, ArtifactSet, Calibration, ARTIFACTS_FORMAT};
     use crate::math::SplitMix64;
     use crate::pipeline::FrameEdges;
+    use crate::raw::Source;
     use core::f64::consts::PI;
     use std::collections::BTreeMap;
 
@@ -440,10 +444,15 @@ mod tests {
     }
 
     fn art(d: f64) -> Artifact {
-        serde_json::from_value(
-            serde_json::json!({"id": format!("d{d}"), "diameter_mm": d, "u_diameter_um": 0.25}),
-        )
-        .unwrap()
+        Artifact {
+            id: format!("d{d}"),
+            shape: Shape::Pin(Pin {
+                diameter_mm: d,
+                u_diameter_um: 0.25,
+                center_x_mm: 0.0,
+            }),
+            certificate: "simulated".into(),
+        }
     }
 
     fn frames(
@@ -497,12 +506,12 @@ mod tests {
             edges: BTreeMap::from([(Method::Fit, frames(1.0, &[0.0; 100], ripple, &mut rng))]),
             sweep: false,
         }];
-        for a in &arts {
-            let (lo, hi) = (-5.3 + a.diameter_mm / 2.0, 52.3 - a.diameter_mm / 2.0);
+        for (a, &d) in arts.iter().zip(pins) {
+            let (lo, hi) = (-5.3 + d / 2.0, 52.3 - d / 2.0);
             let c: Vec<f64> = (0..800)
                 .map(|i| lo + (hi - lo) * i as f64 / 799.0)
                 .collect();
-            let mut f = frames(a.diameter_mm, &c, ripple, &mut rng);
+            let mut f = frames(d, &c, ripple, &mut rng);
             // The pin then leaves the field on the far side: only its lower edge is seen.
             for i in 790..800 {
                 let mut last = f[i].clone();
@@ -519,10 +528,9 @@ mod tests {
         let set = ArtifactSet {
             format: ARTIFACTS_FORMAT.into(),
             artifacts: arts.clone(),
-            captures: BTreeMap::new(),
             orientation: None,
         };
-        calibrate(&caps, &set, 3648, None, None, "t", "t", vec![]).unwrap()
+        calibrate(&caps, &set, 3648, None, None, "t", Source::Sim, "t", vec![]).unwrap()
     }
 
     /// Largest |X error| (µm) of top edges over X = −4…51 mm, and the largest stated u.

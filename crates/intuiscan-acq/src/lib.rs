@@ -148,10 +148,10 @@ pub fn record(src: &mut dyn LineSource, max_frames: usize) -> Result<Capture, Ac
 #[cfg(test)]
 mod tests {
     use super::*;
-    use intuiscan_core::raw::Meta;
+    use intuiscan_core::raw::Source;
 
     fn cap(n: usize) -> Capture {
-        let mut meta = Meta::tcd1304("sim");
+        let mut meta = Meta::tcd1304(Source::Sim);
         meta.pixels = 8;
         meta.active_first = 2;
         meta.active_count = 4;

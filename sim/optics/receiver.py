@@ -31,12 +31,10 @@ from . import materials
 # ------------------------------------------------------------------ params helpers
 
 
-def pv(params, section, key, default=None):
-    """Value of params[section][key] (handles {value: ...} entries)."""
-    try:
-        e = params[section][key]
-    except (KeyError, TypeError):
-        return default
+def pv(params, section, key):
+    """Value of params[section][key] (handles {value: ...} entries). A missing key is an
+    error: no design's number stands in for another's."""
+    e = params[section][key]
     if isinstance(e, dict) and "value" in e:
         return e["value"]
     return e
@@ -104,7 +102,6 @@ TOLERANCE_SETS = {
     },
 }
 DEFAULT_TOLERANCE_SET = "cheap_k9"
-TOLERANCES = TOLERANCE_SETS[DEFAULT_TOLERANCE_SET]     # backwards-compatible name
 
 _FORM_TERMS = ["astig0", "astig45", "coma_x", "coma_y", "trefoil_x", "trefoil_y", "sph"]
 
@@ -126,7 +123,7 @@ def sample_perturbation(seed, tolerances=None):
     """Draw one build. tolerances: a dict like TOLERANCE_SETS[...] or a set name."""
     rng = np.random.default_rng(seed)
     if tolerances is None:
-        tol = TOLERANCES
+        tol = TOLERANCE_SETS[DEFAULT_TOLERANCE_SET]
     elif isinstance(tolerances, str):
         tol = TOLERANCE_SETS[tolerances]
     else:
@@ -173,19 +170,19 @@ class ParaxialSystem:
         self.params = params
         self.pert = perturbation or {}
         self.dT, self.dTgrad = float(dT), float(dTgrad)
-        r = lambda k, d=None: pv(params, "receiver", k, d)
-        self.lam_mm = pv(params, "source", "wavelength_nm", 525) * 1e-6
-        self.f1 = float(r("L1_focal_mm", 150.0))
-        self.f2 = float(r("L2_focal_mm", 75.0))
-        self.y1 = float(r("L1_y_mm", 70.0))
-        self.Xa = float(r("optical_axis_X_mm", 25.0))
-        self.NA = float(r("NA_object", 0.003))
-        self.stop_w = float(r("stop_x_mm", 2 * self.NA * self.f1))
-        self.stop_h = float(r("stop_z_mm", self.stop_w))
-        self.pitch = pv(params, "sensor", "pitch_um", 8.0) * 1e-3
-        self.npx = int(pv(params, "sensor", "pixels_active", 3648))
+        r = lambda k: pv(params, "receiver", k)
+        self.lam_mm = pv(params, "source", "wavelength_nm") * 1e-6
+        self.f1 = float(r("L1_focal_mm"))
+        self.f2 = float(r("L2_focal_mm"))
+        self.y1 = float(r("L1_y_mm"))
+        self.Xa = float(r("optical_axis_X_mm"))
+        self.NA = float(r("NA_object"))
+        self.stop_w = float(r("stop_x_mm"))
+        self.stop_h = float(r("stop_z_mm"))
+        self.pitch = pv(params, "sensor", "pitch_um") * 1e-3
+        self.npx = int(pv(params, "sensor", "pixels_active"))
         # thermal: thin-lens focal coefficient + mount expansion of spacings
-        mat1 = materials.get(str(r("L1_material", "K9")))
+        mat1 = materials.get(str(r("L1_material")))
         k1 = mat1.focal_ppm_per_K() * 1e-6
         k2 = materials.H_K9L.focal_ppm_per_K() * 1e-6
         a_m = materials.MOUNTS["aluminium_6060"]
@@ -298,9 +295,9 @@ def build_system(params: dict, perturbation: dict | None = None, seed: int | Non
     """Build a receiver model.
 
     params        the parameter dict (load_params(); tls2.yaml by default).
-    perturbation  dict of element perturbations (keys as TOLERANCES), or None.
+    perturbation  dict of element perturbations (keys as TOLERANCE_SETS), or None.
     seed          if given and perturbation is None: draw a Monte Carlo build from
-                  TOLERANCES with numpy default_rng(seed).
+                  the default tolerance set with numpy default_rng(seed).
     model         "trace" (real ray trace) or "paraxial".
     option        receiver option for the trace model: "bitelecentric" (baseline),
                   "objtelecentric", "nontelecentric". Default from params.

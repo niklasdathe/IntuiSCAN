@@ -5,6 +5,7 @@ against truth.json (only this scoring code reads truth; the estimator never does
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import shutil
 from pathlib import Path
@@ -38,7 +39,7 @@ def write_cal_set(build, machine, root, rng, sizes=CAL_D, n=125, z0=-10.0, dT=0.
     if root.exists():
         shutil.rmtree(root)
     S.write_dark_flat(build, root, rng, n=64, dT=dT)
-    arts, caps = [], {}
+    arts = []
     for i, D in enumerate(sizes):
         aid = f"pin{D:g}"
         Dt = true_sizes[i] if true_sizes is not None else D
@@ -47,9 +48,8 @@ def write_cal_set(build, machine, root, rng, sizes=CAL_D, n=125, z0=-10.0, dT=0.
         S.capture(build, machine, part, shot, root / aid, rng)
         arts.append(dict(id=aid, kind="pin", diameter_mm=D, u_diameter_um=U_CERT_UM, center_x_mm=0.0,
                          certificate="simulated DIN 2269 / setting master"))
-        caps[aid] = aid
     (root / "artifacts.json").write_text(json.dumps(
-        {"format": "intuiscan-artifacts-v1", "artifacts": arts, "captures": caps}, indent=1))
+        {"format": "intuiscan-artifacts-v1", "artifacts": arts}, indent=1))
     return root
 
 
@@ -83,15 +83,11 @@ def measure(build, machine, part, shot, path, rng, calib, method="fit", table=No
 # Edge physics not contained in the thin-screen tables (from study_imaging)
 # ---------------------------------------------------------------------------
 
+@functools.cache
 def _thick_table():
+    """Written by study_imaging (first step of run_all)."""
     from .figstyle import OUT, TAG
-    try:
-        return json.loads((OUT / f"thick_bias{TAG}.json").read_text())
-    except Exception:
-        return None
-
-
-_TB = _thick_table()
+    return json.loads((OUT / f"thick_bias{TAG}.json").read_text())
 
 
 def physics_bias(R, surface="polished", material="steel"):
@@ -104,10 +100,11 @@ def physics_bias(R, surface="polished", material="steel"):
     D = 2 * R
     b = 0.0
     surf = surface.split(":")[0]
-    if _TB is not None and surf in ("polished", "turned"):
+    if surf in ("polished", "turned"):
+        tb = _thick_table()
         key = "Al unpolarised" if material.lower().startswith("al") else "steel unpolarised"
-        Ds = np.array(_TB["D_mm"])
-        v = np.array(_TB[key])
+        Ds = np.array(tb["D_mm"])
+        v = np.array(tb[key])
         b = float(np.interp(np.log(D), np.log(Ds), v))
         b *= 1e-3
     if surf == "turned":
@@ -132,18 +129,9 @@ def standard_build(p, seed, **kw):
 
 def profile(capture, calib, method="fit", dz=0.1):
     """profile-v1 of a capture via the Rust CLI (edges -> profile)."""
-    import subprocess
     capture = Path(capture)
-    if PL._backend() != "cli":
-        raise RuntimeError("profile needs the intuiscan CLI")
     e = capture / f"_edges_{method}.csv"
     out = capture / f"_profile_{method}.json"
-    r = subprocess.run([str(PL.CLI), "replay", str(capture), "--out", str(e), "--method", method,
-                        "--calib", str(calib)], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(r.stderr)
-    r = subprocess.run([str(PL.CLI), "profile", str(e), "--out", str(out), "--calib", str(calib),
-                        "--method", method, "--dz", str(dz)], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(r.stderr)
+    PL.run("replay", capture, "--out", e, "--method", method, "--calib", calib)
+    PL.run("profile", e, "--out", out, "--calib", calib, "--dz", dz)
     return json.loads(out.read_text())

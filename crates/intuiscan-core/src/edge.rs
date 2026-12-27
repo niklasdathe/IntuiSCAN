@@ -82,8 +82,8 @@ impl Method {
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "thr" => Some(Method::Thr),
-            "fit" | "erf" => Some(Method::Fit),
-            "tpl" | "template" => Some(Method::Tpl),
+            "fit" => Some(Method::Fit),
+            "tpl" => Some(Method::Tpl),
             _ => None,
         }
     }
@@ -103,9 +103,7 @@ pub struct Template {
     /// the calibration edges at `width_u_px[i]` (ascending). The template is stored for
     /// width `sigma_px`; at field position u it is used stretched to the interpolated
     /// width, `E(d · sigma_px / w(u))`. Empty: one width over the whole field.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub width_u_px: Vec<f64>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub width_px: Vec<f64>,
 }
 
@@ -160,7 +158,7 @@ impl Template {
     /// Width scale at field position `u`: `sigma_px / w(u)` (1 without a width table).
     pub fn scale_at(&self, u: f64) -> f64 {
         let (us, ws) = (&self.width_u_px, &self.width_px);
-        if us.is_empty() || us.len() != ws.len() || !self.sigma_px.is_finite() {
+        if us.is_empty() {
             return 1.0;
         }
         let w = if u <= us[0] {
@@ -623,7 +621,7 @@ fn plateau(t: &[f64], a: usize, b: usize) -> f64 {
 
 /// Detect and refine all edges of one corrected frame.
 ///
-/// `template` is used by `Method::Tpl` (falls back to `fit` when absent);
+/// `Method::Tpl` needs the `template` of a calibration;
 /// `contamination` is the per-pixel mask of the corrector (may be empty).
 pub fn detect(
     c: &Corrected,
@@ -636,11 +634,11 @@ pub fn detect(
     let coarse = coarse_edges(t, opts.hyst_low, opts.hyst_high);
     let w = opts.window();
     let pair_dist = PAIR_WIDTHS * ESF_WIDTH_PER_SIGMA * opts.sigma_prior_px;
-    let method = if opts.method == Method::Tpl && template.is_none() {
-        Method::Fit
-    } else {
-        opts.method
-    };
+    let method = opts.method;
+    assert!(
+        method != Method::Tpl || template.is_some(),
+        "method tpl without a template"
+    );
     let weights = match &c.var {
         Some(v) => Weights::Var(v),
         None => Weights::Uniform,

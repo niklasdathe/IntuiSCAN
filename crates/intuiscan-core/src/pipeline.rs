@@ -149,7 +149,7 @@ pub fn to_rows_datum(
                 x_mm: x,
                 sigma_um: e.sigma_px * slope.abs() * 1000.0,
                 polarity: e.polarity,
-                method: e.method.as_str().into(),
+                method: e.method,
                 flags: fl,
                 sigma_px: e.sigma_px,
                 width_px: e.width_px,

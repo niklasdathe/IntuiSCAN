@@ -460,6 +460,7 @@ mod tests {
     use super::*;
     use crate::math::SplitMix64;
     use crate::raw::Meta;
+    use crate::raw::Source;
 
     fn frame_from_light(meta: &Meta, ob: f64, l: &[f64]) -> Vec<u16> {
         let mut f = vec![ob as u16; meta.pixels];
@@ -474,7 +475,7 @@ mod tests {
         // Reference: two-point (dark/flat) correction, closed form:
         // for y = D + g·t·F' with per-pixel gain g (PRNU) and offset D (DSNU) the
         // correction (y − D)/(F − D) returns t exactly (closed form).
-        let meta = Meta::tcd1304("sim");
+        let meta = Meta::tcd1304(Source::Sim);
         let n = meta.active_count;
         let dsnu: Vec<f64> = (0..n).map(|i| 5.0 + (i % 7) as f64).collect();
         let prnu: Vec<f64> = (0..n)
@@ -544,7 +545,7 @@ mod tests {
         // Reference: EMVA 1288 Release 4.0 eq. 15 — for Poisson electrons scaled by K and
         // Gaussian read noise σ_d, σ²_y = K²σ²_d + K·μ; synthetic data with K = 0.5
         // counts/e⁻ and read σ = 2 counts must return K within the statistical error.
-        let meta = Meta::tcd1304("sim");
+        let meta = Meta::tcd1304(Source::Sim);
         let n = meta.active_count;
         let k = 0.5;
         let mut rng = SplitMix64(7);
@@ -618,7 +619,7 @@ mod tests {
         // fixed in the field is dark in the flat (issue #8): its edge at u = 300.0 must be
         // found like any edge, a dead pixel must not create edges, and a part edge at
         // u = 2000.3 must still be found; nothing else.
-        let meta = Meta::tcd1304("sim");
+        let meta = Meta::tcd1304(Source::Sim);
         let n = meta.active_count;
         let open = 2000.0;
         let sig = 2.0;
@@ -656,7 +657,7 @@ mod tests {
         // Reference: a uniform object field has no edges (definition). Vignetting of
         // 40 % at the field ends (stronger than the simulated build, issue #8) must not
         // produce edges when no flat is given.
-        let meta = Meta::tcd1304("sim");
+        let meta = Meta::tcd1304(Source::Sim);
         let n = meta.active_count;
         let mut rng = SplitMix64(5);
         let l: Vec<f64> = (0..n)
@@ -672,7 +673,7 @@ mod tests {
     fn half_dark_frame_without_flat_gives_the_one_edge() {
         // Reference: closed form: a straight edge blurred by a Gaussian line spread has one
         // 50 % point, wherever it lies, and a line without light has none (issue #204).
-        let meta = Meta::tcd1304("sim");
+        let meta = Meta::tcd1304(Source::Sim);
         let n = meta.active_count;
         let c = Corrector::new(None, None, None);
         let find = |l: &[f64]| {

@@ -66,13 +66,13 @@ def one(job):
     m = K.cal_machine(seed, rpm=60.0 * b.frame_rate / TURN)
     K.write_cal_set(b, m, root, rng, sizes=K.CAL_D + (50.0,), n=TURN)
     arts = json.loads((root / "artifacts.json").read_text())
-    arts["artifacts"] = [dict(id=f"pin{D:g}", kind="pin", diameter_mm=D, u_diameter_um=0.25, center_x_mm=0.0)
+    arts["artifacts"] = [dict(id=f"pin{D:g}", kind="pin", diameter_mm=D, u_diameter_um=0.25, center_x_mm=0.0,
+                              certificate="simulated")
                          for D in sorted({3.0, 50.0, *K.CAL_D})]
     for D in (1.0, 3.0, 10.0, 50.0):
         s = Slide(seed=seed)
         s.lo, s.hi, s.n, s.rate = FIELD[0] + D / 2 + 0.2, FIELD[1] - D / 2, n, b.frame_rate
-        S.capture(b, s, S.Part("pin", D=D), S.Shot(n=n, sub_exposures=1), root / f"sweep{D:g}", rng)
-        arts["captures"][f"sweep{D:g}"] = f"pin{D:g}"
+        S.capture(b, s, S.Part("pin", D=D), S.Shot(n=n, sub_exposures=1, artifact_id=f"pin{D:g}"), root / f"sweep{D:g}", rng)
     (root / "artifacts.json").write_text(json.dumps(arts))
     for D in TESTS:
         S.capture(b, m, S.Part("pin", D=float(D)), S.Shot(n=TURN, theta0=1.0), root / f"test{D:g}", rng)

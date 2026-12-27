@@ -20,7 +20,6 @@ truth is the rod diameter put into the scene.
 from __future__ import annotations
 
 import json
-import subprocess
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -62,13 +61,6 @@ def job(a):
     return name
 
 
-def cli(*args):
-    r = subprocess.run([str(PL.CLI), *map(str, args)], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(r.stderr)
-    return r.stderr + r.stdout
-
-
 def x_top(csv):
     """Mean of the clean upper edge (mm)."""
     _, top, _ = PL.per_frame(PL._parse_csv(Path(csv).read_text()))
@@ -103,23 +95,23 @@ def main(argv=None):
         for f in futs:
             f.result()
     cal, ref = ROOT / "cal" / "calib.json", ROOT / "ref.json"
-    cli("reference", "flange", ROOT / "flange0", "--calib", cal, "--out", ref)
-    cli("reference", "band", ROOT / "band0", "--flange", ROOT / "flange0", "--ref", ref, "--calib", cal, "--out", ref)
+    PL.run("reference", "flange", ROOT / "flange0", "--calib", cal, "--out", ref)
+    PL.run("reference", "band", ROOT / "band0", "--flange", ROOT / "flange0", "--ref", ref, "--calib", cal, "--out", ref)
     tab = [json.loads(ref.read_text())["band"]]
     rows, seat, refused = [], None, None
     for m in MINUTES:
         if m > CHUCK_CHANGE and seat is None:
             # the old table on the moved chuck: the runtime must say so
             e = ROOT / "wrong.csv"
-            cli("replay", ROOT / "rod80", "--calib", cal, "--ref", ref, "--band", ROOT / "wrong", "--out", e)
+            PL.run("replay", ROOT / "rod80", "--calib", cal, "--ref", ref, "--band", ROOT / "wrong", "--out", e)
             refused = info(e).get("datum_invalid")
-            seat = cli("reference", "band", ROOT / "band1", "--flange", ROOT / "flange1", "--ref", ref,
-                       "--calib", cal, "--out", ref)
+            seat = PL.run("reference", "band", ROOT / "band1", "--flange", ROOT / "flange1", "--ref", ref,
+                          "--calib", cal, "--out", ref)
             tab.append(json.loads(ref.read_text())["band"])
         frozen, banded = ROOT / f"frozen{m}.csv", ROOT / f"band{m}.csv"
-        cli("replay", ROOT / f"rod{m}", "--calib", cal, "--out", frozen)
-        cli("replay", ROOT / f"rod{m}", "--calib", cal, "--ref", ref, "--band", ROOT / f"b{m}",
-            "--band-after", ROOT / f"a{m}", "--ref-out", ref, "--out", banded)
+        PL.run("replay", ROOT / f"rod{m}", "--calib", cal, "--out", frozen)
+        PL.run("replay", ROOT / f"rod{m}", "--calib", cal, "--ref", ref, "--band", ROOT / f"b{m}",
+               "--band-after", ROOT / f"a{m}", "--ref-out", ref, "--out", banded)
         rows.append(dict(minute=m, head_K=HEAD_K_PER_H * m / 60,
                          err_D_frozen_um=2e3 * x_top(frozen) - 1e3 * D_ROD,
                          err_D_band_um=2e3 * x_top(banded) - 1e3 * D_ROD,

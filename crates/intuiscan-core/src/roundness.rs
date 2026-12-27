@@ -24,6 +24,7 @@
 //!
 //! What the jaws do to the part stays with the jaws, so it is found in `S`.
 
+use crate::raw::Source;
 use crate::reference::{Reading, Series, MAX_HARMONIC};
 use core::f64::consts::TAU;
 use serde::{Deserialize, Serialize};
@@ -41,8 +42,7 @@ pub struct Roundness {
     pub format: String,
     pub calibration: String,
     pub method: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
+    pub source: Source,
     pub z_mm: f64,
     /// Mean radius over all readings (mm).
     pub r_mean: f64,
@@ -58,7 +58,7 @@ pub struct Roundness {
     pub u_part_um: f64,
     /// RMS of what the model leaves over (µm), with three readings or more: a spindle that
     /// does not repeat, a wrong angle, a part that the jaws bend differently.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub misfit_um: Option<f64>,
     /// Undulations per revolution that these angles cannot separate. They are in neither
     /// `part` nor `spindle`.
@@ -89,8 +89,13 @@ fn height(s: &Series) -> f64 {
 
 /// Separate part and spindle. `turned_deg[j]`: how far the part was turned in the chuck for
 /// reading j (degrees). Positive is against the rotation: the scanner then sees a mark on the
-/// part at a larger spindle angle.
-pub fn separate(readings: &[Reading], turned_deg: &[f64]) -> Result<Roundness, String> {
+/// part at a larger spindle angle. `source` says where the
+/// readings come from.
+pub fn separate(
+    readings: &[Reading],
+    turned_deg: &[f64],
+    source: Source,
+) -> Result<Roundness, String> {
     let n = readings.len();
     if n < 2 || n != turned_deg.len() {
         return Err(format!(
@@ -202,7 +207,7 @@ pub fn separate(readings: &[Reading], turned_deg: &[f64]) -> Result<Roundness, S
         format: ROUNDNESS_FORMAT.into(),
         calibration: String::new(),
         method: String::new(),
-        source: None,
+        source,
         z_mm,
         r_mean: readings.iter().map(|r| r.x.mean_mm).sum::<f64>() / n as f64,
         turned_deg: turned_deg.to_vec(),
@@ -263,7 +268,7 @@ mod tests {
             .zip([0.01, 0.03, 0.002])
             .map(|(a, e)| read(*a, e))
             .collect();
-        let s = separate(&r, &a).unwrap();
+        let s = separate(&r, &a, Source::Sim).unwrap();
         assert!(s.not_separated.is_empty() && s.warnings.is_empty(), "{s:?}");
         for i in 0..90 {
             let t = i as f64 * TAU / 90.0;
@@ -279,7 +284,7 @@ mod tests {
     fn half_a_turn_leaves_the_oval_open() {
         let of = |a: &[f64]| {
             let r: Vec<Reading> = a.iter().map(|a| read(*a, 0.0)).collect();
-            separate(&r, a)
+            separate(&r, a, Source::Sim)
         };
         let s = of(&[0.0, 180.0]).unwrap();
         assert_eq!(s.not_separated, [2, 4, 6, 8, 10, 12, 14]);
@@ -299,12 +304,12 @@ mod tests {
     #[test]
     fn uncertainty_and_a_wrong_angle() {
         let a = [0.0, 90.0];
-        let s = separate(&[read(0.0, 0.0), read(90.0, 0.0)], &a).unwrap();
+        let s = separate(&[read(0.0, 0.0), read(90.0, 0.0)], &a, Source::Sim).unwrap();
         assert!((s.u_part_um - 3.0 * 0.4 * (2.0f64 / 360.0).sqrt()).abs() < 1e-9);
         assert!(s.misfit_um.is_none());
         let a = GOOD_ANGLES_DEG;
         let r = [read(0.0, 0.0), read(20.0, 0.0), read(300.0, 0.0)];
-        let s = separate(&r, &a).unwrap();
+        let s = separate(&r, &a, Source::Sim).unwrap();
         assert!(s.warnings[0].contains("do not fit"), "{s:?}");
     }
 
@@ -313,8 +318,7 @@ mod tests {
     fn every_key_is_documented() {
         let doc = include_str!("../../../docs/formats/roundness-v1.md");
         let a = GOOD_ANGLES_DEG;
-        let mut s = separate(&a.map(|a| read(a, 0.0)), &a).unwrap();
-        s.source = Some("sim".into());
+        let s = separate(&a.map(|a| read(a, 0.0)), &a, Source::Sim).unwrap();
         let j: serde_json::Value = serde_json::from_str(&s.to_json()).unwrap();
         for k in j.as_object().unwrap().keys() {
             assert!(

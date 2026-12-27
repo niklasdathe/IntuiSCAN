@@ -1,6 +1,6 @@
 """Tests for stencil/make_stencil.py.
 
-Run: python -m pytest stencil/test_make_stencil.py   (gerbonara optional: pip install gerbonara)
+Run: python -m pytest stencil/test_make_stencil.py   (pip install gerbonara)
 """
 import math
 import os
@@ -9,6 +9,8 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_stencil as ms  # noqa: E402
+from gerbonara import GerberFile  # noqa: E402
+from gerbonara.graphic_objects import Flash  # noqa: E402
 
 
 def test_stop_side_closed_form():
@@ -43,13 +45,7 @@ def test_everything_inside_foil_and_clamp_margin():
 def test_gerber_read_back_by_independent_parser():
     # Reference: known working implementation -- gerbonara (Apache-2.0), an independent
     # RS-274X reader (Ucamco Gerber Layer Format Specification 2023.08). Every flash it
-    # reads must match the nominal table; skipped if gerbonara is not installed.
-    try:
-        from gerbonara import GerberFile
-        from gerbonara.graphic_objects import Flash
-    except ImportError:
-        import pytest
-        pytest.skip("gerbonara not installed")
+    # reads must match the nominal table.
     apertures, labels, holes, perfs = ms.layout()
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "t.GTP")
