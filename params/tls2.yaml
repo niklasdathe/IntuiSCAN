@@ -128,7 +128,7 @@ simulation:
     conversion_uV_per_e: {value: 5.0, unit: uV/e, tag: calculated, range: [2.9, 12.0], note: "from datasheet sensitivity + illuminant A; not in the datasheet (unverified)"}
     qe_525nm:          {value: 0.55, tag: assumed, range: [0.4, 0.7]}
     dsnu_mV_rms:       {value: 0.5, unit: mV, tag: assumed}
-    analog_gain:       {value: 1.0, tag: sourced, note: "Rossel STM32F401 board: unity-gain follower (docs/electronics/design.md sec. 3)"}
+    analog_gain:       {value: 1.0, tag: assumed, note: "unity-gain output of the sensor board; the amplified one has 4.02 (issue #237)"}
     dark_level_counts: {value: 3103, tag: calculated, note: "OS DC 2.5 V / 0.806 mV"}
   photometry:
     led_flux_W:        {value: 0.27, unit: W, tag: sourced, range: [0.19, 0.35], note: "SST-10-G at 350 mA"}

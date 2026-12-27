@@ -117,7 +117,7 @@ def test_temperature_sensor_bus_and_place():
     import tls2v3 as V3
     out = V3.run_length(V3.cable_runs(V3.layout())["rx"][1]) / 1000.0
     c = (out + 0.4) * 150e-12 + 20e-12                    # 0.4 m inside head and box, 150 pF/m, 20 pF of pins: assumed
-    r = 4700.0                                            # only the pull-up at the Pico: our board has none (issue #162)
+    r = 4700.0                                            # only the pull-up on the carrier board: the temperature board has none (issue #162)
     assert c < 400e-12 and np.log(0.7 / 0.3) * r * c < 1000e-9
     # the board stays inside the height of the plate arm and the bar it is taped to
     L = V3.layout()

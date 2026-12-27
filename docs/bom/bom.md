@@ -1,5 +1,8 @@
 # TLS-1 bill of materials (sourcing workstream, v0.1, checked 2026-12-20)
 
+**This is the record of TLS-1.** What is built now is in `tls2_bom.csv` (one scanner) and
+[v3-cost.md](v3-cost.md) (100 pieces); its electronics are our own boards ([overview](../electronics/design.md)).
+
 Machine-readable list: `bom.csv` (one row per item: supplier, link, part number,
 quantity, unit price, net/gross, VAT, MOQ, date checked, availability, confidence).
 Totals: `python3 docs/bom/bom_totals.py`. Nothing has been ordered.

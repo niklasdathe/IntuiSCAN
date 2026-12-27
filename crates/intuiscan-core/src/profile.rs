@@ -357,17 +357,16 @@ pub fn build(
         return Err("no calibrated edges (x_mm all NaN?) — run replay with --calib".into());
     }
     let mut warnings = Vec::new();
-    // Frames whose Z was lost belong to no bin; with an encoder, frames without a usable
-    // angle would switch the run-out fit of their whole bin off.
+    // With an encoder, frames without a usable angle would switch the run-out fit of their
+    // whole bin off.
     let n_all = frames.len();
     let encoder = frames.iter().any(|f| f.theta.is_finite());
-    frames.retain(|f| f.z.is_finite() && (!encoder || f.theta.is_finite()));
-    if frames.is_empty() {
-        return Err("no frame has a Z position (aux rows missing)".into());
+    if encoder {
+        frames.retain(|f| f.theta.is_finite());
     }
     if frames.len() < n_all {
         warnings.push(format!(
-            "{} of {n_all} frames left out: no Z or spindle angle",
+            "{} of {n_all} frames left out: no spindle angle",
             n_all - frames.len()
         ));
     }
@@ -949,26 +948,18 @@ mod tests {
     }
 
     #[test]
-    fn frames_without_position_are_left_out() {
+    fn frames_without_an_angle_are_left_out() {
         // Reference: closed form as above: a cylinder R = 10 mm at z = −5; two frames of it
-        // whose aux row was lost must neither appear at another Z nor disturb this bin.
+        // from before the first spindle index must not disturb this bin.
         let mut rows: Vec<EdgeRow> = (0..40)
             .map(|k| row(k, -5.0, k as f64 * TAU / 40.0, 10.0))
             .collect();
         let clean = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
-        rows.push(row(40, f64::NAN, f64::NAN, 10.0));
+        rows.push(row(40, -5.0, f64::NAN, 10.0));
         rows.push(row(41, -5.0, f64::NAN, 10.0));
         let p = build(&rows, &sim(), &ProfileOptions::default(), None, Method::Fit).unwrap();
         assert_eq!(p.samples, clean.samples);
         assert!(p.warnings.iter().any(|w| w.starts_with("2 of 42 frames")));
-        assert!(build(
-            &rows[40..41],
-            &sim(),
-            &ProfileOptions::default(),
-            None,
-            Method::Fit
-        )
-        .is_err());
     }
 
     #[test]

@@ -23,7 +23,7 @@ crates/
     pipeline    capture -> edges glue
     math        erf, Cholesky/least squares, Levenberg-Marquardt, SplitMix64 (test PRNG)
   intuiscan-wire   scan-stream-v1 and the sensor timing, shared with the firmware (no_std)
-  intuiscan-acq    LineSource, the scanner's controller, Rossel protocol, replay source, raw-v1 directory read/write
+  intuiscan-acq    LineSource, the scanner's controller, replay source, raw-v1 directory read/write
   intuiscan-cli    binary `intuiscan`
 ```
 
@@ -69,9 +69,6 @@ intuiscan record --port PORT --out DIR --frames N --exposure-us US [--rate HZ]
                  [--kind measure|dark|flat] [--artifact ID]
 intuiscan linktest --port PORT [--seconds S]
 intuiscan bootloader --port PORT
-intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
-                 [--aux PORT --z-um-per-count K --theta-counts-per-rev N]
-                 [--kind measure|dark|flat] [--artifact ID] [--byte-order le|be]
 intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                  [--dark DIR] [--flat DIR] [--max-edges N]
                  [--rezero DIR [--rezero-center MM]]
@@ -95,16 +92,10 @@ intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json -
   part turned in the chuck ([roundness-v1](../formats/roundness-v1.md)).
 * `ptc`: conversion gain, read noise and full well of the sensor by photon transfer from
   flats at several exposures (`docs/formats/ptc-v1.md`, bench procedure §4).
-* `record --port` (**untested on hardware**, Unix only) records from the scanner's own controller, pixels, angle, Z, LED
+* `record` (**untested on hardware**, Unix only) records from the scanner's controller, pixels, angle, Z, LED
   current and temperature in one stream (`docs/formats/scan-stream-v1.md`, `docs/electronics/firmware.md`). It warns about lost
-  frames, lost encoder counts, a weak LED and a low supply. `linktest` measures the USB rate with the bare module.
-* `record --ccd` (**untested on hardware**, Unix only) starts the line sensor board (Rossel
-  protocol) and merges the θ/Z lines of the sync board by frame number
-  (`docs/formats/aux-stream-v1.md`). A frame whose line was lost is kept with flag bit 3
-  and gets no Z and no θ; `profile` leaves it out and says how many. It warns when pixel
-  values exceed 12 bits (and says if the other `--byte-order` would fit), when frames
-  arrive at another rate than commanded (2 %, 50 frames or more), and, with `--kind flat`,
-  when the light does not begin at pixel 32 (`link`, issue #12).
+  frames, lost encoder counts, a weak LED and a low supply, when frames arrive at another rate than commanded
+  (2 %, 50 frames or more), and, with `--kind flat`, when the light does not begin at pixel 32 (`link`, issue #12). `linktest` measures the USB rate with the bare module.
 * Dark/flat captures are found through `meta.json` (`dark_capture`, `flat_capture`,
   relative to the capture directory) or `--dark/--flat`. Without them the run still works
   and prints a warning (OB clamp only, per-frame bright-level normalisation).
@@ -167,7 +158,7 @@ intuiscan roundness <capture-dir>... --turned DEG,DEG[,...] --calib calib.json -
   "diameter_mm","u_diameter_um","center_x_mm","certificate"}]}`.
 * Exit status is non-zero on any error; warnings go to stderr.
 
-Formats: `docs/formats/{scan-stream-v1,raw-v1,edges-v1,calib-v1,reference-v1,artifacts-v1,aux-stream-v1}.md`. Files that lack a key or a
+Formats: `docs/formats/{scan-stream-v1,raw-v1,edges-v1,calib-v1,reference-v1,artifacts-v1}.md`. Files that lack a key or a
 column are refused, and so are options that the program does not know. Edge flags: bit 0 saturated, 1 low contrast, 2 not converged, 3 near field end,
 4 too many edges, 5 outside calibrated range, 6 contamination.
 
@@ -240,9 +231,8 @@ intuiscan join first.json second.json --out profile.json [--length MM] [--face1 
 
 ## Data rate (calculated)
 
-One frame is 3694 x 2 B = 7388 B. At the Rossel limit of 135.3 Hz (ICG = 14776 ticks at
-2 MHz) that is 1.0 MB/s = 8.0 Mbit/s; at 100 Hz 5.9 Mbit/s. raw-v1 stores the same bytes
-(+ ~60 B aux per frame), i.e. about 3.6 GB per hour at 100 Hz.
+Over USB one frame is 5588 B, 0.70 MB/s at 125 Hz (`docs/formats/scan-stream-v1.md`). raw-v1 stores
+3694 x 2 B = 7388 B (+ ~60 B aux) per frame, i.e. about 3.4 GB per hour at 125 Hz.
 
 ## Results of the self-tests (synthetic data, not measurements)
 
@@ -261,13 +251,7 @@ thermal drift) are the subject of the simulation workstream (`docs/sim/`).
 
 ## Not tested on hardware
 
-* The scanner's own controller and its stream: list in `docs/electronics/firmware.md`.
-* The Rossel protocol implementation (`rossel.rs`): the byte order of the u32 fields and
-  of the u16 pixels is unpublished (selectable, default little-endian); which of the 3694
-  values are dummies is assumed (active 32..3679, optical black 16..28); timing helper
-  assumes fM = 2 MHz from the published description.
-* The Pico 2 theta/Z stream and its merge by ICG frame counter (`Merged`) is exercised
-  only with in-memory streams; no serial transport for it exists yet.
+* The scanner's controller and its stream: list in `docs/electronics/firmware.md`.
 * Sustained throughput, USB latency and dropped-frame handling.
 * The temporal speck check constants (open beam >= 40 px from an edge, >= 5 open
   frames, 40 px reach) are assumptions without an outside reference.

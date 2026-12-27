@@ -1,14 +1,11 @@
-//! IntuiSCAN acquisition: the [`LineSource`] trait, the scanner's own controller ([`scanner`]), the Rossel TCD1304 serial/USB
-//! protocol (UNTESTED on hardware), a synthetic replay source and the raw-v1 directory
-//! reader/writer.
+//! IntuiSCAN acquisition: the [`LineSource`] trait, the scanner's controller ([`scanner`], UNTESTED on
+//! hardware), a replay source and the raw-v1 directory reader/writer.
 //!
 //! The estimator never talks to hardware: it reads raw-v1 directories. Everything here
 //! that touches a device is therefore replaceable by a recorded capture.
 
 pub mod capture_io;
 pub mod link;
-pub mod pico;
-pub mod rossel;
 pub mod scanner;
 
 use intuiscan_core::raw::{AuxRow, Capture, Meta};
@@ -50,53 +47,6 @@ pub trait LineSource {
     fn meta(&self) -> &Meta;
     /// Next frame, or `Ok(None)` when the source is exhausted.
     fn next_frame(&mut self) -> Result<Option<Frame>, AcqError>;
-}
-
-/// Source of the second (Pico) stream: θ/Z latched at the exposure midpoint, keyed by the
-/// ICG frame counter (docs/electronics/design.md §2).
-pub trait AuxSource {
-    /// The aux row of `frame`, if it has arrived.
-    fn aux_for(&mut self, frame: u64) -> Option<AuxRow>;
-}
-
-/// Aux stream held in memory (tests, replay).
-#[derive(Debug, Clone, Default)]
-pub struct VecAux(pub Vec<AuxRow>);
-
-impl AuxSource for VecAux {
-    fn aux_for(&mut self, frame: u64) -> Option<AuxRow> {
-        self.0.iter().find(|r| r.frame == frame).cloned()
-    }
-}
-
-/// Merge a pixel stream (aux of its own frames carry only the frame counter) with the
-/// θ/Z stream by frame counter. Frames without a matching aux row keep their own row and
-/// get flag bit 3 ("no θ/Z row") set, so that downstream stages give them no Z and no θ.
-pub struct Merged<S: LineSource, A: AuxSource> {
-    pub pixels: S,
-    pub aux: A,
-}
-
-impl<S: LineSource, A: AuxSource> LineSource for Merged<S, A> {
-    fn meta(&self) -> &Meta {
-        self.pixels.meta()
-    }
-    fn next_frame(&mut self) -> Result<Option<Frame>, AcqError> {
-        let Some(mut f) = self.pixels.next_frame()? else {
-            return Ok(None);
-        };
-        match self.aux.aux_for(f.aux.frame) {
-            Some(mut a) => {
-                a.frame = f.aux.frame;
-                if a.t_us == 0.0 {
-                    a.t_us = f.aux.t_us;
-                }
-                f.aux = a;
-            }
-            None => f.aux.flags |= intuiscan_core::raw::aux_flags::AUX_MISSING,
-        }
-        Ok(Some(f))
-    }
 }
 
 /// Replays a recorded or synthetic [`Capture`] frame by frame.
@@ -174,35 +124,5 @@ mod tests {
         assert_eq!(c.frames.len(), 3);
         assert_eq!(c.frames[2][0], 2);
         assert!(s.next_frame().unwrap().is_none());
-    }
-
-    #[test]
-    fn merge_by_frame_counter_latches_theta_and_flags_missing() {
-        // Reference: docs/electronics/design.md §2 (Pico stream merged by ICG frame counter).
-        let aux = VecAux(vec![
-            AuxRow {
-                frame: 0,
-                theta_counts: 100,
-                z_counts: 7,
-                ..Default::default()
-            },
-            AuxRow {
-                frame: 2,
-                theta_counts: 300,
-                ..Default::default()
-            },
-        ]);
-        let mut m = Merged {
-            pixels: ReplaySource::new(cap(3)),
-            aux,
-        };
-        let c = record(&mut m, 3).unwrap();
-        assert_eq!(c.aux[0].theta_counts, 100);
-        assert_eq!(c.aux[0].z_counts, 7);
-        assert_eq!(c.aux[2].theta_counts, 300);
-        assert_ne!(
-            c.aux[1].flags & intuiscan_core::raw::aux_flags::AUX_MISSING,
-            0
-        );
     }
 }

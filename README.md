@@ -51,7 +51,7 @@ window → L1 Ø75 f150 → stencil stop 0.9 mm (NA 0.003) → L2 (2 × Ø50 f15
   lenses are rejected (`docs/optics/design.md` §9, `docs/sim/report.md` §6.1).
 - Stencil apertures for source, stop and field mask on one 100 × 100 mm JLCPCB foil
   (`stencil/out/`).
-- TCD1304DG on Esben Rossel's open STM32F401 driver. The same STM32F401 latches spindle angle and Z at
+- TCD1304DG on our own sensor board, read by one STM32F401 that also latches spindle angle and Z at
   the exposure midpoint (`docs/electronics/carrier-board.md`); its firmware runs on a simulated controller so far
   (`docs/electronics/firmware.md`).
 - Rust runtime: edge fit, calibration, profile output for IntuiCAM (`crates/`, `docs/runtime/`).
@@ -90,7 +90,7 @@ sensor 303 mm instead of 444 mm, distortion 1.1 % instead of 4.3 %, field −6.7
 (covers Ø100 in all 60 simulated cheap-lens builds, TLS-1 60 %). One printed body, cheap
 glass collimator, one certified pin and one gauge block (calibration p95 1.2 µm), and the
 chuck itself as a running datum (datum drift p95 1.3 µm over 2 h after warm-up, against
-4.2 µm for a datum pin every 15 min; not met from a cold start). **Bench build €469, lathe build €575** (€189 and €279
+4.2 µm for a datum pin every 15 min; not met from a cold start). **Bench build €472, lathe build €553** (€185 and €250
 of them uncertain). Details: `docs/optics/compact.md`, BOM `docs/bom/tls2_bom.csv`; strip lenses and fold-mirror adjustment: `docs/optics/strip-lenses.md`; reference ring on the spindle: `docs/optics/reference-ring.md`.
 
 ![TLS-1 and TLS-2 folded heads, top view](docs/figures/optics/compact_package_top.png)
@@ -112,7 +112,7 @@ is out of stock at DigiKey until 29 Dec 2026. Full BOM: `docs/bom/bom.md`.
 
 The design depends on the TCD1304 giving ≤ 0.5 µm single-frame edge noise at 16 µm per object
 pixel. That depends on the sensor's full well, which is not published (estimate 54 k–210 k e⁻).
-**For about €90** (TCD1304 + STM32F401 board + SST-10-G LED + a razor blade), put a blade edge
+**For about €120** (TCD1304 on the sensor board, STM32F401 module on the carrier board, SST-10-G LED, a razor blade), put a blade edge
 1 mm above the bare sensor under the LED, then:
 
 1. take a photon-transfer series (procedure §4);
@@ -136,7 +136,7 @@ This uses no receiver optics, so it costs nothing that a failed result would was
 | `docs/optics/design.md` | ray tracing, options, prescription (ISO 10110 style), thermal, tolerances |
 | `docs/sim/report.md` | end-to-end simulation, validations, Monte Carlo, datum, speed, target table |
 | `docs/bom/`, `stencil/` | BOM, stencil supplier limits and Gerber files |
-| `docs/electronics/design.md` | readout, LED strobe driver, sync, wiring, data rate |
+| `docs/electronics/design.md` | overview: readout, light, encoders, temperature, wiring, data rate |
 | `docs/electronics/sensor-board.md` | 26 × 50 mm TCD1304 board for the 80 × 80 receiver (KiCad files in `electronics/sensor_board/`) |
 | `docs/electronics/lathe-board.md` | 70 × 44 mm board in the lathe's cabinet: spindle, Z and 5 V for the scanner (KiCad files in `electronics/lathe_board/`) |
 | `docs/references/industrial.md` | HAIMER, Opticline, optoCONTROL 2700, LS-9000 from primary sources |

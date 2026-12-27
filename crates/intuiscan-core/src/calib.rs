@@ -270,7 +270,7 @@ pub const THERMAL_MIN_SPAN_K: f64 = 1.0;
 
 impl Calibration {
     /// Z (mm) of the calibrated centerline: the mean over the observations of `m`.
-    /// `None` when a capture had no Z.
+    /// `None` without a map for `m`.
     pub fn datum_z_mm(&self, m: Method) -> Option<f64> {
         let obs = &self.map(m)?.observations;
         let z = obs.iter().map(|o| o.z_mm).sum::<f64>() / obs.len() as f64;

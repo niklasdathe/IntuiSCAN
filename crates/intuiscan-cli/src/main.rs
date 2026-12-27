@@ -6,8 +6,6 @@
 //!                  --z-um-per-count K --theta-counts-per-rev N [--rate HZ] [...]
 //! intuiscan linktest --port PORT [--seconds S]
 //! intuiscan bootloader --port PORT
-//! intuiscan record --ccd PORT --aux PORT --out DIR --frames N --exposure-us US
-//!                  --z-um-per-count K --theta-counts-per-rev N [--rate HZ] [...]
 //! intuiscan replay <capture-dir> [--calib calib.json] --out edges.csv [--method fit|thr|tpl]
 //!                  [--dark DIR] [--flat DIR]
 //! intuiscan calibrate <capture-dir>... --artifacts artifacts.json --out calib.json
@@ -52,15 +50,11 @@ USAGE:
                    --z-um-per-count K --theta-counts-per-rev N [--input gain|unity]
                    [--z-counts-per-turn N]             Z counts per motor turn, 5000 if not given
                    [--kind measure|dark|flat] [--artifact ID]
-                                                       from the scanner's own controller
+                                                       from the scanner's controller
                                                        (untested on hardware)
   intuiscan linktest --port PORT [--seconds S]         how many frames per second USB carries;
                                                        needs only the controller module
   intuiscan bootloader --port PORT                     restart the controller for an update
-  intuiscan record --ccd PORT --out DIR --frames N --exposure-us US [--rate HZ]
-                   [--aux PORT --z-um-per-count K --theta-counts-per-rev N]
-                   [--kind measure|dark|flat] [--artifact ID] [--byte-order le|be]
-                   (untested on hardware)
   intuiscan replay <capture-dir> --out edges.csv [--calib calib.json] [--method fit|thr|tpl]
                    [--dark DIR] [--flat DIR] [--max-edges N]
                    [--rezero DATUM-DIR [--rezero-center MM]]
@@ -276,13 +270,14 @@ fn cmd_info(a: &Args) -> Res<()> {
     Ok(())
 }
 
-/// Record from the scanner's own controller. **Untested on hardware**: checked against the real
+/// Record from the scanner's controller. **Untested on hardware**: checked against the real
 /// firmware on a simulated controller (`sim/firmware/`).
 #[cfg(unix)]
-fn cmd_record_scanner(a: &Args, port: &str) -> Res<()> {
+fn cmd_record(a: &Args) -> Res<()> {
     use intuiscan_acq::link::{check, Timed};
     use intuiscan_acq::record;
     use intuiscan_acq::scanner::{open, ScannerSource, Settings};
+    let port = a.need("port")?;
     let need = |k: &str| a.num::<f64>(k)?.ok_or(format!("missing --{k}"));
     let e = |x: intuiscan_acq::AcqError| format!("{port}: {x}");
     let out = new_capture(a)?;
@@ -443,84 +438,6 @@ fn cmd_linktest(_: &Args) -> Res<()> {
 #[cfg(not(unix))]
 fn cmd_bootloader(_: &Args) -> Res<()> {
     Err("bootloader: serial ports are only supported on Unix so far".into())
-}
-
-/// Record a raw-v1 capture from the line sensor board and, with `--aux`, the θ/Z stream of
-/// the sync board. **Untested on hardware**: checked over pseudo-terminals only.
-#[cfg(unix)]
-fn cmd_record(a: &Args) -> Res<()> {
-    if let Some(port) = a.get("port") {
-        return cmd_record_scanner(a, port);
-    }
-    use intuiscan_acq::link::{check, Timed};
-    use intuiscan_acq::pico::PicoAux;
-    use intuiscan_acq::rossel::{open_serial, ByteOrder, Command, RosselSource};
-    use intuiscan_acq::{record, LineSource, Merged};
-    use std::time::Duration;
-
-    let open = |p: &str| open_serial(p).map_err(|e| format!("{p}: {e}"));
-    let need = |k: &str| a.num::<f64>(k)?.ok_or(format!("missing --{k}"));
-    let out = new_capture(a)?;
-    let n: usize = a.num("frames")?.ok_or("missing --frames")?;
-    let order = match a.get("byte-order").unwrap_or("le") {
-        "le" => ByteOrder::Little,
-        "be" => ByteOrder::Big,
-        o => return Err(format!("--byte-order: {o:?} is not le|be")),
-    };
-    let kind = capture_kind(a)?;
-    let e = |e: intuiscan_acq::AcqError| e.to_string();
-    let cmd = Command::for_exposure(need("exposure-us")?, a.num("rate")?.unwrap_or(125.0), 1)
-        .map_err(e)?;
-    // Everything that can be wrong with the arguments is checked before the sensor starts.
-    let aux = match a.get("aux") {
-        None => None,
-        Some(p) => Some((
-            p,
-            need("z-um-per-count")?,
-            need("theta-counts-per-rev")?,
-            open(p)?,
-        )),
-    };
-    let mut ccd = RosselSource::new(open(a.need("ccd")?)?, cmd, order, order).map_err(e)?;
-    ccd.start().map_err(e)?;
-    let (mut cap, rate) = match aux {
-        None => {
-            let mut t = Timed::new(ccd);
-            (record(&mut t, n).map_err(e)?, t.rate_hz())
-        }
-        Some((port, kz, kt, io)) => {
-            let mut pico = PicoAux::new(io, Duration::from_millis(500));
-            pico.wait_first(Duration::from_secs(5))
-                .map_err(|x| format!("{port}: {x}"))?;
-            let mut m = Timed::new(Merged {
-                pixels: ccd,
-                aux: pico,
-            });
-            let mut cap = record(&mut m as &mut dyn LineSource, n).map_err(e)?;
-            cap.meta.z_um_per_count = Some(kz);
-            cap.meta.theta_counts_per_rev = Some(kt);
-            if m.inner.aux.bad_lines > 0 {
-                eprintln!("warning: {port}: {} damaged lines", m.inner.aux.bad_lines);
-            }
-            (cap, m.rate_hz())
-        }
-    };
-    cap.meta.kind = kind.into();
-    cap.meta.artifact_id = a.get("artifact").map(String::from);
-    write_capture(out, &cap).map_err(e)?;
-    warns_print("record", &check(&cap, rate, cmd.frame_rate_hz()));
-    let lost = cap
-        .aux
-        .iter()
-        .filter(|r| r.flags & aux_flags::AUX_MISSING != 0)
-        .count();
-    eprintln!(
-        "record: {} frames at {:.1} Hz -> {} ({lost} without a θ/Z row)",
-        cap.frames.len(),
-        cmd.frame_rate_hz(),
-        out.display()
-    );
-    Ok(())
 }
 
 #[cfg(not(unix))]
@@ -801,7 +718,7 @@ fn cmd_replay(a: &Args) -> Res<()> {
         z_invalid: cap.z_invalid(),
         z_range_mm: frames
             .iter()
-            .filter(|f| f.light.is_some() && f.z_mm.is_finite())
+            .filter(|f| f.light.is_some())
             .map(|f| f.z_mm)
             .fold(None, |r, z| {
                 let (a, b) = r.unwrap_or((z, z));

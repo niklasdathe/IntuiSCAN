@@ -1,4 +1,4 @@
-//! The scanner's own controller: one USB serial port that carries the pixels of a frame together
+//! The scanner's controller: one USB serial port that carries the pixels of a frame together
 //! with its spindle angle, Z, LED current and temperature (`docs/formats/scan-stream-v1.md`).
 //!
 //! **Not run on hardware yet.** `sim/firmware/` runs the real firmware on a simulated controller
@@ -447,17 +447,23 @@ pub fn link_test<T: Read + Write>(io: T, time: Duration) -> Result<LinkRate, Acq
     })
 }
 
-/// Open the scanner's port. Reads end after 2 s of silence.
+/// Open the scanner's serial port in raw 8N1 mode. Reads end after 2 s of silence.
 #[cfg(unix)]
 pub fn open(path: &str) -> Result<std::fs::File, AcqError> {
-    use std::os::fd::AsRawFd;
-    let f = crate::rossel::open_serial(path)?;
+    use std::os::unix::{fs::OpenOptionsExt, io::AsRawFd};
+    let f = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        // The port must not become this process's controlling terminal.
+        .custom_flags(libc::O_NOCTTY)
+        .open(path)?;
     // SAFETY: fd is valid while `f` lives; termios is filled in by tcgetattr before use.
     unsafe {
         let mut t: libc::termios = std::mem::zeroed();
         if libc::tcgetattr(f.as_raw_fd(), &mut t) != 0 {
             return Err(std::io::Error::last_os_error().into());
         }
+        libc::cfmakeraw(&mut t);
         t.c_cc[libc::VMIN] = 0;
         t.c_cc[libc::VTIME] = 20;
         if libc::tcsetattr(f.as_raw_fd(), libc::TCSANOW, &t) != 0 {

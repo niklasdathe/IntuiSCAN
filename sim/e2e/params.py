@@ -44,10 +44,10 @@ SIM_DEFAULTS = {
         "dsnu_mV_rms": 0.5,               # assumed
         "adc_vref_mV": 3300.0,            # STM32 ADC full scale (assumed)
         "video_offset_mV": 2500.0,        # sourced typ OS DC level ~2.5 V (range 1.5-3.5)
-        # Baseline read-out = Esben Rossel STM32F401 board (docs/electronics/design.md §3):
-        # unity-gain follower into the 3.3 V 12-bit ADC; OS DC ~2.5 V -> 3103 counts dark,
-        # 600 mV swing = 745 codes.  Option (design.md §3): gain-4 offset stage + 16-bit ADC.
-        "analog_gain": 1.0,               # sourced (board topology), unverified gain accuracy
+        # Read-out = unity-gain output of the sensor board (docs/electronics/design.md §3)
+        # into the 3.3 V 12-bit ADC; OS DC ~2.5 V -> 3103 counts dark,
+        # 600 mV swing = 745 codes.  The amplified output has gain 4.02 (issue #237).
+        "analog_gain": 1.0,               # unity-gain output
         "dark_level_counts": 3103,        # calculated: 2500 mV / 0.806 mV
         "transfer_loss_exponent": 1.0,    # assumed: 1 = lost charge proportional to the packet,
                                           # 0 = a fixed charge per transfer (sensor.py)

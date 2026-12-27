@@ -429,7 +429,7 @@ fn truth_json_is_never_read() {
         "src/main.rs",
         "../intuiscan-acq/src/lib.rs",
         "../intuiscan-acq/src/capture_io.rs",
-        "../intuiscan-acq/src/rossel.rs",
+        "../intuiscan-acq/src/scanner.rs",
         "../intuiscan-core/src/raw.rs",
         "../intuiscan-core/src/pipeline.rs",
     ] {

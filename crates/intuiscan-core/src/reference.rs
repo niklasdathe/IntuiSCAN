@@ -141,14 +141,9 @@ pub fn read(frames: &[FrameEdges], calib: &Calibration, m: Method) -> Result<Rea
     if th.is_empty() {
         return Err("no frame with a clean top edge and a spindle angle".into());
     }
-    let zs: Vec<f64> = frames
-        .iter()
-        .map(|f| f.z_mm)
-        .filter(|z| z.is_finite())
-        .collect();
-    let z_mm = zs.iter().sum::<f64>() / zs.len().max(1) as f64;
-    if zs.is_empty() || zs.iter().any(|z| (z - z_mm).abs() > 0.5) {
-        return Err("the carriage must stand still at a known Z".into());
+    let z_mm = frames.iter().map(|f| f.z_mm).sum::<f64>() / frames.len() as f64;
+    if frames.iter().any(|f| (f.z_mm - z_mm).abs() > 0.5) {
+        return Err("the carriage must stand still".into());
     }
     let (x, n, outliers, rms_mm) = fit(&th, &x)?;
     Ok(Reading {

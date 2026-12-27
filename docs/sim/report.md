@@ -97,8 +97,8 @@ part geometry + machine kinematics ──► physical-optics edge image ──�
   field-mask Z slice (90 µm slot → 179 µm on the object).
 * **Sensor.** TCD1304DG (3694 elements, 8 µm, OB pixels 16–28, inverted video),
   Poisson shot noise, read noise 1 mV, dark signal with temperature doubling, PRNU and
-  DSNU maps per build, saturation at full well, ADC (baseline = Esben Rossel STM32F401
-  board: unity gain, 12 bit, 745 codes for the 600 mV swing).
+  DSNU maps per build, saturation at full well, ADC (baseline = unity-gain output of the
+  sensor board, 12 bit, 745 codes for the 600 mV swing).
 * **Machine.** Carriage straightness (smooth random curve, 10 µm/300 mm), headstock
   warm-up drift (10 µm, τ = 30 min), spindle synchronous error motion 1 µm (1×),
   asynchronous 0.05 µm rms, vibration 0.02 µm at 47 Hz, encoder 2400 counts/rev and Z
@@ -340,8 +340,8 @@ same for every edge, so calibration removes it.
   fill**: 0.20 (745 codes) vs 0.24 (gain-4 12 bit) vs 0.20 µm (16 bit) at 75 % — all
   within the ±11 % sampling error of 40 frames. Quantisation (0.8 mV/√12 = 0.23 mV ≈
   46 e⁻ at 5 µV/e⁻) is far below the shot noise (≈ 300 e⁻ at 90 k e⁻). The gain stage
-  matters only at low fill (short exposures, dim LED). Recommendation: keep the Rossel
-  board; run at 60–80 % of full well.
+  matters only at low fill (short exposures, dim LED). Both outputs of our sensor board
+  are good enough; run at 60–80 % of full well.
 * PRNU 3 % rms: with flat-field correction the residual edge bias is 0.11 µm rms; without
   it 1.24 µm rms (and the runtime finds spurious edges, §9). Flat-field is mandatory.
 * Per-frame precision is full-well limited, not light limited: σ_X ≈ 0.2 µm at 120 k e⁻

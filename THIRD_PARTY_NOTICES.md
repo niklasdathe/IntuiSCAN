@@ -25,8 +25,7 @@ Dev/test-only: none beyond the above (tests use `std` and the workspace crates).
 Algorithms (no code taken): Abramowitz & Stegun (1964) for erf; Levenberg–Marquardt and
 Cholesky least squares are written from the textbook definitions in
 `crates/intuiscan-core/src/math.rs`; SplitMix64 (Steele, Lea & Flood 2014) for the test
-PRNG; Hinnant's civil-from-days (public domain) for the timestamp. The Rossel TCD1304
-protocol is implemented from its public description only (no firmware code copied).
+PRNG; Hinnant's civil-from-days (public domain) for the timestamp.
 
 ## Firmware of the scanner's controller
 

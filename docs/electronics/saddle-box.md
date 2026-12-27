@@ -30,7 +30,7 @@ spacing on the maker's drawing, boss size assumed: check it on the part before d
 ## Inside
 
 - One carrier board, 90 × 44 mm, on four 5 mm spacers, designed in [carrier-board.md](carrier-board.md) (issue #160). One Black
-  Pill does everything: line sensor, spindle, Z, temperature, LED pulse. There is no second controller and no USB hub.
+  Pill does everything: line sensor, spindle, Z, temperature, LED pulse.
 - One plug per cable, level with its gland as far as the module allows.
 - The LED driver's MOSFET is soldered to the board and cooled by its copper. Nothing is screwed to the box floor.
 - The glands screw into threads in the 3.6 mm wall (calculated from the maker's inside length). A locknut for M16 does not fit beside the lid.

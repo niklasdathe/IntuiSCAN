@@ -16,14 +16,14 @@ Issue #105. Status: **designed, not built or measured**. Every number is tagged 
   The back is a ground plane crossed by only a few short tracks.
 - One 8-way JST GH plug at the side edge; the cable leaves through an M16 gland in the outer side wall of the receiver (igus CF240.PUR.01.14, issue #126).
 
-| J1 pin | Signal | Black Pill pin (Rossel firmware, STM32F401CCU6) |
+| J1 pin | Signal | Black Pill pin (STM32F401CCU6) |
 |---|---|---|
 | 1 | +5 V | 5V |
 | 2, 6 | GND | GND |
 | 3 | ICG | PA2 |
 | 4 | φM | PA6 |
 | 5 | SH | PA3 |
-| 7 | OS, unity gain (falls with light) | PA1 on the carrier board; PA0 for a first test with Rossel's firmware |
+| 7 | OS, unity gain (falls with light) | PA1 |
 | 8 | OS × 4.02 with offset (rises with light) | PA0, normal use |
 
 The receiver cable has 14 cores (igus CF240.PUR.01.14). Cores 1 to 8 go to the pins above, the rest is for the
@@ -39,10 +39,8 @@ temperature sensor (`design.md` section 7) and spare grounds. No colour code is 
 | 13, 14 | GND | spare, both ends to GND, laid beside the analogue core |
 | shield | | gland of the electronics box only |
 
-The carrier board ([carrier-board.md](carrier-board.md)) takes all 14 cores and reads both outputs on two inputs. Without it, connect only one of them to
-PA0. Pin 8 rises with light, so the capture must be marked
-`"polarity": "normal"` (`docs/formats/raw-v1.md`); pin 7 is `"inverted"`, as with Rossel's board. The pin map is from
-<https://tcd1304.wordpress.com/connecting-the-ccd-and-mcu/>.
+The carrier board ([carrier-board.md](carrier-board.md)) takes all 14 cores and reads both outputs on two inputs. Pin 8 rises with light, so `record` marks the
+capture `"polarity": "normal"` (`docs/formats/raw-v1.md`); pin 7 (`record --input unity`) gives `"inverted"`.
 
 ## Circuit
 
@@ -52,7 +50,7 @@ PA0. Pin 8 rises with light, so the capture must be marked
 |---|---|---|
 | CCD supply | TPS73601 at 4.03 V (63.4 k / 27 k, calculated) | the CCD is characterised at 4.0 V and needs ≥ 4.0 V for clocks above 2.4 MHz (sourced); a 3 % spread can still end at 3.9 V, which is fine at the 2 MHz used |
 | Clock drivers | 74AHC86 at 4.03 V, 47–100 Ω in series | the CCD wants a high level of at least VDD − 0.5 V = 3.53 V (sourced), more than 3.3 V logic gives; SH is a 600 pF load (sourced) |
-| Pulse polarity | JP1 on the XOR gates, inverting as delivered | Rossel's firmware expects an inverting driver; for firmware with direct pulses cut the bridge and solder "NON" |
+| Pulse polarity | JP1 on the XOR gates, inverting as delivered | our firmware expects an inverting driver ([firmware.md](firmware.md)); for firmware with direct pulses cut the bridge and solder "NON" |
 | Unused CCD pins | pins 6–20 to ground | as in the datasheet's drive circuit (page 11, sourced) |
 | OS follower | half of an MCP6022 on 5 V | the CCD's output impedance is 0.5–1 kΩ (sourced); the follower drives the cable |
 | Gain stage | other half: V = 5.02 · V_trim − 4.02 · V_OS | 0.6 V swing becomes 2.4 V: about 3000 of the 4096 ADC codes instead of 745 (calculated) |
