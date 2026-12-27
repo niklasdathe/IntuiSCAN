@@ -956,7 +956,7 @@ mod tests {
             samples,
             shoulders,
             faces: vec![],
-            axial: None,
+            axial: crate::faces::Axial::new(&Default::default()).unwrap(),
             join: None,
             extend: None,
             warnings: vec![],
