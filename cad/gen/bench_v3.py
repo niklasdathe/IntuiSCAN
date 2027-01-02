@@ -5,7 +5,7 @@ python3 cad/gen/bench_v3.py [--no-render]      # after cad/gen/tls2v3.py (reads 
 
 Each module's optics sit on one 7 mm plate. The plate is aligned as an open assembly on a bench
 fixture that copies the tube floor: the same hole pattern at the same height (ZF), the two plates
-at their places in the head, and a DIN 2269 Ø10 gauge pin on the spindle axis. After alignment
+at their places in the head, and two DIN 2269 Ø10 gauge pins whose edges lie at X -3 and X 45 (issue #242). After alignment
 every adjustment is locked; the plate is unscrewed and slid into its tube, where the same four
 M3 screws and two M5 bracket bolts hold it on the same pattern, so the optics see no change.
 
@@ -36,13 +36,20 @@ from sclib import Part, emit, mat   # noqa: E402
 import tls2 as t1                   # noqa: E402
 import tls2v2 as T                  # noqa: E402
 import tls2v3 as V3                 # noqa: E402
+import dfm                          # noqa: E402
 import meshpour                     # noqa: E402
+
+from sim.optics.receiver import load_params     # noqa: E402
 
 CAD, FIG, TMP, ROOT = t1.CAD, t1.FIG, t1.TMP, t1.ROOT
 
 BASE_T = 12.0                 # cast tooling plate (EN AW-5083 cast, milled both faces)
 FOOT_H = 15.0                 # feet: screw heads clear the bench
 PIN_D, PIN_L = 10.0, 60.0     # DIN 2269 class-1 pin of calibration set B (params/tls2.yaml); length assumed
+PIN_Z = (2.0, 40.0)           # pin axes (z = X on the sensor's side): edges at X -3 and 45, as sim/optics/studies/bench_align.py wants them.
+                              # On the spindle axis the lower edge (X -5) falls beside the sensor when the lenses enlarge too much (issue #242)
+HOLDER = (24.0, 50.0)         # pin holder: size along the beam, top (z)
+SHIFT = 5.0                   # the holder slides this far to each side along the beam, from slot end to slot end (telecentricity check)
 RELIEF = 16.0                 # beam relief in the pin holder along y (object-space beam uses +-0.4 mm)
 SLIDE_CLEAR = 0.3             # least gap to the tube's inner section and to a rod corridor (mm)
 GLASS_N = 1.5168              # N-BK7 / float glass n_d (Schott), window 2 mm
@@ -67,7 +74,7 @@ def plate_holes(L):
 
 
 def fixture(L, holes, kit):
-    """Base, feet, gauge-pin holder and pin, in local coordinates (z up, spindle axis z = 0)."""
+    """Base, feet, gauge-pin holder and its pins, in local coordinates (z up, spindle axis z = 0)."""
     zt = V3.ZF                                # base top = tube floor top: plates sit as in the tubes
     zb = zt - BASE_T
     ys = [V3.ext(L, s)[2:] for s in (1, -1)]
@@ -75,7 +82,8 @@ def fixture(L, holes, kit):
     x1 = V3.XW + V3.TUBE[0] - 4.0
     B = Part("bench_base", kind="machined", color="#5b6470", material="cast tooling plate EN AW-5083, 12 mm, both faces milled",
              notes=f"{2 * x1:.0f} x {y1 - y0:.0f}: the two plate seats are the tube floors' hole patterns "
-                   "(M3 and M5 clearance, screws from below); pin holder on 2 x M4 from below")
+                   "(M3 and M5 clearance, screws from below); pin holder on 2 x M4 from below in slots that let it slide "
+                   f"{SHIFT:g} mm to each side along the beam")
     B.box([-x1, y0, zb], [x1, y1, zt])
     for mod, h in holes.items():
         for x, y in h["m3"]:
@@ -89,25 +97,28 @@ def fixture(L, holes, kit):
         F = Part(f"bench_foot_{i}", kind="bought", color="#1b1b1b", material="rubber foot Ø20 x 15, M5 stud")
         F.cyl([x, y, zb - FOOT_H], [0, 0, 1], 20.0, FOOT_H)
         feet.append(F)
-    # pin holder: block with a 90 deg V along y, axis of the pin at z = 0; the middle is cut away
-    # (|y| < RELIEF/2) so the beam passes under and over the pin
-    r = PIN_D / 2
-    za = 0.0 - r * np.sqrt(2.0)                # V apex
-    w, hl = 24.0, PIN_L - 16.0
-    H = Part("bench_pin_holder", kind="machined", color="#4f7fb8", material="aluminium EN AW-6082 block, V milled with a 90 deg cutter",
-             notes=f"V-block {w:g} x {hl:g}, beam relief {RELIEF:g} mm in the middle down to z -7.5; 2 x M4 from below; "
-                   "pin held by an O-ring band (assumed)")
-    H.box([-w / 2, -hl / 2, zt], [w / 2, hl / 2, 0.0])          # top at the pin axis
-    hv = 1.0 - za                                                 # 90 deg V: half width = height above the apex
-    H.prism([0, hl / 2 + 1, 0], [1, 0, 0], [0, 0, 1], [(0.0, za), (hv, 1.0), (-hv, 1.0)], hl + 2, op="cut")
-    H.box([-w / 2 - 1, -RELIEF / 2, -7.5], [w / 2 + 1, RELIEF / 2, 1.0], op="cut")    # under the beam's -6.75: one body
+    # pin holder: block beside the pins with one 90 deg V per pin, open to -x and along y; both are milled in one setup,
+    # so their distance is the machine's. The middle is cut away (|y| < RELIEF / 2) so the beam passes the pins freely.
+    apex = PIN_D / 2 * np.sqrt(2.0)            # V apex behind the pin axis (x = 0, the face of the block)
+    (w, top), hl = HOLDER, PIN_L - 16.0
+    H = Part("bench_pin_holder", kind="machined", color="#4f7fb8", material="aluminium EN AW-6082 block, two V milled with a 90 deg cutter",
+             notes=f"block {w:g} x {hl:g} x {top - zt:g}, V at z {PIN_Z[0]:g} and {PIN_Z[1]:g}, beam relief {RELIEF:g} mm in the middle "
+                   "down to z -7.5; 2 x M4 from below; each pin held by an O-ring band (assumed)")
+    H.box([0.0, -hl / 2, zt], [w, hl / 2, top])
+    for z in PIN_Z:
+        H.prism([0, hl / 2 + 1, 0], [1, 0, 0], [0, 0, 1], [(apex, z), (-1.0, z + apex + 1.0), (-1.0, z - apex - 1.0)], hl + 2, op="cut")
+    H.box([-1, -RELIEF / 2, -7.5], [w + 1, RELIEF / 2, top + 1], op="cut")           # under the beam's -6.75: one body
     for y in (-(hl / 2 - 6.0), hl / 2 - 6.0):                                       # 2 x M4 from below
-        H.std_hole([0.0, y, zt - 0.01], [0, 0, 1], thread="M4", depth=6.0)
-        B.thru([0.0, y, zb - 1], [0, 0, 1], 4.5, BASE_T + 2)
-        kit.screw([0.0, y, zb], [0, 0, 1], "M4", 16)
-    pin = Part("bench_gauge_pin", kind="bought", color="#c0c4c8", material=f"DIN 2269 class 1 gauge pin Ø{PIN_D:g} x {PIN_L:g} (set B)")
-    pin.cyl([0, -PIN_L / 2, 0], [0, 1, 0], PIN_D, PIN_L)
-    return B, feet, H, pin
+        H.std_hole([w / 2, y, zt - 0.01], [0, 0, 1], thread="M4", depth=6.0)
+        dx = SHIFT + 2.0                                                            # the M4 shank stops at the slot ends
+        dfm.rprism_z(B, V3.rect(w / 2 - dx, w / 2 + dx, y - 2.25, y + 2.25), zb - 1, zt + 1, [2.2] * 4, op="cut")
+        kit.screw([w / 2, y, zb], [0, 0, 1], "M4", 16)
+    pins = []
+    for i, z in enumerate(PIN_Z):
+        pin = Part(f"bench_gauge_pin_{i}", kind="bought", color="#c0c4c8", material=f"DIN 2269 class 1 gauge pin Ø{PIN_D:g} x {PIN_L:g}")
+        pin.cyl([0, -PIN_L / 2, z], [0, 1, 0], PIN_D, PIN_L)
+        pins.append(pin)
+    return B, feet, H, pins
 
 
 def slide_in(L):
@@ -151,7 +162,7 @@ def run(render=True):
     beams = T.beams(L, V3.K.TX_SHIFT)
     holes = plate_holes(L)
     kit = T.Kit("bench")
-    B, feet, H, pin = fixture(L, holes, kit)
+    B, feet, H, pins = fixture(L, holes, kit)
     on_plate = [(P, g) for P, g in parts if not any(k in P.name for k in ("_tube", "_cap_", "_gasket_", "_rod_", "_nut_", "window_", "_gland"))]
     W = lambda M: t1.world(M, zb)
     cmds, solids = [], []
@@ -161,7 +172,7 @@ def run(render=True):
     for n, P, M in opt:
         cmds += emit(P, n, W(M))
         solids.append(n)
-    for P in [B, H, pin] + feet:
+    for P in [B, H] + pins + feet:
         cmds += emit(P, P.name, W(mat()))
         solids.append(P.name)
     beam_names = []
@@ -210,15 +221,15 @@ def run(render=True):
     with open(os.path.join(CAD, "reports", "bench_v3.json"), "w") as f:
         json.dump(rep, f, indent=1)
     if render:
-        renders(L, on_plate, opt, beams, B, feet, H, pin, zb, kit)
+        renders(L, on_plate, opt, beams, B, feet, H, pins, zb, kit)
     write_md(rep)
     return rep
 
 
-def renders(L, on_plate, opt, beams, B, feet, H, pin, zb, kit):
+def renders(L, on_plate, opt, beams, B, feet, H, pins, zb, kit):
     W = lambda M: t1.world(M, zb)
     items = [(P.name, P, W(mat()), None, None) for P, g in on_plate] + [(n, P, W(M), None, None) for n, P, M in opt]
-    items += [(P.name, P, W(mat()), None, None) for P in [B, H, pin] + feet]
+    items += [(P.name, P, W(mat()), None, None) for P in [B, H] + pins + feet]
     chief = [(P.name, P, W(mat()), None, None) for P in beams if P.name == "beam_chief"]
     fx = T.fastener_cmds(list(L.kits.values()), zb)
 
@@ -241,6 +252,12 @@ def renders(L, on_plate, opt, beams, B, feet, H, pin, zb, kit):
 def write_md(rep):
     si = rep["slide_in"]
     tr = rep["adjust_ranges"]
+    # movement of an edge on the sensor when the pin goes from -SHIFT to +SHIFT, per mm the stop is off: the light crosses the
+    # part at 1 / f1 (across) and h / f1^2 at the height h (along the beam)
+    p = load_params()
+    f1, m, pitch = V3.V(p["receiver"]["L1_efl_mm"]), abs(V3.V(p["receiver"]["magnification"])), V3.V(p["sensor"]["pitch_um"]) / 1e3
+    across = 2 * SHIFT * m / f1 / pitch
+    along = across * (PIN_Z[1] - PIN_Z[0] + PIN_D) / f1
     lines = [
         "# TLS-2 v3: aligning the optics on the bench before they go into the tubes", "",
         "Generated by `python3 cad/gen/bench_v3.py` (after `cad/gen/tls2v3.py`; do not edit). The fixture and the "
@@ -250,11 +267,11 @@ def write_md(rep):
         "## Idea", "",
         "All optics of a module sit on its 7 mm optics plate; the tube, caps and window carry none. So a plate is aligned "
         "as an open assembly on a fixture that copies the tube floor (same hole pattern, plate top at the same height, "
-        "both plates at their places in the head, a gauge pin on the spindle axis), locked, and then slid into its tube "
+        "both plates at their places in the head, two gauge pins with their edges at X -3 and X 45), locked, and then slid into its tube "
         "from the rear with the caps off. In the tube the plate is held by the same four M3 screws and two M5 bracket "
         "bolts on the same pattern; nothing that was adjusted is touched again.", "",
         "## Checks", "",
-        f"- fixture, plates, optics, pin and fasteners: **{len(rep['fit_overlaps'])}** overlaps; beam against the "
+        f"- fixture, plates, optics, pins and fasteners: **{len(rep['fit_overlaps'])}** overlaps; beam against the "
         f"fixture: **{len(rep['beam_vs_bench'])}** contacts (the pin holder has a {RELIEF:g} mm beam relief)",
         f"- slide-in (tessellated bodies against the tube's inner 76 x 76 section and the four tie-rod corridors, "
         f"clearance {SLIDE_CLEAR:g} mm): receiver **{'passes' if si['rx']['ok'] else 'fails'}** (least gap "
@@ -271,17 +288,22 @@ def write_md(rep):
         "1. Bond the L1 (or collimator) and L2 strips into their slots; let the adhesive cure in the fixture.",
         "2. Screw the plate to the fixture from below (M3 x 16, M5 x 20). The partner position holds a reference "
         "module plate that was aligned before (on the line: one kept reference illuminator and one reference receiver).",
-        "3. Put the Ø10 pin in the holder. Run the acquisition live (intuiscan runtime) with the LED on.",
+        f"3. Put a Ø10 pin in the lower V of the holder (its lower edge is then at X {PIN_Z[0] - PIN_D / 2:g}). Run the acquisition live (intuiscan runtime) with the LED on.",
         f"4. Receiver: centre the field on the pixel line with the mirror (rotation in the Ø4.5 pull-screw holes, "
-        f"tip with the push set screw) and the sensor board slots (±{tr['sensor_x']:g} mm); centre the stop "
-        f"(slots ±{tr['stop_xz']:g} mm) until the pin edges do not move when the pin holder is moved ±5 mm along the "
-        f"beam (telecentricity check); focus the sensor (slots ±{tr['sensor_focus']:g} mm) for the steepest edge. "
+        f"tip with the push set screw) and the sensor board slots (±{tr['sensor_x']:g} mm). Then set the stop: slide the pin holder "
+        f"between the ends of its slots, ±{SHIFT:g} mm along the beam, and watch both edges. If they move alike, move the stop carrier "
+        f"across the beam (foot slots ±{tr['stop_foot_x']:g} mm, foil ±{tr['stop_xz']:g} mm); 1 mm changes their movement by "
+        f"{across:.1f} pixels. If they move by different amounts, move the carrier along the beam (foot slots ±{tr['stop_beam']:g} mm). "
+        f"When both hardly move, put the second pin in the upper V (upper edge at X {PIN_Z[1] + PIN_D / 2:g}) and repeat with the two outermost edges: "
+        f"now 1 mm along the beam changes the difference between them by {along:.1f} pixels (closed form, thin lenses). "
+        f"Bring the foil to the height (±{tr['stop_xz']:g} mm) at which the light is constant to both sides. Focus the sensor (slots ±{tr['sensor_focus']:g} mm) for the steepest edge. "
         "Accept the module when it sees at least -3.5 … 50.5 mm; all 240 simulated builds do once centred (docs/optics/cheap-lenses.md).",
         f"5. Illuminator: focus the slit (slots ±{tr['source_focus']:g} mm) for the flattest open beam and the "
         "steepest edge on the reference receiver; centre it with the mirror.",
         "6. Lock: tighten every adjustment screw (threadlocker, medium strength), then a dot of UV-curing adhesive "
         "across each slot end and on the mirror foot edge (lock and witness mark). Record pin diameter and the 50 mm "
-        "block with the module's serial number.",
+        "block with the module's serial number. A gripper holds the mirror mount by its two sawn ends and the "
+        "carriers by the notches in the long edges of their feet.",
         "7. Unscrew the plate, slide it into the tube from the rear (caps off), fix it from below with the same screws, "
         "fit rods, gaskets, caps; pass both cables through the glands in the side walls, plug in the sensor cable and join the LED cable to the star's leads with a small in-line plug (type not chosen), both from the open rear end.",
         "8. On the lathe the master ring and the running datum (ring on the spindle flange) calibrate what the tube, bracket and "

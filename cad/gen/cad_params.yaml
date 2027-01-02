@@ -139,6 +139,8 @@ tls2v2:
   pocket_clear_mm:       {value: 0.15, tag: assumed, note: "pocket clearance around glass per side; 0.5 mm silicone strip takes up the Z play"}
   travel_mm:
     stop_xz:             {value: 1.75, tag: calculated, note: "v2.1: M2.5 in 6 mm foil holes under DIN 9021 washers: (6 - 2.5) / 2"}
+    stop_foot_x:         {value: 1.0, tag: assumed, note: "v3 stop carrier foot across the beam (the foil adds stop_xz): a 9 mm washer still covers both sides of the 5.4 mm slot; the simulated bench used 0.5 (docs/bench/self-setting.md)"}
+    stop_beam:           {value: 6.0, tag: calculated, note: "v3 stop carrier foot along the beam, so that the stop can follow the real focus of L1: +-5 % of its 89.8 mm is 4.5 mm, plus assembly errors (issue #242)"}
     sensor_focus:        {value: 5.0, tag: calculated, note: "optics thread (docs/optics/strip-lenses.md) asks +-2 mm; +-5 kept for the K9 focal spread"}
     sensor_x:            {value: 1.5, tag: calculated, note: "optics asks +-1 mm across the arm; also gives +-1.5 deg roll on the 69 mm hole pitch"}
     baffle_slit_mm:      {value: 3.0, tag: calculated, note: "Z width of the slot baffle in front of each window (optics: rays use +-0.4 mm in Z)"}

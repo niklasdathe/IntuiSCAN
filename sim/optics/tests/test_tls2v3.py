@@ -123,3 +123,28 @@ def test_temperature_sensor_bus_and_place():
     L = V3.layout()
     h = V3.TEMP_BOARD[1]
     assert V3.ZF < V3.ZP + V3.TEMP_TOP - h < V3.ZP - 2.0 and 2.0 < V3.TEMP_TOP < 12.0      # touches both
+
+
+def test_the_stop_reaches_the_focus_of_every_lens_sold_as_this_one():
+    # Reference: geometrical optics (Hecht, Optics, 5th ed., sec. 6.2): in a telecentric system the stop stands in the focal
+    # plane of L1, so it must follow a focal length that is 5 % off (the tolerance taken for the listed glass, params/tls2.yaml
+    # L1 element range) by 5 % of it. DIN 9021: the M3 washer is 9 mm wide; it has to bear on both sides of the slot (issue #242).
+    from sim.optics.receiver import load_params
+    V3, L, parts = _v3()
+    p = load_params()["receiver"]
+    assert L.tr["stop_beam"] >= 0.05 * p["L1_efl_mm"]["value"] + 1.0        # 1 mm for the errors of assembly (assumed)
+    half = 1.7 + L.tr["stop_foot_x"]
+    assert 4.5 - L.tr["stop_foot_x"] > half
+    # the washer stays on the flat foot at both ends: in front of the bend and behind the front edge (foot 30, sheet 4, bend radius 4)
+    assert V3.STOP_SCREW - L.tr["stop_beam"] - 4.5 >= V3.ANG50[1] + V3.BEND_R
+    assert V3.STOP_SCREW + L.tr["stop_beam"] + 1.7 <= 30.0 - 3.0            # 3 mm of sheet in front of the slot
+    # notches for the gripper leave 2 mm of sheet beside the slot
+    assert 14.0 - V3.GRIP[1] - (7.0 + half) >= 2.0
+
+
+def test_bench_pins_put_their_edges_where_the_simulated_bench_wants_them():
+    # Reference: closed form, axis +- radius of a DIN 2269 pin of 10 mm; the edges of sim/optics/studies/bench_align.py.
+    import bench_v3 as B3
+    from sim.optics.studies import bench_align as ba
+    assert B3.PIN_Z[0] - B3.PIN_D / 2 == ba.X_LOW and B3.PIN_Z[0] + B3.PIN_D / 2 == ba.ONE_PIN
+    assert B3.PIN_Z[1] + B3.PIN_D / 2 == ba.TWO_PINS and B3.SHIFT == ba.DY

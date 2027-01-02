@@ -58,7 +58,7 @@ Laser parts: cut length and holes from the CAD build, EUR 95/h laser, 65 press b
 | optics plates: base sheet, tapped | 2 | 3.8 | 6.78 |
 | optics plates: slot sheet, bonded on | 2 | 2.7 | 4.69 |
 | end caps: tapped or counterbored | 4 | 1.6 | 5.79 |
-| stop, sensor and slit carriers: bent | 3 | 1.8 | 5.58 |
+| stop, sensor and slit carriers: bent | 3 | 1.8 | 5.60 |
 | L2 bar | 1 | 6.0 | 5.31 |
 | mirror mounts from angle | 2 | 4.0 | 7.08 |
 | LED spacer | 1 | 2.0 | 1.77 |
