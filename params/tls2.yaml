@@ -4,8 +4,8 @@
 # Every entry: value, unit, tag (measured|sourced|calculated|assumed), optional range
 # [lo, hi] for uncertain inputs, and a note/source.
 # Change a value here, bump `version`, and say why in the commit message.
-version: "1.2.0"   # 1.2.0: first L1 lens double-convex, as in the collimator (issue #167, docs/optics/cheap-lenses.md option 2; was plano-convex f200), L2 gap 17 (was 18); 1.1.0: source slit 3.10 x 1.60 mm at Y -178.8 (issues #129, #149), sensor transfer data (#141), light losses (#146); 1.0.0: TLS-2e adopted (docs/optics/compact.md, short-path.md, strip-lenses.md, reference-ring.md)
-date: "2026-12-23"
+version: "1.3.0"   # 1.3.0: simulation reads the amplified output of the sensor board, gain -4.02, dark 372 counts (issue #237; was the unity output, +1 and 3103); 1.2.0: first L1 lens double-convex, as in the collimator (issue #167, docs/optics/cheap-lenses.md option 2; was plano-convex f200), L2 gap 17 (was 18); 1.1.0: source slit 3.10 x 1.60 mm at Y -178.8 (issues #129, #149), sensor transfer data (#141), light losses (#146); 1.0.0: TLS-2e adopted (docs/optics/compact.md, short-path.md, strip-lenses.md, reference-ring.md)
+date: "2027-01-02"
 design: {value: "TLS-2e", tag: calculated, note: "receiver of sim/optics/studies/cheap_lenses.py option 2, from short_path.py PROPOSED"}
 
 coordinates:
@@ -128,8 +128,8 @@ simulation:
     conversion_uV_per_e: {value: 5.0, unit: uV/e, tag: calculated, range: [2.9, 12.0], note: "from datasheet sensitivity + illuminant A; not in the datasheet (unverified)"}
     qe_525nm:          {value: 0.55, tag: assumed, range: [0.4, 0.7]}
     dsnu_mV_rms:       {value: 0.5, unit: mV, tag: assumed}
-    analog_gain:       {value: 1.0, tag: assumed, note: "unity-gain output of the sensor board; the amplified one has 4.02 (issue #237)"}
-    dark_level_counts: {value: 3103, tag: calculated, note: "OS DC 2.5 V / 0.806 mV"}
+    analog_gain:       {value: -4.02, tag: calculated, note: "amplified output of the sensor board, R10/R9 = 4.02k/1k, inverting: counts rise with light (electronics/sensor_board/design.py, issue #237)"}
+    dark_level_counts: {value: 372, tag: calculated, note: "0.30 V set on RV1 / 0.806 mV"}
   photometry:
     led_flux_W:        {value: 0.27, unit: W, tag: sourced, range: [0.19, 0.35], note: "SST-10-G at 350 mA"}
     diffuser_transmission: {value: 0.40, tag: assumed}

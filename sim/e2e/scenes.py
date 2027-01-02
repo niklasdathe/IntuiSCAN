@@ -453,7 +453,7 @@ def meta_dict(build: Build, kind="measure", **extra):
     m = {
         "format": "intuiscan-raw-v1", "sensor": "TCD1304DG", "pixels": s.elements,
         "active_first": s.active_first, "active_count": s.active_count,
-        "pitch_um": s.pitch_um, "adc_bits": s.adc_bits, "polarity": "inverted",
+        "pitch_um": s.pitch_um, "adc_bits": s.adc_bits, "polarity": s.polarity,
         "dark_ref_pixels": list(s.dark_ref), "frame_rate_hz": build.frame_rate,
         "params_version": P.version(build.params), "source": "sim", "kind": kind,
         "notes": "synthetic capture, sim/e2e/scenes.py",
@@ -582,7 +582,7 @@ def capture(build: Build, machine: Machine, part: Part, shot: Shot, path, rng,
                         theta_counts=int(np.floor(np.mod(th_l, 2 * np.pi) / (2 * np.pi) * cpr)) % cpr,
                         exposure_us=build.exposure_us, led_mA=350.0 * shot.led_scale,
                         temp_head_C=20.0 + shot.dT, temp_lens_C=20.0 + shot.dT,
-                        flags=int(np.any(frame == 0))))
+                        flags=int(np.any(frame == build.sensor.full_scale))))
         th_mid = shot.theta0 + w * (t_mid - shot.t0_s)
         z_mid = shot.z0 + machine.vz * (t_mid - shot.t0_s)
         bm = [b for b in bots if b is not None]

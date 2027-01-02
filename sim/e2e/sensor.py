@@ -1,5 +1,5 @@
 """Toshiba TCD1304DG line-CCD model: pixel integration, exposure, motion blur, photon
-budget, shot/read/dark noise, PRNU/DSNU, saturation, inverted video output, ADC.
+budget, shot/read/dark noise, PRNU/DSNU, saturation, output stage of the sensor board, ADC.
 
 Datasheet numbers (Toshiba TCD1304DG datasheet, typical values; checked against rev. 1.5 of
 2026-05-20, p. 3, issue #141):
@@ -7,7 +7,8 @@ Datasheet numbers (Toshiba TCD1304DG datasheet, typical values; checked against 
   optical black here), S1..S3648 active, D32..D45 (14 dummy); pitch 8 µm, height 200 µm;
   sensitivity R = 160 V/(lx s) (2856 K source), saturation output voltage 600 mV,
   saturation exposure 0.004 lx s, dark signal 2 mV (25 C, t_INT = 10 ms), PRNU ≤ 10 %,
-  output DC level ~2.5 V; output voltage FALLS with light (signal subtracts from OS DC);
+  output DC level ~2.5 V; output voltage FALLS with light (signal subtracts from OS DC).
+  The gain stage of our sensor board inverts it (-4.02), so the counts RISE with light;
   total transfer efficiency 92 % min, 95 % typ; odd/even register imbalance <= 3 %; image
   lag of the electronic shutter <= 10 mV at t_INT = 100 us.
 Two shift registers, odd and even elements, are read out alternately.  A packet of element
@@ -50,7 +51,7 @@ def conversion_gain_estimate(qe_eff=(0.25, 0.6), sens_V_per_lxs=160.0, pixel_are
     return photons, cg, fw
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(kw_only=True)
 class TCD1304:
     elements: int = 3694
     active_first: int = 32
@@ -68,8 +69,9 @@ class TCD1304:
     dsnu_mV: float = 0.5
     adc_bits: int = 12
     adc_vref_mV: float = 3300.0
-    analog_gain: float = 4.0
-    dark_level_counts: int = 3600
+    analog_gain: float                # from the CCD's OS pin to the converter; the amplified
+                                      # output inverts (-4.02), the follower does not (+1)
+    dark_level_counts: int            # of a 12-bit converter, scaled to adc_bits
     dark_ref: tuple = (16, 28)
     temp_C: float = 25.0
     seed: int = 0
@@ -111,9 +113,23 @@ class TCD1304:
         self.prnu *= 1 + self.imbalance / 2 * np.where(np.arange(self.elements) % 2, 1, -1)
         self.dsnu_e = np.abs(self.dsnu_mV * 1e3 / self.cg_uV_per_e * r.standard_normal(self.elements))
         self.lsb_mV = self.adc_vref_mV / 2 ** self.adc_bits
-        # scale analog gain so that saturation still fits the ADC (leave 2 % headroom)
         if self.adc_bits != 12:
             self.dark_level_counts = int(round(self.dark_level_counts * 2 ** (self.adc_bits - 12)))
+
+    @property
+    def polarity(self):
+        """raw-v1 `polarity`: OS falls with light, so a stage that inverts gives counts that rise."""
+        return "normal" if self.analog_gain < 0 else "inverted"
+
+    @property
+    def full_scale(self):
+        """Count at which the converter has no range left for more light."""
+        return 2 ** self.adc_bits - 1 if self.analog_gain < 0 else 0
+
+    @property
+    def dn_per_e(self):
+        """System gain K (EMVA 1288), counts per electron."""
+        return abs(self.analog_gain) * self.cg_uV_per_e * 1e-3 / self.lsb_mV
 
     @property
     def full_well_e(self):

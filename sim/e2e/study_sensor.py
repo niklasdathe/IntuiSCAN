@@ -1,7 +1,7 @@
 """Task 3 — sensor model and photon budget (TCD1304DG into the 12-bit converter of an STM32F401).
 
 Questions: is there enough light at ~125 Hz, what exposure range, what does the
-12-bit / 745-code read-out cost against a gain stage + 16-bit ADC, what do PRNU/DSNU do
+amplified output of the sensor board gain over its unity output and a 16-bit ADC, what do PRNU/DSNU do
 with and without flat-field correction.  Single-frame edge precision is measured with
 the ACTUAL estimator (intuiscan-core via sim/e2e/pipeline.py) on synthetic raw-v1
 captures and compared with the Cramér–Rao bound.  All numbers are predictions.
@@ -44,15 +44,17 @@ def crb_edge_px(build, X_edge, exposure_us, half=12):
     d = 1e-3
     dmu = (mu(u_e + d) - mu(u_e - d)) / (2 * d)
     m = mu(u_e)
-    lsb_e = s.lsb_mV / s.analog_gain / (s.cg_uV_per_e * 1e-3)
+    lsb_e = 1 / s.dn_per_e
     var = m + (s.read_noise_mV * 1e3 / s.cg_uV_per_e) ** 2 + lsb_e ** 2 / 12
     return float(1 / np.sqrt(np.sum(dmu ** 2 / var)))
 
 
+# the first is the output of params/tls2.yaml, the second pin 7 of the same board (`record --input unity`,
+# dark at the 2.5 V of the CCD)
 ADC = {
-    "Rossel 12-bit, unity gain (745 codes)": dict(adc_bits=12, analog_gain=1.0, dark_level_counts=3103),
-    "12-bit, gain-4 offset stage (2980 codes)": dict(adc_bits=12, analog_gain=4.0, dark_level_counts=3600),
-    "16-bit SAR, gain-4 offset stage": dict(adc_bits=16, analog_gain=4.0, dark_level_counts=3600),
+    "amplified output, 12 bit (2994 codes)": dict(adc_bits=12),
+    "unity output, 12 bit (745 codes)": dict(adc_bits=12, analog_gain=1.0, dark_level_counts=3103),
+    "amplified output, 16 bit": dict(adc_bits=16),
 }
 
 

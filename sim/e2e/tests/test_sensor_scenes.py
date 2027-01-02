@@ -1,4 +1,6 @@
 """Sensor, scene and datum checks against outside references."""
+import sys
+
 import numpy as np
 import pytest
 
@@ -11,10 +13,11 @@ def test_photon_transfer_gain():
     # Reference: EMVA 1288 Release 4.0 eq. 15 (photon transfer): sigma_y^2 = K^2 sigma_d^2
     # + K (mu_y - mu_dark); K = system gain in counts per electron.  Poisson statistics
     # of photo-electrons (shot noise variance = mean).
-    s = TCD1304(cg_uV_per_e=5.0, adc_bits=16, analog_gain=4.0, dark_level_counts=3600,  # x16 at 16 bit
+    s = TCD1304(cg_uV_per_e=5.0, adc_bits=16, analog_gain=-4.0, dark_level_counts=372,  # x16 at 16 bit
                 read_noise_mV=0.3, prnu_rms=0.0, dsnu_mV=0.0, seed=1)
     rng = np.random.default_rng(0)
-    K = s.cg_uV_per_e * 1e-3 * s.analog_gain / s.lsb_mV
+    K = 5.0e-6 * 4.0 / (3.3 / 2 ** 16)
+    assert s.dn_per_e == pytest.approx(K, rel=1e-12)
     mus, vs = [], []
     for e in (0.0, 2e4, 6e4):
         fr = np.array([s.expose(np.full(s.active_count, e), 1e-4, rng) for _ in range(40)], float)
@@ -22,7 +25,7 @@ def test_photon_transfer_gain():
         d = (a[0::2] - a[1::2])
         mus.append(a.mean())
         vs.append((d ** 2).mean() / 2)
-    slope = (vs[2] - vs[0]) / (mus[0] - mus[2])     # counts fall with light (inverted)
+    slope = (vs[2] - vs[0]) / (mus[2] - mus[0])     # counts rise with light
     assert slope == pytest.approx(K, rel=0.05)
 
 
@@ -101,9 +104,29 @@ def test_rust_estimator_on_capture_closed_form_scale(tmp_path):
 
 def quiet(**kw):
     """A sensor without noise worth speaking of (many electrons, fine ADC)."""
-    base = dict(cg_uV_per_e=1e-4, adc_bits=16, analog_gain=4.0, dark_level_counts=3600, read_noise_mV=0.0,
+    base = dict(cg_uV_per_e=1e-4, adc_bits=16, analog_gain=-4.0, dark_level_counts=372, read_noise_mV=0.0,
                 prnu_rms=0.0, dsnu_mV=0.0, dark_mV_per_10ms=0.0)
     return TCD1304(**{**base, **kw})
+
+
+@pytest.mark.parametrize("params", ["tls2", "tls1"])
+def test_counts_are_those_of_the_sensor_board(params):
+    # Reference: closed form of the circuit. Inverting amplifier, V = V_trim (1 + Rf/Ri) - V_OS Rf/Ri,
+    # with the resistors of the board's parts list (electronics/sensor_board/design.py); the CCD's OS falls by
+    # at most 0.6 V (Toshiba TCD1304DG datasheet rev. 1.5 p. 3). A follower gives V = V_OS: the TLS-1 record.
+    sys.path.insert(0, str(P.REPO / "electronics" / "sensor_board"))
+    import bringup as B
+    import design as D
+    p = P.load(P.REPO / "params" / f"{params}.yaml")
+    s = TCD1304.from_params(p, prnu_rms=0.0, dsnu_mV=0.0, read_noise_mV=0.0, dark_mV_per_10ms=0.0, tte=1.0,
+                            imbalance=0.0, lag_mV=0.0)
+    os_dark = 2.5
+    for fill in (0.0, 0.5, 1.5):
+        os_ = os_dark - 0.6 * min(fill, 1.0)
+        v = D.os_gain(os_, D.trim_for(os_dark, B.V_DARK_OUT)) if params == "tls2" else os_
+        y = s.expose(np.full(s.active_count, fill * s.full_well_e), 1e-4, np.random.default_rng(0))[s.active]
+        assert y.mean() == pytest.approx(v / 3.3 * 4096, abs=1.0)
+    assert s.polarity == ("normal" if params == "tls2" else "inverted")
 
 
 def test_total_transfer_efficiency():

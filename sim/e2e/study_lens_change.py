@@ -3,7 +3,7 @@ plano-convex lenses of 1.1.0 (issue #169): the 30-build results of both side by 
 
     python3 -m sim.e2e.study_lens_change
 
-Reads mc_tls2.json and calib_b1_tls2.json (current) and their *_v1.1.0 records.  Lens 1.1.0
+Reads the records *_v1.1.0 and *_v1.2.0, both of the unity output of the sensor board.  Lens 1.1.0
 cannot be run again from params/tls2.yaml.  No outside reference: it only collects numbers
 (regression).
 """
@@ -28,8 +28,8 @@ def errors(mc, key="C_fit"):
 
 
 def main(argv=None):
-    mc = {OLD: load("mc_tls2_v1.1.0"), NEW: load("mc_tls2")}
-    cal = {OLD: load("calib_b1_tls2_v1.1.0"), NEW: load("calib_b1_tls2")}
+    mc = {OLD: load("mc_tls2_v1.1.0"), NEW: load("mc_tls2_v1.2.0_30")}
+    cal = {OLD: load("calib_b1_tls2_v1.1.0"), NEW: load("calib_b1_tls2_v1.2.0")}
     fig, ax = plt.subplots(1, 3, figsize=(12.5, 3.8))
     for c, (k, d) in zip((C[1], C[0]), mc.items()):
         e = errors(d)

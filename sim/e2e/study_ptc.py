@@ -33,8 +33,9 @@ def write(path, sensor, frac, n, rng, kind, exposure_us):
     (path / "meta.json").write_text(json.dumps({
         "format": "intuiscan-raw-v1", "sensor": "TCD1304DG", "pixels": sensor.elements,
         "active_first": sensor.active_first, "active_count": sensor.active_count,
-        "pitch_um": sensor.pitch_um, "adc_bits": sensor.adc_bits, "polarity": "inverted",
-        "dark_ref_pixels": list(sensor.dark_ref), "frame_rate_hz": 125.0, "source": "sim", "kind": kind}))
+        "pitch_um": sensor.pitch_um, "adc_bits": sensor.adc_bits, "polarity": sensor.polarity,
+        "dark_ref_pixels": list(sensor.dark_ref), "frame_rate_hz": 125.0, "params_version": P.version(), "source": "sim",
+        "kind": kind, "notes": "synthetic capture, sim/e2e/study_ptc.py"}))
     head = "frame,t_us,z_counts,theta_counts,exposure_us,led_mA,temp_head_C,temp_lens_C,flags\n"
     (path / "aux.csv").write_text(head + "".join(
         f"{i},{i * 8000},0,0,{exposure_us},{0 if kind == 'dark' else 350},22,22,0\n" for i in range(n)))
@@ -55,7 +56,7 @@ def run(cg, seed=1):
     out = d / "ptc.json"
     subprocess.run([str(PL.CLI), "ptc", *flats, "--dark", ",".join(darks), "--out", str(out)], check=True)
     r = json.loads(out.read_text())
-    r["true"] = {"full_well_e": s.full_well_e, "gain_dn_per_e": cg * 1e-3 * s.analog_gain / s.lsb_mV,
+    r["true"] = {"full_well_e": s.full_well_e, "gain_dn_per_e": s.dn_per_e,
                  "read_noise_e": s.read_noise_mV * 1e3 / cg}
     return r
 
