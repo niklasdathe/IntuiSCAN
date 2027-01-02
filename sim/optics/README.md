@@ -102,4 +102,4 @@ one-at-a-time sensitivity table.
 - `transmitter.py` — LED + stencil source + collimator (reverse-traced) and the bare-shadow receiver.
 - `receiver.py` — the interface above, tolerance sets, paraxial back end.
 - `mc_builds.py` — tolerance Monte Carlo + simulated calibration.
-- `studies/` — options, transmitter, NA, thermal, cast-L1 ripple (figures and tables of design.md).
+- `studies/` — options, transmitter, NA, thermal, cast-L1 ripple, self-setting bench (`bench_align`) (figures and tables of design.md).
