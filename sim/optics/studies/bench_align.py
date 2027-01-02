@@ -46,9 +46,9 @@ UNIT = ["mrad", "mrad", "mm", "mm", "mm", "mm"]
 SIGNALS = ["place", "parallel, upper edge", "parallel, lower edge", "focus", "height", "light"]
 X_LOW, DY, D_STOP = -3.0, 5.0, 0.3
 ONE_PIN, TWO_PINS = 7.0, 45.0          # X of the upper edge
-# Travel of the slots and screws of the head: mirror +-1 deg, stop +-1.75 mm, focus +-5 mm
-# (cad/gen/tls2v3.py, params receiver.adjust). The v3 stop has no slot along the beam.
-RANGE = np.array([17.45, 17.45, 1.75, 1.75, 6.0, 5.0])
+# Travel of the slots and screws of the head: mirror +-1 deg, stop +-1 mm across (foot), +-1.75 mm up and down (foil) and
+# +-6 mm along the beam, focus +-5 mm (cad/gen/tls2v3.py, params receiver.adjust).
+RANGE = np.array([17.45, 17.45, 1.0, 1.75, 6.0, 5.0])
 STOP_Y = 4
 # Errors before the bench starts (sigma, assumed): parts screwed on by hand against the drawing
 START = np.array([5.0, 5.0, 0.5, 0.5, 0.2, 1.0])
@@ -182,7 +182,7 @@ def build(seed):
     return p, np.random.default_rng(500_000 + seed).normal(0, START)
 
 
-VARIANTS = {"stop fixed along the beam (v3 today), one pin": ([0, 1, 2, 3, 5], [ONE_PIN] * STEPS),
+VARIANTS = {"stop fixed along the beam, one pin": ([0, 1, 2, 3, 5], [ONE_PIN] * STEPS),
             "stop also moves along the beam, one pin": (list(range(6)), [ONE_PIN] * STEPS),
             "stop also moves along the beam, two pins": (list(range(6)), [ONE_PIN] * 2 + [TWO_PINS] * (STEPS - 2))}
 LOCK = np.array([0.5, 0.5, 0.05, 0.05, 0.05, 0.05])      # shift while the glue cures (sigma, assumed: large)

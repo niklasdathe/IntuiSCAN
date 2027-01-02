@@ -80,7 +80,7 @@ receiver:
   stop_y_mm:          {value: 183.18, unit: mm, tag: calculated}
   L2_y_mm:            {value: [213.18, 244.18], unit: mm, tag: calculated, note: "first / last vertex"}
   sensor_y_mm:        {value: 273.62, unit: mm, tag: calculated, note: "object to sensor, unfolded"}
-  adjust:             {value: "stop X/Z +-1.5 mm, both folds tip/tilt +-1 deg, sensor focus +-2 mm, rotation +-1 deg, X +-1 mm", tag: calculated, note: "docs/optics/strip-lenses.md"}
+  adjust:             {value: "stop X/Z +-1.5 mm, along the beam +-6 mm (issue #242), both folds tip/tilt +-1 deg, sensor focus +-2 mm, rotation +-1 deg, X +-1 mm", tag: calculated, note: "docs/optics/strip-lenses.md"}
 
 calibration:
   set:                {value: "1 x DIN 2269 class-1 pin D10 + 1 x 50 mm gauge block, standard certificate", tag: sourced, note: "docs/bom/tls2_bom.csv T10-T14 (set B)"}

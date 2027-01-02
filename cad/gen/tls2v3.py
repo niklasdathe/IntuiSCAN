@@ -79,6 +79,9 @@ ANG60, ANG50 = (60.0, 4.0), (50.0, 4.0)     # bent carriers (height, sheet thick
 BEND_R = 4.0                       # inside bend radius of the carriers: 1 x t, the least for EN AW-5754 H22 (assumed, ask the shop)
 MIR_FOOT, MIR_PULL, MIR_PUSH = -17.5, -9.2, -14.5    # mirror mount foot behind the mirror: rear edge, pull and push screws
 MIR_ANGLE = (50.0, 3.0)   # mirror mounts: foot top at the mirror bottom (za - 28)
+MIR_GRIP = 2.5            # the angle is longer than the glass by this at each end: its sawn ends are the flats a gripper holds (issue #242)
+GRIP = (6.0, 1.5)         # notches in the two long edges of a carrier foot (length along the beam, depth): a jaw in them
+                          # cannot slip along the beam (issue #242)
 CAP_T, GASKET_T = 4.0, 1.0
 YFULL = 60.0                       # optics plate full width up to here (bracket bolts at y 40/52), then the arm
 TUBE_RO, TUBE_RI = 1.0, 0.5        # tube corner radii (EN 755-9 allows up to ~1.5 x t; Lemu value unverified)
@@ -92,6 +95,8 @@ BOARD = (SB.BOARD_W, SB.BOARD_H, SB.BOARD_T)   # TCD1304 board (x, z, thickness)
 CCD_FRONT = SB.CCD_PKG[2] + SB.SOCKET_H        # glass front above the board: package height + turned-pin sockets
 PIX_DEPTH = SB.glass_to_pixel()[1]              # glass front to the traced image plane (window included)
 STANDOFF = 3.0                     # board to carrier: clears the socket tails (SB.TAIL) behind the board
+STOP_SCREW = 18.5                  # foot screws in front of the stop: at +6 mm the 9 mm washer still lies on the flat foot, before the bend
+STOP_WIN = (8.0, 10.0)             # light window in the stop carrier (x, z): passes the whole cone at both ends of the travel (issue #242)
 SC_FOOT = 28.5                     # sensor carrier foot: 5 mm of focus travel towards the L2 bar
 # Cable glands, both in the outer side walls (issue #126), LAPP SKINTOP ST-M (catalogue table): length, thread, spanner
 # size; hole = thread + 0.5; locknut envelope (across corners, height): assumed.
@@ -167,9 +172,9 @@ def rect(x0, x1, y0, y1):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
-def slot_z(P, x0, x1, y0, y1, z0, z1):
-    """Through slot along z with full end radii (an end mill plunges and traverses)."""
-    r = 0.48 * min(x1 - x0, y1 - y0)
+def slot_z(P, x0, x1, y0, y1, z0, z1, r=None):
+    """Through slot along z, with full end radii unless the corner radius r is given."""
+    r = r or 0.48 * min(x1 - x0, y1 - y0)
     dfm.rprism_z(P, rect(x0, x1, y0, y1), z0, z1, [r] * 4, op="cut")
     P.cuts.append(2 * (x1 - x0 + y1 - y0))
 
@@ -442,16 +447,18 @@ def angle(name, notes, leg, t, pts_leg_plane, z0, foot):
     return P
 
 
-def bent(name, notes, leg, t, x0, x1, yb, foot):
+def bent(name, notes, leg, t, x0, x1, yb, foot, grip):
     """A carrier laser-cut from sheet and bent once: the leg's back face is y = yb, the foot of length `foot` points to
-    -y (foot > 0) and the light passes along y. Inside radius BEND_R, outside BEND_R + t. The voxel log has it square."""
+    -y (foot > 0) and the light passes along y. grip: y of the middle of the two notches for a gripper. Inside radius BEND_R, outside BEND_R + t. The voxel log has it square."""
     P = VPart(name, kind="machined", color="#4f7fb8", material=AL_SHEET + " and bent", notes=notes)
     z0 = ZP
     sec = [(yb - foot, z0), (yb, z0), (yb, z0 + leg), (yb - t, z0 + leg), (yb - t, z0 + t), (yb - foot, z0 + t)]
     dfm.rprism(P, sec, [x0, 0, 0], [0, 1, 0], [0, 0, 1], x1 - x0, [0, BEND_R + t, 0, 0, BEND_R, 0])
     ro, ri = BEND_R + t, BEND_R                 # flat length: straight parts + neutral line of the bend (at half thickness: assumed)
     flat = (leg - ro) + (foot - ro) + math.pi / 2 * (ro + ri) / 2
-    P.cuts.append(2 * (x1 - x0 + flat))
+    P.cuts.append(2 * (x1 - x0 + flat) + 4 * GRIP[1])        # outline with the two notches
+    for a, b in ((x0 - 1, x0 + GRIP[1]), (x1 - GRIP[1], x1 + 1)):
+        P.box([a, grip - GRIP[0] / 2, z0 - 1], [b, grip + GRIP[0] / 2, z0 + t + 1], op="cut")
     P.bends = 1
     P.vlog += [(np.asarray(rect(x0, x1, yb - t, yb)), z0, z0 + leg, "join"), (np.asarray(rect(x0, x1, yb - foot, yb)), z0, z0 + t, "join")]
     return P
@@ -464,7 +471,7 @@ def tap(plate, x, y):
 
 
 def mirror_mount(L, mod, kit, plate):
-    """45 deg mirror on a 25 mm piece of 50 x 50 x 3 angle: mirror bonded to the leg (mirror bottom at the foot
+    """45 deg mirror on a 30 mm piece of 50 x 50 x 3 angle, 2.5 mm longer than the glass at each end for a gripper: mirror bonded to the leg (mirror bottom at the foot
     top, za - 28 = -4.5). The foot points away from the light, behind the mirror, so no screw head stands in the
     beam (issue #132); its corners are sawn off at the plate edge. Two pull screws in 4.5 mm holes (rotation about
     z, +-2.9 deg) and one push set screw behind them (tip)."""
@@ -475,12 +482,12 @@ def mirror_mount(L, mod, kit, plate):
 
     def q(sv, tv):
         return tuple(F + d * sv + n * tv)
-    h = lm / 2
+    h = lm / 2 + MIR_GRIP
     legp = [q(h, -tm - t), q(-h, -tm - t), q(-h, -tm), q(h, -tm)]
     x0, y0, x1, y1 = Polygon(plate.vlog[0][0]).bounds
     foot = Polygon([q(h, -tm), q(-h, -tm), q(-h, MIR_FOOT), q(h, MIR_FOOT)]).intersection(sbox(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1))
-    P = angle(f"tls2v3_mirror_mount_{mod}", "50 x 50 x 3 angle, 25 wide, foot behind the mirror with two corners sawn off; 2 x 4.5 holes, "
-              "1 x M3 tapped for the push set screw; mirror bonded to the leg", leg, t, legp, ZP, list(foot.exterior.coords)[:-1])
+    P = angle(f"tls2v3_mirror_mount_{mod}", f"50 x 50 x 3 angle, {2 * h:g} wide, foot behind the mirror with two corners sawn off; 2 x 4.5 holes, "
+              "1 x M3 tapped for the push set screw; mirror bonded to the leg, whose two sawn ends stand out as grip flats", leg, t, legp, ZP, list(foot.exterior.coords)[:-1])
     sg = 1.0 if mod == "rx" else -1.0
     pulls = [np.r_[q(4.0 * sg, MIR_PULL), ZP], np.r_[q(-6.0 * sg, MIR_PULL), ZP]]
     push = np.r_[q(-1.0 * sg, MIR_PUSH), ZP]
@@ -626,17 +633,18 @@ def receiver(L):
         bar.cyl([sf, yy, ZP + 12.01], [0, 0, -1], 6.5, 5.21, op="cut")       # heads sunk below the light, 3.2 mm of thread in the base
         tap(PL, sf, yy)
         kit.screw([sf, yy, ZP + 6.8], [0, 0, -1], "M3", 12)
-    # stop carrier: 28 mm wide, foot forward (-y), slotted for X +-1.75
+    # stop carrier: 28 mm wide, foot forward (-y), slotted across (X) and along the beam (y)
     leg, t = ANG50
     yl1 = ys - 0.06
-    stop = bent("tls2v3_stop_carrier", f"4 mm sheet, laser cut and bent: 28 wide, leg 50, foot 30; beam window 8 x 6; "
-                 f"foot slots +-{L.tr['stop_xz']:g} along X; foil 2 x M3 + large washers (+-{L.tr['stop_xz']:g} Z)",
-                 leg, t, sf - 14, sf + 14, yl1, 30.0)
-    dfm.rprism_y(stop, rect(sf - 4, sf + 4, ZA - 3, ZA + 3), yl1 - t - 1, yl1 + 1, [2.0] * 4, op="cut")
-    stop.cuts.append(28.0)
-    for x in (sf - 7.0, sf + 9.0):
-        yy = yl1 - 22.0
-        slot_z(stop, x - 1.7 - L.tr["stop_xz"], x + 1.7 + L.tr["stop_xz"], yy - 1.7, yy + 1.7, ZP - 1, ZP + t + 1)
+    stop = bent("tls2v3_stop_carrier", f"4 mm sheet, laser cut and bent: 28 wide, leg 50, foot 30; beam window {STOP_WIN[0]:g} x {STOP_WIN[1]:g}; "
+                 f"foot slots +-{L.tr['stop_beam']:g} along the beam, +-{L.tr['stop_foot_x']:g} X; foil 2 x M3 + large washers (+-{L.tr['stop_xz']:g} X/Z)",
+                 leg, t, sf - 14, sf + 14, yl1, 30.0, grip=yl1 - STOP_SCREW)
+    dfm.rprism_y(stop, rect(sf - STOP_WIN[0] / 2, sf + STOP_WIN[0] / 2, ZA - STOP_WIN[1] / 2, ZA + STOP_WIN[1] / 2), yl1 - t - 1, yl1 + 1, [2.0] * 4, op="cut")
+    stop.cuts.append(2 * sum(STOP_WIN))
+    for x in (sf - 7.0, sf + 7.0):
+        yy = yl1 - STOP_SCREW
+        fx, fy = L.tr["stop_foot_x"], L.tr["stop_beam"]
+        slot_z(stop, x - 1.7 - fx, x + 1.7 + fx, yy - 1.7 - fy, yy + 1.7 + fy, ZP - 1, ZP + t + 1, r=1.5)     # r: both ways to the end at once
         tap(PL, x, yy)
         kit.screw([x, yy, ZP + t], [0, 0, -1], "M3", 10, washer="washer_large_gost")
     foil = Part("tls2v3_stop_foil", kind="bought", color="#b8bcc2",
@@ -653,7 +661,8 @@ def receiver(L):
     ybf = yg + CCD_FRONT
     yu = ybf + BOARD[2] + STANDOFF
     sc = bent("tls2v3_sensor_carrier", f"4 mm sheet, laser cut and bent: 28 wide, leg 60, foot {SC_FOOT:g}; foot slots: focus "
-              f"+-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; 4 x M2.5 tapped through", leg, t, sf - 14, sf + 14, yu + t, SC_FOOT)
+              f"+-{L.tr['sensor_focus']:g}, X +-{L.tr['sensor_x']:g}; 4 x M2.5 tapped through", leg, t, sf - 14, sf + 14, yu + t, SC_FOOT,
+              grip=yu + t - 15.0)
     bparts = sensor_board(sf, yg, ybf, y1)
     bd = bparts[0]
     for i, (dx, dz) in enumerate(SB.HOLES):
@@ -709,7 +718,7 @@ def illuminator(L):
     yl0 = ya + 0.06
     sl = bent("tls2v3_slit_carrier", f"4 mm sheet, laser cut and bent: 41 wide, leg 60, foot 30; 22 mm aperture; foot slots "
                f"focus +-{L.tr['source_focus']:g}; diffuser, LED spacer and heatsink bonded behind the aperture",
-               leg, t, xt - 20.5, xt + 20.5, yl0 + t, 30.0)
+               leg, t, xt - 20.5, xt + 20.5, yl0 + t, 30.0, grip=yl0 + t - 15.0)
     sl.thru([xt, yl0 - 1, ZA], [0, 1, 0], 22.0, t + 2)
     for x in (xt - 13.0, xt + 13.0):        # slit foil screws as v2.7 (+-1.5 X/Z in 6 mm holes)
         sl.std_hole([x, yl0 - 0.01, ZA + T.FOIL_SCREW_Z], [0, 1, 0], thread="M3", depth=t)
@@ -792,6 +801,78 @@ def concept(parts):
     return C
 
 
+def stop_travel(L, parts, opt, beams, zb):
+    """The stop carrier with its foil at the four corners of its foot slots, against the receiver's other parts, its own
+    foot screws (which stay in the plate) and the light (issue #242). Screws are plain cylinders: head 5.5 x 3, washer 9 x 0.8."""
+    moved = ("tls2v3_stop_carrier", "tls2v3_stop_foil")
+    fx, fy = L.tr["stop_foot_x"], L.tr["stop_beam"]
+    W = lambda M: t1.world(M, zb)
+    cm, fixed = [], []
+
+    def put(P, n, M=None):
+        cm.extend(emit(P, n, W(mat() if M is None else M)))
+
+    def screw(n, p, u, length):
+        """p: washer face on the part, u: unit vector towards the head."""
+        p, u = np.asarray(p, float), np.asarray(u, float)
+        S = Part(n, kind="bought", color="#c0c4c8", material="M3 screw with a 9 mm washer")
+        S.cyl(list(p), list(u), 9.0, 0.8)
+        S.cyl(list(p + 0.79 * u), list(u), 5.5, 3.0)
+        S.cyl(list(p + 0.01 * u), list(-u), 3.0, length - 0.8)
+        return S
+    for P, g in parts:
+        if module_of(P.name) == "rx" and P.name not in moved:
+            put(P, P.name)
+            fixed.append(P.name)
+    for n, P, M in opt:
+        if any(k in n for k in ("L1_", "L2_", "mirror_rx")):
+            put(P, n, M)
+            fixed.append(n)
+    for P in beams:
+        put(P, P.name)
+        fixed.append(P.name)
+    foot, foil = [], []
+    for it in L.kits["rx"].items:
+        if it["family"] == "washer_large_gost" and abs(it["point"][1] - (L.y_stop - 0.06 - STOP_SCREW)) < 0.01:
+            foot.append(it["point"])
+        if it["family"] == "washer_large_gost" and abs(it["point"][1] - (L.y_stop + 0.06)) < 0.01:
+            foil.append(it["point"])
+    assert len(foot) == len(foil) == 2
+    for i, p in enumerate(foot):
+        fixed.append(f"stop_foot_screw_{i}")
+        put(screw(fixed[-1], p, [0, 0, 1], 6.0), fixed[-1])       # down to the plate's tapped sheet only
+    q, poses = [], [(sx * fx, sy * fy) for sx in (-1, 1) for sy in (-1, 1)]
+    for k, (dx, dy) in enumerate(poses):
+        names = []
+        M = mat()
+        M[0, 3], M[1, 3] = dx, dy
+        for P, g in parts:
+            if P.name in moved:
+                names.append(f"{P.name}_pose{k}")
+                put(P, names[-1], M)
+        for i, p in enumerate(foil):
+            names.append(f"stop_foil_screw_{i}_pose{k}")
+            put(screw(names[-1], p, [0, 1, 0], 6.0), names[-1], M)
+        q += [{"command": "inspect.interference", "params": {"bodies": names, "against": fixed}},
+              {"command": "inspect.clearance", "params": {"bodies": names, "against": [n for n in fixed if "mirror" in n or "L2_" in n],
+                                                          "clearance": 25.0}}]
+    res = sclib.run_script(cm + q, os.path.join(TMP, "tls2v3_stop_travel.json"), results=True)
+    if not isinstance(res, list):
+        raise SystemExit(json.dumps(res)[:3000])
+    res, hits, near = res[-len(q):], [], []
+    for (dx, dy), a, c in zip(poses, res[::2], res[1::2]):
+        if "interferences" not in a:
+            raise SystemExit("stop travel: no overlap result was read, so nothing was checked")
+        light = [x for x in a["interferences"] if "beam_" in x["a"] + x["b"] and "stop_foil" in x["a"] + x["b"]]
+        if not light:
+            raise SystemExit("stop travel: the light does not even meet the foil, so nothing was checked")
+        hits += [dict(x_mm=dx, beam_mm=dy, a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2)) for x in a["interferences"]
+                 if x not in light and x["volume_mm3"] >= 0.5]
+        near += [dict(x_mm=dx, beam_mm=dy, a=x.get("a"), b=x.get("b"), mm=round(x["distance_mm"], 2))
+                 for x in c["near"]]
+    return dict(x_mm=fx, beam_mm=fy, poses=len(poses), overlaps=hits, nearest=min(near, key=lambda x: x["mm"], default=None))
+
+
 def run(render=True, fe=True):
     L = layout()
     zb = V(L.p["beam_plane_rest_z_mm"])
@@ -871,10 +952,11 @@ def run(render=True, fe=True):
     os.makedirs(TMP, exist_ok=True)
     sc = os.path.join(CAD, "sc", "tls2v3_head.sc")
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(4) as ex:
         fa = ex.submit(sclib.run_script, fit, os.path.join(TMP, "tls2v3_fit.json"), save=sc, results=True)
         fb = ex.submit(sclib.run_script, cmds, os.path.join(TMP, "tls2v3.json"), results=True)
         fc = ex.submit(sclib.run_script, beam, os.path.join(TMP, "tls2v3_beam.json"), results=True)
+        ft = ex.submit(stop_travel, L, parts, opt, B, zb).result()
         resa, res, resb = fa.result(), fb.result(), fc.result()
     for r_ in (resa, res, resb):
         if not isinstance(r_, list):
@@ -887,6 +969,7 @@ def run(render=True, fe=True):
     if "interferences" not in R["solid_vs_solid"] or "interferences" not in R["beam_vs_head"]:
         raise SystemExit("fit check: no overlap result was read, so nothing was checked")
     rep = report(L, R, parts, opt, br, made, zb, sweep)
+    rep["stop_travel"] = ft
     C = concept(parts)
     for mod in ("rx", "tx"):
         rep[f"pour_{mod}"] = K.pour(C, L, mod)
@@ -949,7 +1032,7 @@ def report(L, R, parts, opt, br, made, zb, sweep):
                                  for x in R["head_vs_lathe_rest"].get("interferences", []) if x["volume_mm3"] >= 1.0]
     rep["head_vs_lathe_sweep"] = [dict(a=x["a"], b=x["b"], volume_mm3=round(x["volume_mm3"], 2))
                                   for x in R["head_vs_lathe_sweep"].get("interferences", []) if x["volume_mm3"] >= 1.0]
-    near = sorted(R["clearance_sweep"].get("pairs", R["clearance_sweep"].get("violations", [])),
+    near = sorted(R["clearance_sweep"]["near"],
                   key=lambda x: x.get("distance_mm", 99))
     rep["near_sweep"] = [dict(a=x.get("a"), b=x.get("b"), mm=round(x.get("distance_mm", 99), 2))
                          for x in near if "bracket" not in str(x.get("a")) + str(x.get("b"))][:8]
@@ -1002,7 +1085,7 @@ def stock(L):
     flat = 28 * (50 + 30) + 28 * (60 + SC_FOOT) + 41 * (60 + 30)          # carrier blanks, bend allowance left out
     rows.append(("sheet 4 mm, 3 carriers", flat * 4 * rho / 1e3))
     rows.append((f"square tube 40x40x2, {spacer_len():g} mm", (4 * 40 * 2 - 16) * spacer_len() * rho / 1e3))
-    rows.append(("angle 50x50x3, 2 x 25 mm", (2 * 50 * 3 - 9) * 50 * rho / 1e3))
+    rows.append((f"angle 50x50x3, 2 x {25 + 2 * MIR_GRIP:g} mm", (2 * 50 * 3 - 9) * 2 * (25 + 2 * MIR_GRIP) * rho / 1e3))
     rows.append(("flat bar 24 x 12 x 38", 24 * 12 * 38 * rho / 1e3))
     kg = sum(r[1] for r in rows)
     out = dict(parts=[dict(part=n, kg=round(k, 3), eur=round(k * eur, 2)) for n, k in rows],
@@ -1080,6 +1163,7 @@ def renders(L, parts, opt, B, br, LT, zb, zs, sweep):
             M2[2, 3] += 110.0
         ex.append((n, P, M2, o, c))
     render_sensor_fit(L, parts, opt)
+    render_stop(L, parts, opt)
     shoot("tls2v3_rx_exploded", ex, cam([L.sf_rx - 20, zb + 90, 60], 2.3, 0.45, 420), w=1500, h=1100)
 
 
@@ -1100,6 +1184,25 @@ def render_sensor_fit(L, parts, opt):
     sclib.snapshot(sp, out, 1500, 1050, camera={"target": [L.sf_rx - 12, L.y_pix, ZA - 6], "yaw": -0.62, "pitch": 0.38,
                                                 "distance": 130, "fov": 0})
     render_cables(L, parts)
+
+
+def render_stop(L, parts, opt):
+    """The stop carrier in the middle and, as ghosts, at both ends of its travel along the beam (issue #242)."""
+    cm = []
+    for P, g in parts:
+        if module_of(P.name) == "rx" and any(k in P.name for k in ("plate", "L2_bar", "mirror_mount")):
+            cm += emit(P, P.name, mat())
+        if P.name in ("tls2v3_stop_carrier", "tls2v3_stop_foil"):
+            cm += emit(P, P.name, mat())
+            for k, dy in (("front", -1), ("rear", 1)):
+                cm += emit(P, f"{P.name}_{k}", t1.shift(dy * L.tr["stop_beam"]), opacity=0.22)
+    for n, P, M in opt:
+        if any(k in n for k in ("L2_", "mirror_rx")):
+            cm += emit(P, n, M)
+    kit = T.Kit("rx")
+    kit.items = [i for i in L.kits["rx"].items if 30.0 < i["point"][1] < 70.0 and i["point"][0] > 110.0 and i["point"][2] > ZP]
+    shot(cm + T.fastener_cmds([kit], 0.0), "tls2v3_stop_travel",
+         {"target": [L.sf_rx, 42.0, 10.0], "yaw": -0.75, "pitch": 0.75, "distance": 120, "fov": 0}, 1500, 1000)
 
 
 def post_parts():
@@ -1143,14 +1246,20 @@ def write_md(rep):
              "prediction of the models named, or an assumption where it says so. Design choice and the comparison "
              "with v2.7: `docs/cad/concepts.md`.", "",
              "![v3](../figures/cad/tls2v3_iso.png)", "![open](../figures/cad/tls2v3_iso_open.png)",
-             "![rx](../figures/cad/tls2v3_rx_open.png)", "![sensor board](../figures/cad/tls2v3_sensor_fit.png)", "![cables to the electronics box](../figures/cad/tls2v3_cables.png)", "![tx](../figures/cad/tls2v3_tx_open.png)",
+             "![rx](../figures/cad/tls2v3_rx_open.png)", "![sensor board](../figures/cad/tls2v3_sensor_fit.png)", "![stop at both ends of its travel](../figures/cad/tls2v3_stop_travel.png)", "![cables to the electronics box](../figures/cad/tls2v3_cables.png)", "![tx](../figures/cad/tls2v3_tx_open.png)",
              "![exploded](../figures/cad/tls2v3_rx_exploded.png)", "![plate land scan](../figures/cad/tls2v3_lathe_plate.png)", "",
              "## Checks", "",
              f"- solid vs solid overlaps (head with SolidCraft fasteners): **{len(rep['solid_vs_solid'])}**",
              f"- traced light (`cad/gen/beamtrace.py`, full field, {T.BEAM_MARGIN:g} mm wider on each side) against parts, screws and cables: "
              f"**{len(rep['beam_contacts_unintended'])}** contacts besides glass, foils and sensor",
+             f"- the stop at the four ends of its travel (+-{rep['stop_travel']['beam_mm']:g} mm along the beam, "
+             f"+-{rep['stop_travel']['x_mm']:g} mm across; issue #242) against the receiver's parts, screws and the light: "
+             f"**{len(rep['stop_travel']['overlaps'])}** overlaps, least gap to mirror, its mount, L2 and its bar "
+             f"{rep['stop_travel']['nearest']['mm']} mm",
              f"- head vs ModuLathe at rest: **{len(rep['head_vs_lathe_rest'])}**, over the Z sweep "
              f"{rep['sweep_beam_plane_Z']}: **{len(rep['head_vs_lathe_sweep'])}**",
+             "- nearest lathe part over the sweep: " + (f"{rep['near_sweep'][0]['mm']} mm, {rep['near_sweep'][0]['a']} to "
+                                                        f"{rep['near_sweep'][0]['b']}" if rep["near_sweep"] else "none within 15 mm"),
              f"- pour test at 0/30/45/60 deg (prism log, h 1 mm; standing water, mm2): rx {[v['trap_area_mm2'] for v in rep['pour_rx'].values()]}, "
              f"tx {[v['trap_area_mm2'] for v in rep['pour_tx'].values()]}",
              "- pour test on the tessellated solids (cad/gen/meshpour.py, h 0.5 mm, holes, slots, glass and lenses included, "

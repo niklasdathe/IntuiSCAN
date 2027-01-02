@@ -49,5 +49,5 @@ def test_bent_carrier_flat_length():
     # on radius 6: arc 9.42 mm. Stop carrier, leg 50 and foot 30 over the outside: 42 + 22 + 9.42 = 73.42 mm long, 28 wide.
     with open(os.path.join(ROOT, "cad", "reports", "tls2v3.json")) as f:
         d = json.load(f)["laser"]["tls2v3_stop_carrier"]
-    slot = 2 * (3.4 + 2 * 1.75 + 3.4)
-    assert d["cut_mm"] == pytest.approx(2 * (73.42 + 28) + 2 * slot + 28 + 2 * 3.14159 * 2.5, abs=1.0) and d["bends"] == 1
+    slot, notches = 2 * (3.4 + 2 * 1.0 + 3.4 + 2 * 6.0), 4 * 1.5
+    assert d["cut_mm"] == pytest.approx(2 * (73.42 + 28) + notches + 2 * slot + 2 * (8 + 10) + 2 * 3.14159 * 2.5, abs=1.0) and d["bends"] == 1

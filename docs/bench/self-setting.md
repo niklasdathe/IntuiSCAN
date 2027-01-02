@@ -32,32 +32,34 @@ and stay badly set.
 
 ![simulated receivers set by the bench](../figures/optics/bench_align.png)
 
-| median / 95 % of the receivers | stop fixed along the beam (v3 today) | stop also moves along the beam, one pin | the same, two pins |
+| median / 95 % of the receivers | stop fixed along the beam (for comparison) | stop also moves along the beam, one pin | the same, two pins |
 |---|---|---|---|
-| largest slant of the light in the field, mrad | 13.0 / 28.3 | 4.2 / 6.9 | 3.6 / 4.2 |
+| largest slant of the light in the field, mrad | 13.0 / 26.1 | 4.2 / 6.9 | 3.6 / 4.2 |
 | largest blur, waves (limit 0.25) | 0.048 / 0.058 | 0.049 / 0.059 | 0.049 / 0.065 |
-| worst error on D after calibration, µm (target 3) | 1.7 / 3.9 | 0.86 / 1.39 | 0.83 / 1.32 |
-| the same after the glue has moved the parts, µm | 1.6 / 4.0 | 0.89 / 1.44 | 0.84 / 1.33 |
+| worst error on D after calibration, µm (target 3) | 1.7 / 3.8 | 0.86 / 1.39 | 0.83 / 1.32 |
+| the same after the glue has moved the parts, µm | 1.6 / 3.8 | 0.89 / 1.44 | 0.84 / 1.33 |
 
 - All 120 see the whole field (−3.5 to 50.5 mm).
-- **The v3 stop must also move along the beam (issue #242).** Today it cannot, and about one receiver in eight then misses the 3 µm.
+- **The stop must also move along the beam.** Without that, about one receiver in eight misses the 3 µm. The foot of the
+  stop carrier therefore has slots of ±6 mm along the beam (issue #242).
 - The second pin mostly helps the worst receivers. The gain on D is small.
 - Largest travel used with two pins: mirror 7.8 mrad turn and 3.2 mrad tip, stop 0.5 mm across, 0.3 mm in height and
-  4.5 mm along the beam, focus 2.9 mm. The slots of today cover all but the travel along the beam.
+  4.5 mm along the beam, focus 2.9 mm. The slots cover all of it.
 - The X slots of the sensor board can stay in the middle. The mirror does the same job.
 
 ## What a gripper needs
 
-Read from the CAD (`cad/gen/tls2v3.py`). None of these parts has a flat to grip or an end stop other than the slot ends.
+Read from the CAD (`cad/gen/tls2v3.py`). The slot ends are the only end stops. The sheet carriers have a notch
+of 6 × 1.5 mm in each long edge of the foot, so a jaw cannot slip along the beam.
 
-| part | screws | travel | what to add |
+| part | screws | travel | where to grip, what is missing |
 |---|---|---|---|
-| mirror mount | 2 × M3 pull, 1 × M3 push, all from above | ±2.9° turn; the push screw tips it | two parallel flats on the foot; hex drive on the push screw |
-| stop carrier | 2 × M3 from above | ±1.75 mm across, **none along the beam** | slots along the beam; two flats |
+| mirror mount | 2 × M3 pull, 1 × M3 push, all from above | ±2.9° turn; the push screw tips it | the two sawn ends of the angle, 30 mm apart; they stand out 2.5 mm beyond the glass. The push screw has a hex socket |
+| stop carrier | 2 × M3 from above | ±1 mm across, ±6 mm along the beam | notches in the foot, 25 mm apart |
 | stop foil | 2 × M3 from the side | ±1.75 mm in X and Z | a hole or tab for a pin; the side screws need an angled driver |
-| sensor carrier | 2 × M3 from above | ±5 mm focus, ±1.5 mm X | two flats |
+| sensor carrier | 2 × M3 from above | ±5 mm focus, ±1.5 mm X | notches in the foot, 25 mm apart |
 | sensor board | 4 × M2.5 from the side | stays in the middle | nothing |
-| illuminator slit carrier | M3 from above | ±5 mm focus, foil ±1.5 mm | two flats |
+| illuminator slit carrier | M3 from above | ±5 mm focus, foil ±1.5 mm | notches in the foot, 38 mm apart |
 
 Every slot also needs room for the glue dot and the UV light beside the gripper.
 
