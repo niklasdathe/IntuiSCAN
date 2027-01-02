@@ -40,7 +40,7 @@ and stay badly set.
 | the same after the glue has moved the parts, µm | 1.6 / 4.0 | 0.89 / 1.44 | 0.84 / 1.33 |
 
 - All 120 see the whole field (−3.5 to 50.5 mm).
-- **The v3 stop must also move along the beam.** Today it cannot, and about one receiver in eight then misses the 3 µm.
+- **The v3 stop must also move along the beam (issue #242).** Today it cannot, and about one receiver in eight then misses the 3 µm.
 - The second pin mostly helps the worst receivers. The gain on D is small.
 - Largest travel used with two pins: mirror 7.8 mrad turn and 3.2 mrad tip, stop 0.5 mm across, 0.3 mm in height and
   4.5 mm along the beam, focus 2.9 mm. The slots of today cover all but the travel along the beam.
