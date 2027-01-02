@@ -14,6 +14,23 @@ otherwise.
 
 Cutaway of the TLS-2e head (v2.3 CAD, `python3 cad/gen/cutaway.py`), two views so every section of the beam is seen. In each view the half of the trays and covers facing the camera is removed, and the mirror backers and the slit and stop foils are see-through. The light is drawn from real rays traced through every window and lens surface (Snell's law, `sim/optics/raytrace.py`). Light from the source slit spreads out, turns at the fold mirror and leaves the collimator as a parallel light curtain. A Ø50 part blocks it below its top edge. L1 focuses the remaining light through the 0.6 mm stop, and L2 re-images it as a parallel band whose edge, at X 22.78 mm, is the image of the part's edge (paraxial value 22.76). The rays leave out diffraction; the inset shows what it makes of the edge on the sensor (simulated), which is what the edge fit reads. A design render, not a photo; the sheet is ±0.4 mm thick, the slice the lens study uses.
 
+## Share of the product vision
+
+The [product vision](https://github.com/niklasdathe/IntuiDATHE/blob/main/docs/vision.md) makes measuring part of cutting: measure while there is still material,
+correct, measure again. IntuiSCAN is what allows that, because it reads a diameter without the X
+slide that cut it.
+
+![What the scanner sees, and what needs a probe](https://raw.githubusercontent.com/niklasdathe/IntuiDATHE/main/docs/images/vision/reach.png)
+
+*Concept drawing. The probe is a proposal.*
+
+1. **Build it and find out how good it is** (phase 1): [#135](https://github.com/niklasdathe/IntuiSCAN/issues/135), [#177](https://github.com/niklasdathe/IntuiSCAN/issues/177), [#209](https://github.com/niklasdathe/IntuiSCAN/issues/209), [#16](https://github.com/niklasdathe/IntuiSCAN/issues/16), [#13](https://github.com/niklasdathe/IntuiSCAN/issues/13). Everything else rests on this.
+2. **A reference part** that checks scanner and lathe, bores included (phase 3, [#239](https://github.com/niklasdathe/IntuiSCAN/issues/239)).
+3. **One result per size** from scanner, probe and hand readings, with the errors they share (phase 3, [#240](https://github.com/niklasdathe/IntuiSCAN/issues/240)).
+
+It sees the outside only. Bores, depths and the front face need a probe ([IntuiLATHE #303](https://github.com/niklasdathe/IntuiLATHE/issues/303)). Until then
+they are typed in or stay *not measured*. Automatic corrections stay off until the scanner is proven.
+
 ## Build design: TLS-2e (adopted 2026-12-21)
 
 The owner adopted TLS-2 as the scanner to build, in the 274 mm layout "2e" of
